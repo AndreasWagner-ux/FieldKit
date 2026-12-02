@@ -1,0 +1,1307 @@
+-- Fieldkit [Forever] - core
+-- Author: Andreaswagner-ux, License: GPL-3.0-or-later
+
+local ADDON, ns = ...
+local D = ns.Data
+
+local db, char
+local nameToKey = {}
+
+------------------------------------------------------------
+-- Helpers
+------------------------------------------------------------
+local function Print(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg))
+end
+
+local function SpellName(id)
+    if C_Spell and C_Spell.GetSpellInfo then
+        local info = C_Spell.GetSpellInfo(id)
+        if info then return info.name end
+    end
+    if GetSpellInfo then return (GetSpellInfo(id)) end
+end
+
+local function BuildNameLookup()
+    wipe(nameToKey)
+    for key, p in pairs(D.PROFS) do
+        for _, n in ipairs(p.names) do nameToKey[n:lower()] = key end
+        local s = SpellName(p.spell)
+        if s then nameToKey[s:lower()] = key end
+        -- e.g. Smelting belongs to Mining
+        if p.opener and p.opener ~= p.spell then
+            local o = SpellName(p.opener)
+            if o then nameToKey[o:lower()] = key end
+        end
+    end
+end
+
+local function KeyFor(name)
+    if type(name) ~= "string" or name == "" then return end
+    local low = name:lower()
+    if nameToKey[low] then return nameToKey[low] end
+    -- Fallback for names like "Classic Blacksmithing"
+    for n, key in pairs(nameToKey) do
+        if low:find(n, 1, true) then return key end
+    end
+end
+
+local function InitDB()
+    FieldkitDB = FieldkitDB or {}
+    FieldkitDB.settings = FieldkitDB.settings or {}
+    if FieldkitDB.settings.autoOpen == nil then FieldkitDB.settings.autoOpen = true end
+    FieldkitDB.chars = FieldkitDB.chars or {}
+    -- Data version 2: recipes are sorted per profession. Older saved lists were mixed, so drop them.
+    if (FieldkitDB.dataVersion or 1) < 2 then
+        for _, c in pairs(FieldkitDB.chars) do c.recipes = {} end
+        FieldkitDB.dataVersion = 2
+    end
+    local k =(UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+    FieldkitDB.chars[k] = FieldkitDB.chars[k] or { profs = {}, recipes = {} }
+    db = FieldkitDB
+    char = FieldkitDB.chars[k]
+end
+
+------------------------------------------------------------
+-- Scanning
+------------------------------------------------------------
+local function ScanSkills()
+    local profs = {}
+    if GetNumSkillLines and GetSkillLineInfo then
+        -- Classic skill list (Character window, Skills tab)
+        for i = 1, GetNumSkillLines() do
+            local name, isHeader, _, rank, _, _, maxRank = GetSkillLineInfo(i)
+            if name and not isHeader then
+                local key = KeyFor(name)
+                if key then
+                    profs[key] = { name = name, rank = rank or 0, max = maxRank or 0 }
+                end
+            end
+        end
+    elseif GetProfessions and GetProfessionInfo then
+        -- Newer client: profession indices
+        for _, idx in pairs({ GetProfessions() }) do
+            if idx then
+                local name, _, rank, maxRank = GetProfessionInfo(idx)
+                local key = KeyFor(name)
+                if key then
+                    profs[key] = { name = name, rank = rank or 0, max = maxRank or 0 }
+                end
+            end
+        end
+    else
+        return
+    end
+    char.profs = profs
+end
+
+-- Merge so that a filtered or collapsed list never loses known recipes
+-- Recipes the client shows in every profession window but that belong to Cooking only
+local function IsCookingOnly(r)
+    if r.recipeID and D.COOKING_ONLY.ids[r.recipeID] then return true end
+    local low = (r.name or ""):lower()
+    for _, pat in ipairs(D.COOKING_ONLY.patterns) do
+        if low:find(pat, 1, true) then return true end
+    end
+    return false
+end
+
+local function BelongsTo(key, r)
+    return key == "cooking" or not IsCookingOnly(r)
+end
+
+-- Remove misplaced recipes from data saved by older versions
+local function CleanStoredRecipes()
+    for key, rec in pairs(char.recipes) do
+        if rec.list then
+            local clean = {}
+            for _, r in ipairs(rec.list) do
+                if BelongsTo(key, r) then clean[#clean + 1] = r end
+            end
+            rec.list = clean
+        end
+    end
+end
+
+local function StoreRecipes(key, list)
+    local old = char.recipes[key] and char.recipes[key].list or {}
+    local result, seen = {}, {}
+    for _, r in ipairs(list) do
+        if BelongsTo(key, r) then
+            result[#result + 1] = r
+            seen[r.name] = true
+        end
+    end
+    for _, r in ipairs(old) do
+        if not seen[r.name] and BelongsTo(key, r) then
+            r.avail = 0
+            result[#result + 1] = r
+        end
+    end
+    char.recipes[key] = { list = result, scanned = time() }
+end
+
+-- Newer profession interface (C_TradeSkillUI)
+local MODERN_DIFF = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
+
+local function ModernProfName()
+    local T = C_TradeSkillUI
+    if T.GetBaseProfessionInfo then
+        local i = T.GetBaseProfessionInfo()
+        if i and i.professionName and i.professionName ~= "" then return i.professionName end
+    end
+    if T.GetChildProfessionInfo then
+        local i = T.GetChildProfessionInfo()
+        if i then return i.parentProfessionName or i.professionName end
+    end
+    if T.GetTradeSkillLine then
+        local _, name = T.GetTradeSkillLine()
+        if type(name) == "string" then return name end
+    end
+end
+
+-- Which profession does a recipe belong to? Asks the game per recipe,
+-- because GetAllRecipeIDs on Forever returns the recipes of all professions.
+local function RecipeProfKey(id)
+    local T = C_TradeSkillUI
+    if T.GetProfessionInfoByRecipeID then
+        local ok, i = pcall(T.GetProfessionInfoByRecipeID, id)
+        if ok and i then
+            local key = KeyFor(i.parentProfessionName) or KeyFor(i.professionName)
+            if key then return key end
+        end
+    end
+    if T.GetTradeSkillLineForRecipe then
+        local ok, tsID, lineName, parentID = pcall(T.GetTradeSkillLineForRecipe, id)
+        if ok then
+            local key = KeyFor(lineName)
+            if not key and T.GetTradeSkillDisplayName then
+                if parentID then key = KeyFor(T.GetTradeSkillDisplayName(parentID)) end
+                if not key and tsID then key = KeyFor(T.GetTradeSkillDisplayName(tsID)) end
+            end
+            if key then return key end
+        end
+    end
+end
+
+local function LinkID(link)
+    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+end
+
+-- Reagents of a recipe in the newer interface: { {id, need, name}, ... }
+local function ModernReagents(id)
+    local T = C_TradeSkillUI
+    local list = {}
+    if T.GetRecipeSchematic then
+        local ok, s = pcall(T.GetRecipeSchematic, id, false)
+        if ok and s and s.reagentSlotSchematics then
+            for _, slot in ipairs(s.reagentSlotSchematics) do
+                -- Only required reagents (skip optional / finishing ones)
+                local required = slot.required
+                if required == nil then required = (slot.reagentType == nil or slot.reagentType == 1) end
+                if required and slot.reagents and slot.quantityRequired then
+                    local ids = {}
+                    for _, r in ipairs(slot.reagents) do
+                        if r.itemID then ids[#ids + 1] = r.itemID end
+                    end
+                    if #ids > 0 then
+                        list[#list + 1] = { ids = ids, need = slot.quantityRequired }
+                    end
+                end
+            end
+            if #list > 0 then return list end
+        end
+    end
+    if T.GetRecipeNumReagents and T.GetRecipeReagentInfo then
+        local ok, n = pcall(T.GetRecipeNumReagents, id)
+        if ok and n then
+            for j = 1, n do
+                local name, _, need = T.GetRecipeReagentInfo(id, j)
+                local link = T.GetRecipeReagentItemLink and T.GetRecipeReagentItemLink(id, j)
+                local rid = LinkID(link)
+                if rid and need then list[#list + 1] = { ids = { rid }, need = need, name = name } end
+            end
+        end
+    end
+    return list
+end
+
+-- Reagents in the old Classic interface
+local function ClassicReagents(i, numFn, infoFn, linkFn)
+    local list = {}
+    if not (numFn and infoFn and linkFn) then return list end
+    for j = 1, numFn(i) or 0 do
+        local name, _, need = infoFn(i, j)
+        local rid = LinkID(linkFn(i, j))
+        if rid and need then list[#list + 1] = { ids = { rid }, need = need, name = name } end
+    end
+    return list
+end
+
+local warnedUnmapped = false
+
+local function ScanModern()
+    local T = C_TradeSkillUI
+    local ids = T.GetAllRecipeIDs() or {}
+    local buckets, mapped, unmapped = {}, 0, 0
+    for _, id in ipairs(ids) do
+        local info = T.GetRecipeInfo and T.GetRecipeInfo(id)
+        if info and info.learned and not info.isDummyRecipe and info.name then
+            local key = RecipeProfKey(id)
+            if key then
+                mapped = mapped + 1
+                local d = info.relativeDifficulty or info.difficulty
+                local kind = MODERN_DIFF[d] or (type(d) == "string" and d) or "easy"
+                local link = T.GetRecipeItemLink and T.GetRecipeItemLink(id)
+                if not link and T.GetRecipeOutputItemData then
+                    local okO, o = pcall(T.GetRecipeOutputItemData, id)
+                    if okO and o then
+                        link = o.hyperlink or (o.itemID and ("item:" .. o.itemID))
+                    end
+                end
+                if not link and T.GetRecipeSchematic then
+                    local okS, s = pcall(T.GetRecipeSchematic, id, false)
+                    if okS and s and s.outputItemID then link = "item:" .. s.outputItemID end
+                end
+                buckets[key] = buckets[key] or {}
+                local list = buckets[key]
+                list[#list + 1] = {
+                    name = info.name, kind = kind, avail = info.numAvailable or 0,
+                    link = link, recipeID = id, reagents = ModernReagents(id),
+                }
+            else
+                unmapped = unmapped + 1
+            end
+        end
+    end
+    for key, list in pairs(buckets) do StoreRecipes(key, list) end
+    if mapped == 0 and unmapped > 0 and not warnedUnmapped then
+        warnedUnmapped = true
+        Print("Cannot tell which profession the recipes belong to. Please send the output of /fk api.")
+    end
+end
+
+local function ScanTrade()
+    if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
+        local ok, err = pcall(ScanModern)
+        if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r recipe scan failed: " .. tostring(err)) end
+        return
+    end
+    if not (GetTradeSkillLine and GetNumTradeSkills) then return end
+    local key = KeyFor((GetTradeSkillLine()))
+    if not key then return end
+    local list = {}
+    for i = 1, GetNumTradeSkills() do
+        local name, kind, avail = GetTradeSkillInfo(i)
+        if name and kind ~= "header" then
+            list[#list + 1] = {
+                name = name, kind = kind, avail = avail or 0,
+                link = GetTradeSkillItemLink and GetTradeSkillItemLink(i),
+                reagents = ClassicReagents(i, GetTradeSkillNumReagents, GetTradeSkillReagentInfo,
+                    GetTradeSkillReagentItemLink),
+            }
+        end
+    end
+    if #list > 0 then StoreRecipes(key, list) end
+end
+
+local function ScanCraft()
+    if not (GetCraftDisplaySkillLine and GetNumCrafts) then return end
+    local key = KeyFor((GetCraftDisplaySkillLine()))
+    if not key then return end
+    local list = {}
+    for i = 1, GetNumCrafts() do
+        local name, _, kind, avail = GetCraftInfo(i)
+        if name and kind ~= "header" then
+            list[#list + 1] = {
+                name = name, kind = kind, avail = avail or 0,
+                link = GetCraftItemLink and GetCraftItemLink(i),
+                reagents = ClassicReagents(i, GetCraftNumReagents, GetCraftReagentInfo,
+                    GetCraftReagentItemLink),
+            }
+        end
+    end
+    if #list > 0 then StoreRecipes(key, list) end
+end
+
+-- Which profession is open in the Blizzard window right now?
+local function OpenProfKey()
+    if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
+        local ok, name = pcall(ModernProfName)
+        if ok then return KeyFor(name) end
+    end
+    if GetTradeSkillLine then
+        local key = KeyFor((GetTradeSkillLine()))
+        if key then return key end
+    end
+    if GetCraftDisplaySkillLine then return KeyFor((GetCraftDisplaySkillLine())) end
+end
+
+------------------------------------------------------------
+-- Main window
+------------------------------------------------------------
+local f = CreateFrame("Frame", "FieldkitFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+f:SetSize(300, 430)
+f:SetBackdrop({
+    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 32, edgeSize = 24,
+    insets = { left = 6, right = 6, top = 6, bottom = 6 },
+})
+if f.SetBackdropColor then f:SetBackdropColor(0, 0, 0, 1) end
+-- Solid background so the game world does not show through
+f.solidBg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+f.solidBg:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -6)
+f.solidBg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
+f.solidBg:SetColorTexture(0.06, 0.06, 0.06, 1)
+f:SetToplevel(true)
+f:SetMovable(true)
+f:EnableMouse(true)
+f:RegisterForDrag("LeftButton")
+f:SetClampedToScreen(true)
+f:Hide()
+f.tab = "overview"
+tinsert(UISpecialFrames, "FieldkitFrame")
+
+f:SetScript("OnDragStart", function(self)
+    if not self.docked then self:StartMoving() end
+end)
+f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    if not self.docked then
+        local point, _, _, x, y = self:GetPoint()
+        db.settings.pos = { point, x, y }
+    end
+end)
+
+local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+title:SetPoint("TOP", 0, -14)
+title:SetText("Fieldkit")
+
+local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+close:SetPoint("TOPRIGHT", -4, -4)
+
+-- Tabs
+local TABS = {
+    { id = "overview", label = "Overview" },
+    { id = "useful",   label = "Useful now" },
+    { id = "learn",    label = "Learn next" },
+}
+local tabButtons = {}
+local Refresh -- forward
+
+for i, t in ipairs(TABS) do
+    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    b:SetSize(88, 22)
+    b:SetText(t.label)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (i - 1) * 91, -38)
+    b:SetScript("OnClick", function()
+        f.tab = t.id
+        FieldkitScroll:SetVerticalScroll(0)
+        Refresh()
+    end)
+    b.id = t.id
+    tabButtons[i] = b
+end
+
+-- Scrolling content
+local scroll = CreateFrame("ScrollFrame", "FieldkitScroll", f, "UIPanelScrollFrameTemplate")
+scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -70)
+scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 16)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(246, 10)
+scroll:SetScrollChild(content)
+
+-- Rows: plain text lines, or recipe rows with a count on the right and a tooltip
+local rowPool = {}
+
+local function RowOnEnter(self)
+    local e = self.entry
+    if not e or not e.rate then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local shown = false
+    if e.link then
+        shown = pcall(GameTooltip.SetHyperlink, GameTooltip, e.link)
+    end
+    if not shown then GameTooltip:SetText(e.name or "") end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+    for _, l in ipairs(e.rate.lines) do
+        GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+    end
+    if e.reagentLines then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("You can make " .. (e.count or 0) .. " now. In your bags:", 1, 0.82, 0)
+        for _, l in ipairs(e.reagentLines) do
+            GameTooltip:AddLine(l[1], l[2], l[3], l[4])
+        end
+    end
+    GameTooltip:Show()
+end
+
+-- Select a recipe in the Blizzard profession window
+local function OpenRecipeInBlizzard(e)
+    local T = C_TradeSkillUI
+    local id = e.recipeID
+    if id then
+        -- Newer profession window
+        if T and T.OpenRecipe then
+            if pcall(T.OpenRecipe, id) then return true end
+        end
+        if _G.TradeSkillFrame and TradeSkillFrame.SelectRecipe then
+            if pcall(TradeSkillFrame.SelectRecipe, TradeSkillFrame, id) then return true end
+        end
+    end
+    -- Old Classic window: find the recipe by name
+    if GetNumTradeSkills and TradeSkillFrame_SetSelection and _G.TradeSkillFrame and TradeSkillFrame:IsShown() then
+        for i = 1, GetNumTradeSkills() do
+            if GetTradeSkillInfo(i) == e.name then
+                TradeSkillFrame_SetSelection(i)
+                if TradeSkillFrame_Update then TradeSkillFrame_Update() end
+                return true
+            end
+        end
+    end
+    if GetNumCrafts and CraftFrame_SetSelection and _G.CraftFrame and CraftFrame:IsShown() then
+        for i = 1, GetNumCrafts() do
+            if GetCraftInfo(i) == e.name then
+                CraftFrame_SetSelection(i)
+                if CraftFrame_Update then CraftFrame_Update() end
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function RowOnClick(self)
+    local e = self.entry
+    if not e then return end
+    if IsModifiedClick and IsModifiedClick("CHATLINK") and e.link and e.link:find("|H", 1, true) then
+        if ChatEdit_InsertLink then ChatEdit_InsertLink(e.link) end
+        return
+    end
+    if InCombatLockdown() or e.learn then return end
+    if not OpenRecipeInBlizzard(e) then
+        Print("Open the " .. (e.profName or "profession") .. " window to make " .. (e.name or "this") .. ".")
+    end
+end
+
+local function GetRow(i)
+    local row = rowPool[i]
+    if row then return row end
+    row = CreateFrame("Button", nil, content)
+    row:SetWidth(246)
+    row.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.fs:SetJustifyH("LEFT")
+    row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.cnt = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.cnt:SetJustifyH("RIGHT")
+    row.cnt:SetWidth(34)
+    row.cnt:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+    row.hl = row:CreateTexture(nil, "HIGHLIGHT")
+    row.hl:SetAllPoints()
+    row.hl:SetColorTexture(1, 1, 1, 0.08)
+    row:SetScript("OnEnter", RowOnEnter)
+    row:RegisterForClicks("LeftButtonUp")
+    row:SetScript("OnClick", RowOnClick)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    rowPool[i] = row
+    return row
+end
+
+local function RenderLines(lines)
+    local y = 0
+    for i, e in ipairs(lines) do
+        local row = GetRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        if type(e) == "table" then
+            row.entry = e
+            row.fs:SetWidth(206)
+            row.fs:SetText(e.text)
+            row.cnt:SetText("|cff" .. (e.countColor or "ffffff") .. (e.count or 0) .. "|r")
+            row:EnableMouse(true)
+        else
+            row.entry = nil
+            row.fs:SetWidth(246)
+            row.fs:SetText(e)
+            row.cnt:SetText("")
+            row:EnableMouse(false)
+        end
+        local h = math.max(row.fs:GetStringHeight(), 12) + 3
+        row:SetHeight(h)
+        row:Show()
+        y = y + h
+    end
+    for i = #lines + 1, #rowPool do
+        rowPool[i]:Hide()
+        rowPool[i].entry = nil
+    end
+    content:SetHeight(math.max(y, 10))
+end
+
+------------------------------------------------------------
+-- Tab contents
+------------------------------------------------------------
+local GREY, GOLD = "|cff999999", "|cffffd100"
+
+local function OverviewLines()
+    local lines = { GOLD .. "Professions|r" }
+    local any = false
+    for _, key in ipairs(D.ORDER) do
+        local pr = char.profs[key]
+        if pr then
+            any = true
+            local p = D.PROFS[key]
+            local txt = pr.name .. "  " .. pr.rank .. " / " .. pr.max
+            if p.gather then txt = txt .. "  |cff80c0ff(gather)|r" end
+            lines[#lines + 1] = txt
+            if pr.max > 0 and pr.rank >= pr.max and pr.max < 300 then
+                lines[#lines + 1] = "   |cffff8040Skill cap reached, visit your trainer|r"
+            end
+            if p.opener and key ~= "mining" then
+                local rec = char.recipes[key]
+                if rec then
+                    lines[#lines + 1] = "   " .. #rec.list .. " recipes known"
+                else
+                    lines[#lines + 1] = "   " .. GREY .. "Open this profession once to read its recipes|r"
+                end
+            end
+        end
+    end
+    if not any then
+        lines[#lines + 1] = GREY .. "No professions found. Learn one at a trainer.|r"
+    end
+    return lines
+end
+
+local function BagCount(id)
+    if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
+    return GetItemCount and GetItemCount(id) or 0
+end
+
+local function ItemName(id)
+    local name
+    if C_Item and C_Item.GetItemInfo then name = C_Item.GetItemInfo(id) else name = GetItemInfo(id) end
+    return name
+end
+
+-- How many can be made right now from the bags, plus the reagent lines for the tooltip
+local function Craftable(r)
+    if not r.reagents or #r.reagents == 0 then return r.avail or 0, nil end
+    local count, lines = math.huge, {}
+    for _, rg in ipairs(r.reagents) do
+        local have = 0
+        for _, id in ipairs(rg.ids) do have = have + BagCount(id) end
+        count = math.min(count, math.floor(have / rg.need))
+        local name = ItemName(rg.ids[1]) or rg.name or ("item " .. rg.ids[1])
+        local ok = have >= rg.need
+        lines[#lines + 1] = { name .. ": " .. have .. " / " .. rg.need,
+            ok and 0.25 or 1, ok and 1 or 0.3, ok and 0.25 or 0.3 }
+    end
+    if count == math.huge then count = 0 end
+    return count, lines
+end
+
+local COUNT_COLOR = { up = "40ff40", weaker = "ffd100", no = "ff4040", unknown = "aaaaaa" }
+local STATE_ORDER = { up = 1, weaker = 2, unknown = 3, no = 4 }
+
+local GROUP_LABEL = { food = "food", potion = "potion", bandage = "bandage" }
+
+-- Among usable consumables of the same kind, only the best stays green
+local function RankConsumables(list)
+    local best = {}
+    for _, x in ipairs(list) do
+        if x.rate.state == "up" and x.r.link then
+            local c = ns.ConsumableInfo(x.r.link)
+            if c then
+                x.cons = c
+                local b = best[c.group]
+                if not b or c.score > b.cons.score then best[c.group] = x end
+            elseif x.rate.loading == nil then
+                f.loading = true
+            end
+        end
+    end
+    for _, x in ipairs(list) do
+        local c = x.cons
+        if c then
+            local b = best[c.group]
+            local lines = x.rate.lines
+            lines[#lines + 1] = { "Effect: " .. ns.DescribeConsumable(c), 0.7, 0.7, 0.7 }
+            if c.score < b.cons.score then
+                x.rate.state = "weaker"
+                lines[#lines + 1] = { "You can make better " .. GROUP_LABEL[c.group] .. ": " .. b.r.name
+                    .. " (" .. ns.DescribeConsumable(b.cons) .. ").", 1, 0.82, 0 }
+            else
+                lines[#lines + 1] = { "Best " .. GROUP_LABEL[c.group] .. " you can make.", 0.25, 1, 0.25 }
+            end
+        end
+    end
+end
+
+local function UsefulLines()
+    local lines = {
+        GREY .. "Number = how many you can make from your bags. "
+            .. "|cff40ff40Green|r" .. GREY .. ": makes you stronger now. "
+            .. "|cffffd100Yellow|r" .. GREY .. ": usable, but you can make something better. "
+            .. "|cffff4040Red|r" .. GREY .. ": no bonus right now. Point at a line for details, "
+            .. "click it to open the recipe.|r",
+        " ",
+    }
+    f.loading = false
+    local any = false
+    for _, key in ipairs(D.ORDER) do
+        local rec = char.recipes[key]
+        if rec and #rec.list > 0 and (not f.selected or f.selected == key) then
+            any = true
+            local list = {}
+            for _, r in ipairs(rec.list) do
+                local rate = ns.Rate(r.link)
+                if rate.loading then f.loading = true end
+                local count, reagentLines = Craftable(r)
+                list[#list + 1] = { r = r, rate = rate, count = count, reagentLines = reagentLines }
+            end
+            RankConsumables(list)
+            table.sort(list, function(a, b)
+                local sa, sb = STATE_ORDER[a.rate.state] or 9, STATE_ORDER[b.rate.state] or 9
+                if sa ~= sb then return sa < sb end
+                if (a.count > 0) ~= (b.count > 0) then return a.count > 0 end
+                local da, dbb = D.DIFF_ORDER[a.r.kind] or 9, D.DIFF_ORDER[b.r.kind] or 9
+                if da ~= dbb then return da < dbb end
+                return a.r.name < b.r.name
+            end)
+            local pname = char.profs[key] and char.profs[key].name or key
+            lines[#lines + 1] = GOLD .. pname .. "|r"
+            for _, x in ipairs(list) do
+                local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
+                lines[#lines + 1] = {
+                    text = "   |cff" .. color .. x.r.name .. "|r",
+                    name = x.r.name,
+                    link = x.r.link,
+                    count = x.count,
+                    reagentLines = x.reagentLines,
+                    countColor = COUNT_COLOR[x.rate.state] or "ffffff",
+                    rate = x.rate,
+                    recipeID = x.r.recipeID,
+                    profName = pname,
+                }
+            end
+            lines[#lines + 1] = " "
+        end
+    end
+    if not any then
+        if f.selected then
+            lines[#lines + 1] = GREY .. "This profession has no recipes to make.|r"
+        else
+            lines[#lines + 1] = GREY .. "No recipes read yet. Open a profession window once.|r"
+        end
+    end
+    return lines
+end
+
+local LearnLines -- set below
+
+Refresh = function()
+    if not char then return end
+    for _, b in ipairs(tabButtons) do
+        if b.id == f.tab then b:Disable() else b:Enable() end
+    end
+    if f.tab == "useful" then
+        RenderLines(UsefulLines())
+    elseif f.tab == "learn" then
+        RenderLines(LearnLines())
+    else
+        RenderLines(OverviewLines())
+    end
+end
+f:SetScript("OnShow", function() Refresh() end)
+
+------------------------------------------------------------
+-- Learn next: trainer recipes and ranks (data: ForeverDB.net, TrainerData.lua)
+-- plus what Fieldkit saw itself at trainers (FieldkitDB.trainerSeen)
+------------------------------------------------------------
+local TD = ns.TrainerData
+local SOON = 25 -- show recipes up to this many skill points ahead
+
+-- Rank requirements: { skill needed, level for crafting, level for gathering }
+local RANK_REQ = {
+    Journeyman = { 50, 10, 0 },
+    Expert     = { 125, 20, 10 },
+    Artisan    = { 200, 35, 25 },
+}
+-- In Forever, Expert Cooking and First Aid come from a book, Artisan from a quest
+local RANK_SPECIAL = { cooking = true, firstaid = true }
+
+local function Faction()
+    local f = UnitFactionGroup and UnitFactionGroup("player")
+    return f == "Horde" and "H" or "A"
+end
+
+local function ZoneName(mapID, english)
+    if C_Map and C_Map.GetMapInfo and mapID and mapID > 0 then
+        local ok, info = pcall(C_Map.GetMapInfo, mapID)
+        if ok and info and info.name and info.name ~= "" then return info.name end
+    end
+    return english or "?"
+end
+
+local function Money(c)
+    c = c or 0
+    if c <= 0 then return "free" end
+    if GetCoinTextureString then
+        local ok, s = pcall(GetCoinTextureString, c)
+        if ok and s then return s end
+    end
+    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local t = {}
+    if g > 0 then t[#t + 1] = g .. "g" end
+    if s > 0 then t[#t + 1] = s .. "s" end
+    if k > 0 then t[#t + 1] = k .. "c" end
+    return table.concat(t, " ")
+end
+
+local function PlayerMap()
+    if C_Map and C_Map.GetBestMapForUnit then
+        local ok, m = pcall(C_Map.GetBestMapForUnit, "player")
+        if ok then return m end
+    end
+end
+
+-- Trainers to show for a list of npc ids: confirmed first, your zone first, then
+-- the capital cities. Returns up to max entries { id, text, seen }.
+local CAPITALS = { [1453] = true, [1455] = true, [1457] = true, [1454] = true, [1456] = true, [1458] = true }
+local function PickTrainers(ids, max)
+    local here = PlayerMap()
+    local seenAt = FieldkitDB.trainerSeen or {}
+    local list, done = {}, {}
+    for _, sid in ipairs(ids) do
+        local id = math.abs(sid)
+        local t = TD.trainers[id]
+        local mine = seenAt[id]
+        if (t or mine) and not done[id] then
+            done[id] = true
+            local mapID = (mine and mine.map) or (t and t[2]) or 0
+            local seen = sid > 0 or mine ~= nil
+            local score = (seen and 0 or 100) + (mapID == here and 0 or (CAPITALS[mapID] and 10 or 20))
+            local x, y = (mine and mine.x) or (t and t[3]) or 0, (mine and mine.y) or (t and t[4]) or 0
+            list[#list + 1] = { id = id, score = score, seen = seen,
+                text = ((mine and mine.name) or (t and t[1]) or ("NPC " .. id)) .. ", "
+                    .. ZoneName(mapID, t and t[7]) .. string.format(" (%.0f, %.0f)", x, y)
+                    .. (seen and "" or " |cff999999(not confirmed)|r") }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.score ~= b.score then return a.score < b.score end
+        return a.text < b.text
+    end)
+    local out = {}
+    for i = 1, math.min(max, #list) do out[i] = list[i] end
+    return out, #list
+end
+
+local function Known(key, spell)
+    if IsPlayerSpell then
+        local ok, k = pcall(IsPlayerSpell, spell)
+        if ok and k then return true end
+    end
+    local rec = char.recipes[key]
+    if rec then
+        for _, r in ipairs(rec.list) do if r.recipeID == spell then return true end end
+    end
+    return false
+end
+
+local function RecipeName(r)
+    local n = SpellName(r[1])
+    return (n and n ~= "") and n or r[9]
+end
+
+-- What Fieldkit saw at trainers for this recipe (by localized name): skill, cost, trainer ids
+local function SeenAtTrainers(key, name)
+    local skill, cost, ids = nil, nil, {}
+    local low = name and name:lower()
+    for id, t in pairs(FieldkitDB.trainerSeen or {}) do
+        local s = t.services and low and t.services[low]
+        if s and (not s.prof or s.prof == key) then
+            skill = s.skill or skill
+            cost = s.cost or cost
+            ids[#ids + 1] = id
+        end
+    end
+    return skill, cost, ids
+end
+
+local function RecipeEntry(key, r, pname, rank, max, fac)
+    local name = RecipeName(r)
+    local skill, cost, seenIds = SeenAtTrainers(key, name)
+    local learnAt = skill or r[2]
+    local ids = {}
+    for _, id in ipairs(seenIds) do ids[#ids + 1] = id end
+    for _, id in ipairs(fac == "H" and r[8] or r[7]) do ids[#ids + 1] = id end
+    local lines = {}
+    local est = not skill and r[10] == 1
+    lines[#lines + 1] = { "Learn at skill " .. (est and "about " or "") .. learnAt
+        .. (skill and " (seen at a trainer)" or "") .. ", cost " .. Money(cost or r[3]), 1, 0.82, 0 }
+    if est then
+        lines[#lines + 1] = { "Estimated: ForeverDB has no exact value yet. Visit a trainer and Fieldkit takes the real one.", 0.6, 0.6, 0.6, true }
+    end
+    if learnAt > max then
+        lines[#lines + 1] = { "Needs the next rank first (your cap is " .. max .. ").", 1, 0.5, 0.25 }
+    end
+    lines[#lines + 1] = { "Skill-up: yellow from " .. r[5] .. ", grey from " .. r[6] .. ".", 0.7, 0.7, 0.7 }
+    local pick, total = PickTrainers(ids, 4)
+    if #pick > 0 then
+        lines[#lines + 1] = { "Trainers:", 1, 1, 1 }
+        for _, p in ipairs(pick) do lines[#lines + 1] = { "  " .. p.text, 0.8, 0.8, 0.8 } end
+        if total > #pick then lines[#lines + 1] = { "  and " .. (total - #pick) .. " more", 0.6, 0.6, 0.6 } end
+    else
+        lines[#lines + 1] = { "No trainer known for your faction.", 1, 0.3, 0.3 }
+    end
+    -- why it is good for you
+    local link = r[4] > 0 and ("item:" .. r[4]) or nil
+    local state = "unknown"
+    if link and ns.Rate then
+        local ok, rate = pcall(ns.Rate, link)
+        if ok and rate then
+            if rate.loading then f.loading = true end
+            state = rate.state or state
+            if rate.lines and #rate.lines > 0 then
+                lines[#lines + 1] = { " ", 1, 1, 1 }
+                for _, l in ipairs(rate.lines) do lines[#lines + 1] = l end
+            end
+        end
+    end
+    local color = learnAt <= rank and "40ff40" or (learnAt <= max and "ffd100" or "ff8040")
+    local mark = state == "up" and " |cff40ff40+|r" or ""
+    return {
+        text = "   " .. name .. mark,
+        name = name, link = link, count = (est and "~" or "") .. learnAt, sortSkill = learnAt, countColor = color,
+        rate = { lines = lines }, learn = true, profName = pname,
+    }, (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
+end
+
+local function RankLines(lines, key, pr)
+    local data = TD.profs[key]
+    if not data then return end
+    local nextRank
+    for _, rk in ipairs(data.ranks) do
+        if rk[2] > (pr.max or 0) then nextRank = rk; break end
+    end
+    if not nextRank or nextRank[1] == "Apprentice" then return end
+    local req = RANK_REQ[nextRank[1]]
+    if not req then return end
+    local gather = D.PROFS[key] and D.PROFS[key].gather
+    local needLevel = gather and req[3] or req[2]
+    local level = UnitLevel("player") or 1
+    local okSkill, okLevel = pr.rank >= req[1], level >= needLevel
+    local rname = SpellName(nextRank[3]) or nextRank[1]
+    local head = "Next rank: " .. nextRank[1] .. " (cap " .. nextRank[2] .. ")"
+    lines[#lines + 1] = (okSkill and okLevel) and ("|cff40ff40" .. head .. ", ready to train|r") or (GOLD .. head .. "|r")
+    lines[#lines + 1] = "   Needs skill " .. req[1] .. (okSkill and " |cff40ff40ok|r" or (" (you: " .. pr.rank .. ")"))
+        .. (needLevel > 0 and (", level " .. needLevel .. (okLevel and " |cff40ff40ok|r" or (" (you: " .. level .. ")"))) or "")
+    if RANK_SPECIAL[key] and nextRank[1] ~= "Journeyman" then
+        lines[#lines + 1] = "   " .. GREY .. (nextRank[1] == "Expert" and "Expert comes from a book, not a trainer."
+            or "Artisan comes from a quest, not a trainer.") .. "|r"
+        return
+    end
+    -- trainers who teach this rank (Classic bands: up to 75 / 150 / 225 skill)
+    local band = nextRank[2] - 75
+    local fac = Faction()
+    local ids = {}
+    for _, t in ipairs(data.trainers) do
+        local info = TD.trainers[t[1]]
+        if info and (info[5] == fac or info[5] == "B") and (t[2] == 0 or t[2] >= band) then
+            ids[#ids + 1] = info[6] and t[1] or -t[1]
+        end
+    end
+    local pick = PickTrainers(ids, 3)
+    for _, p in ipairs(pick) do lines[#lines + 1] = "   " .. GREY .. p.text .. "|r" end
+end
+
+LearnLines = function()
+    local lines = {
+        GREY .. "Recipes from trainers. Number = skill needed. "
+            .. "|cff40ff40Green|r" .. GREY .. ": learn now. "
+            .. "|cffffd100Yellow|r" .. GREY .. ": soon. "
+            .. "|cffff8040Orange|r" .. GREY .. ": after the next rank. "
+            .. "|cff40ff40+|r" .. GREY .. " = makes you stronger. Point at a line for trainers.|r",
+        " ",
+    }
+    if not TD then
+        lines[#lines + 1] = GREY .. "Trainer data missing (TrainerData.lua).|r"
+        return lines
+    end
+    f.loading = false
+    local fac = Faction()
+    local any = false
+    for _, key in ipairs(D.ORDER) do
+        local pr = char.profs[key]
+        local data = TD.profs[key]
+        if pr and data and (not f.selected or f.selected == key) then
+            any = true
+            local pname = pr.name or key
+            lines[#lines + 1] = GOLD .. pname .. "  " .. (pr.rank or 0) .. " / " .. (pr.max or 0) .. "|r"
+            RankLines(lines, key, pr)
+            local now, soon, later = {}, {}, {}
+            for _, r in ipairs(data.recipes) do
+                if r[2] <= (pr.rank or 0) + SOON and not Known(key, r[1]) then
+                    local e, forMe = RecipeEntry(key, r, pname, pr.rank or 0, pr.max or 0, fac)
+                    if forMe then
+                        if e.sortSkill <= (pr.rank or 0) then now[#now + 1] = e
+                        elseif e.sortSkill <= (pr.max or 0) then soon[#soon + 1] = e
+                        else later[#later + 1] = e end
+                    end
+                end
+            end
+            local function add(title, list)
+                if #list == 0 then return end
+                table.sort(list, function(a, b)
+                    if a.sortSkill ~= b.sortSkill then return a.sortSkill < b.sortSkill end
+                    return a.name < b.name
+                end)
+                lines[#lines + 1] = title
+                for _, e in ipairs(list) do lines[#lines + 1] = e end
+            end
+            add("|cff40ff40Learn now|r", now)
+            add("|cffffd100Soon (next " .. SOON .. " skill)|r", soon)
+            add("|cffff8040After the next rank|r", later)
+            if #now + #soon + #later == 0 then
+                lines[#lines + 1] = "   " .. GREY .. "Nothing new from trainers in the next " .. SOON .. " skill points.|r"
+            end
+            lines[#lines + 1] = " "
+        end
+    end
+    if not any then
+        lines[#lines + 1] = GREY .. "No professions found. Learn one at a trainer.|r"
+    end
+    lines[#lines + 1] = GREY .. TD.source .. ", game build " .. TD.build .. ".|r"
+    return lines
+end
+
+-- At a trainer: remember what this trainer really teaches (name, skill, level, cost)
+local function RecordTrainer()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
+    local guid = UnitGUID and UnitGUID("npc")
+    local id = guid and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+    if not id then return end
+    local ok, n = pcall(GetNumTrainerServices)
+    if not ok or not n or n == 0 then return end
+    FieldkitDB.trainerSeen = FieldkitDB.trainerSeen or {}
+    local t = FieldkitDB.trainerSeen[id] or {}
+    t.name = UnitName("npc") or t.name
+    t.map = PlayerMap() or t.map
+    if t.map and C_Map and C_Map.GetPlayerMapPosition then
+        local okP, pos = pcall(C_Map.GetPlayerMapPosition, t.map, "player")
+        if okP and pos and pos.GetXY then
+            local x, y = pos:GetXY()
+            if x and y then t.x, t.y = x * 100, y * 100 end
+        end
+    end
+    t.time = time()
+    t.services = t.services or {}
+    for i = 1, n do
+        local okI, name, _, kind = pcall(GetTrainerServiceInfo, i)
+        if okI and name and kind ~= "header" then
+            local s = {}
+            if GetTrainerServiceSkillReq then
+                local okS, skillName, skillLevel = pcall(GetTrainerServiceSkillReq, i)
+                if okS then
+                    s.skill = tonumber(skillLevel)
+                    s.prof = KeyFor(skillName)
+                end
+            end
+            if GetTrainerServiceLevelReq then
+                local okL, lvl = pcall(GetTrainerServiceLevelReq, i)
+                if okL then s.level = tonumber(lvl) end
+            end
+            if GetTrainerServiceCost then
+                local okC, cost = pcall(GetTrainerServiceCost, i)
+                if okC then s.cost = tonumber(cost) end
+            end
+            t.services[name:lower()] = s
+        end
+    end
+    FieldkitDB.trainerSeen[id] = t
+end
+ns.RecordTrainer = RecordTrainer
+
+------------------------------------------------------------
+-- Docking to the profession window
+------------------------------------------------------------
+local HOSTS = { "TradeSkillFrame", "CraftFrame", "ProfessionsFrame" }
+
+local function GetHost()
+    for _, n in ipairs(HOSTS) do
+        local h = _G[n]
+        if h and h:IsShown() then return h end
+    end
+end
+
+local Dock -- forward
+
+-- How far do visible parts (e.g. tabs on the right side) stick out
+-- beyond the right edge of the profession window? Checks two levels of children.
+local function OverhangRight(host)
+    local hostRight = host:GetRight()
+    if not hostRight then return 0 end
+    local hostScale = host:GetEffectiveScale()
+    local maxOver = 0
+    local function check(frame, depth)
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if child:IsShown() and child ~= host.FieldkitToggle then
+                local r = child:GetRight()
+                if r then
+                    local over = r * child:GetEffectiveScale() / hostScale - hostRight
+                    -- Ignore anything absurd (detached frames far away)
+                    if over > maxOver and over < 120 then maxOver = over end
+                end
+                if depth < 2 then check(child, depth + 1) end
+            end
+        end
+    end
+    pcall(check, host, 1)
+    return math.ceil(maxOver)
+end
+
+local function DockOffsetX(host)
+    return OverhangRight(host) + (db.settings.dockX or 0)
+end
+
+local function EnsureToggleButton(host)
+    if host.FieldkitToggle then return end
+    local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+    b:SetSize(36, 20)
+    b:SetText("FK")
+    -- above the top right corner of the profession window, like a small tab,
+    -- so the title bar cannot cover it; one level higher than the window
+    b:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -30, 0)
+    b:SetFrameLevel(host:GetFrameLevel() + 10)
+    b:SetScript("OnClick", function()
+        if InCombatLockdown() then return end
+        if f:IsShown() then f:Hide() else Dock(true) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Fieldkit")
+        GameTooltip:AddLine("Show or hide the Fieldkit window", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    host.FieldkitToggle = b
+end
+
+Dock = function(force)
+    if InCombatLockdown() then return end
+    local host = GetHost()
+    if not host then return end
+    EnsureToggleButton(host)
+    if not force and not db.settings.autoOpen then return end
+    f.docked = true
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", host, "TOPRIGHT", DockOffsetX(host), 0)
+    if f:IsShown() then Refresh() else f:Show() end
+end
+
+local function Undock()
+    if InCombatLockdown() then return end
+    if f.docked then
+        f.docked = false
+        f:Hide()
+    end
+end
+
+local function ShowStandalone()
+    if InCombatLockdown() then return end
+    f.docked = false
+    f:ClearAllPoints()
+    local pos = db.settings.pos
+    if pos then
+        f:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3])
+    else
+        f:SetPoint("CENTER")
+    end
+    f:Show()
+end
+
+------------------------------------------------------------
+-- Events
+------------------------------------------------------------
+local ev = CreateFrame("Frame")
+local missingEvents = {}
+
+-- Register safely: the Forever client does not know every Classic event
+-- Refresh at most a few times per second (item data arrives in bursts)
+local refreshPending = false
+local function SoonRefresh()
+    if refreshPending then return end
+    refreshPending = true
+    C_Timer.After(0.3, function()
+        refreshPending = false
+        if f:IsShown() then Refresh() end
+    end)
+end
+
+local function SafeRegister(name)
+    local ok = pcall(ev.RegisterEvent, ev, name)
+    if not ok then missingEvents[#missingEvents + 1] = name end
+end
+
+for _, name in ipairs({
+    "ADDON_LOADED", "PLAYER_LOGIN", "SKILL_LINES_CHANGED",
+    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+    "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE",
+    "TRADE_SKILL_UPDATE",                -- old Classic
+    "TRADE_SKILL_LIST_UPDATE",           -- newer client
+    "TRADE_SKILL_DATA_SOURCE_CHANGED",   -- newer client
+    "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", -- old Classic Enchanting window
+    "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED",
+    "TRAINER_SHOW", "TRAINER_UPDATE",
+}) do
+    SafeRegister(name)
+end
+
+-- Follow the profession that is open in the Blizzard window
+local function SelectOpenProf()
+    local key = OpenProfKey()
+    if key and key ~= f.selected then
+        f.selected = key
+        FieldkitScroll:SetVerticalScroll(0)
+        return true
+    end
+end
+
+local function AfterShow(scanFn)
+    scanFn()
+    SelectOpenProf()
+    C_Timer.After(0, function() Dock(false) end)
+end
+
+ev:SetScript("OnEvent", function(self, event, arg1)
+    if event == "ADDON_LOADED" and arg1 == ADDON then
+        InitDB()
+    elseif event == "PLAYER_LOGIN" then
+        BuildNameLookup()
+        ScanSkills()
+        CleanStoredRecipes()
+    elseif event == "SKILL_LINES_CHANGED" then
+        if not char then return end
+        ScanSkills()
+        if f:IsShown() then Refresh() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Runs just before combat lockdown starts, so hiding is still allowed
+        if f:IsShown() then
+            f.wasShown = true
+            f:Hide()
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if f.wasShown then
+            f.wasShown = nil
+            if f.docked then
+                if GetHost() then Dock(true) else f.docked = false end
+            else
+                ShowStandalone()
+            end
+        end
+    elseif event == "TRADE_SKILL_SHOW" then
+        AfterShow(ScanTrade)
+    elseif event == "CRAFT_SHOW" then
+        AfterShow(ScanCraft)
+    elseif event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE"
+        or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
+        ScanTrade()
+        SelectOpenProf()
+        if f:IsShown() then Refresh() end
+    elseif event == "CRAFT_UPDATE" then
+        ScanCraft()
+        if f:IsShown() then Refresh() end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        if f:IsShown() and f.loading then SoonRefresh() end
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" then
+        if f:IsShown() then SoonRefresh() end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        -- Bags changed: update the counts while a profession window is open
+        if GetHost() then ScanTrade() end
+        if f:IsShown() then SoonRefresh() end
+    elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
+        -- remember what this trainer teaches (used by "Learn next")
+        local ok, err = pcall(RecordTrainer)
+        if not ok then Print("trainer scan failed: " .. tostring(err)) end
+        if f:IsShown() then SoonRefresh() end
+    elseif event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
+        Undock()
+    end
+end)
+
+------------------------------------------------------------
+-- Slash commands
+------------------------------------------------------------
+SLASH_FIELDKIT1 = "/fieldkit"
+SLASH_FIELDKIT2 = "/fk"
+SlashCmdList.FIELDKIT = function(msg)
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if msg == "auto" then
+        db.settings.autoOpen = not db.settings.autoOpen
+        Print("Open with the profession window: " .. (db.settings.autoOpen and "on" or "off"))
+    elseif msg == "reset" then
+        db.settings.pos = nil
+        Print("Window position reset.")
+        if f:IsShown() and not f.docked then ShowStandalone() end
+    elseif msg:match("^x%s+%-?%d+$") then
+        db.settings.dockX = tonumber(msg:match("(%-?%d+)"))
+        Print("Extra distance to the profession window: " .. db.settings.dockX .. " pixels.")
+        if f:IsShown() and f.docked then Dock(true) end
+    elseif msg == "food" or msg == "foodraw" then
+        -- Test: how Fieldkit reads food, potions and bandages of the selected profession
+        local key = f.selected or "cooking"
+        local rec = char.recipes[key]
+        if not rec then Print("No recipes saved for " .. key .. ".") return end
+        local n = 0
+        for _, r in ipairs(rec.list) do
+            local c = r.link and ns.ConsumableInfo(r.link)
+            if c then
+                n = n + 1
+                Print(r.name .. ": score " .. c.score .. " (" .. ns.DescribeConsumable(c) .. ")")
+                if msg == "foodraw" then
+                    Print("   |cff999999" .. (ns.DebugTooltipText(r.link) or "?") .. "|r")
+                end
+            end
+        end
+        if n == 0 then Print("No food, potions or bandages found (or item data still loading).") end
+    elseif msg == "api" then
+        -- Diagnostic for the first in-game test
+        local function has(x) return x and "|cff40ff40yes|r" or "|cffff4040no|r" end
+        Print("GetTradeSkillLine: " .. has(GetTradeSkillLine))
+        Print("GetCraftDisplaySkillLine: " .. has(GetCraftDisplaySkillLine))
+        Print("C_TradeSkillUI: " .. has(C_TradeSkillUI))
+        Print("GetProfessions: " .. has(GetProfessions))
+        Print("GetSkillLineInfo: " .. has(GetSkillLineInfo))
+        Print("C_TradeSkillUI.GetAllRecipeIDs: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs))
+        Print("C_TradeSkillUI.GetBaseProfessionInfo: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo))
+        Print("C_TradeSkillUI.GetProfessionInfoByRecipeID: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoByRecipeID))
+        Print("C_TradeSkillUI.GetTradeSkillLineForRecipe: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillLineForRecipe))
+        Print("TradeSkillFrame: " .. has(_G.TradeSkillFrame) .. ", CraftFrame: " .. has(_G.CraftFrame)
+            .. ", ProfessionsFrame: " .. has(_G.ProfessionsFrame))
+        Print("Unknown events: " .. (#missingEvents > 0 and table.concat(missingEvents, ", ") or "none"))
+        local host = GetHost()
+        Print("Open profession window: " .. (host and host:GetName() or "none"))
+        if host then Print("Tabs stick out on the right by: " .. OverhangRight(host) .. " pixels") end
+    elseif msg == "help" then
+        Print("/fk  show or hide the window")
+        Print("/fk auto  open with the profession window on/off")
+        Print("/fk reset  reset the window position")
+        Print("/fk x 10  move the docked window 10 pixels further right (negative = left)")
+        Print("/fk api  show which profession functions this client has")
+    else
+        if InCombatLockdown() then
+            Print("Not available in combat.")
+        elseif f:IsShown() then
+            f:Hide()
+        elseif GetHost() then
+            Dock(true)
+        else
+            ShowStandalone()
+        end
+    end
+end

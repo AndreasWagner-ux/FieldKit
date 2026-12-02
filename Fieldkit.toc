@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cff8fbf5aFieldkit|r [Forever]
+## Notes: Your professions, the recipes that matter to your character, and what to learn next.
+## Author: Andreaswagner-ux
+## Version: 0.3.0
+## SavedVariables: FieldkitDB
+## X-License: GPL-3.0-or-later
+
+Data.lua
+TrainerData.lua
+Rate.lua
+Core.lua
