@@ -7,10 +7,23 @@ Fieldkit opens next to the profession window automatically.
 ## Commands
 
 - `/fk` or `/fieldkit` show or hide the window
+- `/fk config` settings window
+- `/fk list` show or hide the gathering list
 - `/fk auto` open together with the profession window on or off
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.4.0
+
+- New: gathering list. A small window that stays on screen with one block per profession: the target recipe and amount, then every material you still need, marked Gather (you can gather it with your own gathering profession and skill), Vendor (thread, flux, vials, spices; prices are remembered at vendors), Make (you make it yourself, for example bars, and its materials are listed too) or AH (auction house or loot). What is in your bags (and bank, if switched on) is subtracted; complete lines disappear.
+- Which recipes: the ones you tick with the Blizzard "Track recipe" box in the profession window (right-click a recipe line in the list to untick it). A profession without a chosen recipe shows one grey suggestion, the best recipe for your character (gear upgrade first, then the best consumable, otherwise a recipe that still gives skill points); a click puts it on the list. Shift + right-click in "Useful now" works as well. Mouse wheel on a recipe line changes the amount.
+- The list can be moved (title bar) and resized (corner). Click a profession name to fold it in, the box in front of it takes it off the list. Hidden in combat unless switched on.
+- New: settings window (/fk config, right-click the FK button or the minimap button, Esc > Options > AddOns) with tooltips on every switch: open with the profession window, FK button, minimap button, gathering list options, professions on the list, trainer reminder at the skill cap, note in item tooltips, how far "Soon" looks ahead.
+- New: minimap button. Left-click shows or hides the gathering list, right-click opens the settings, drag moves it.
+- New: info window explaining the list and the buttons.
+- Texts of the new parts in English and German.
+- New files: restart the game once (a /reload is not enough).
 
 ## Version 0.3.0
 

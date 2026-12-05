@@ -60,6 +60,20 @@ local function InitDB()
     FieldkitDB.chars[k] = FieldkitDB.chars[k] or { profs = {}, recipes = {} }
     db = FieldkitDB
     char = FieldkitDB.chars[k]
+    -- settings (0.4.0): defaults for everything in the settings window
+    local DEFAULTS = {
+        autoOpen = true, showFK = true, minimap = true,
+        gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
+        trainerNote = true, matTip = true, soon = 25,
+    }
+    for key, v in pairs(DEFAULTS) do
+        if db.settings[key] == nil then db.settings[key] = v end
+    end
+    -- gathering list per character: pinned recipes, amounts, switched off and collapsed professions
+    char.gather = char.gather or {}
+    for _, t in ipairs({ "pins", "amount", "off", "collapsed" }) do
+        char.gather[t] = char.gather[t] or {}
+    end
 end
 
 ------------------------------------------------------------
@@ -91,6 +105,17 @@ local function ScanSkills()
         end
     else
         return
+    end
+    -- one chat line when a profession just hit its skill cap (0.4.0, can be switched off)
+    local old = char.profs or {}
+    if db.settings.trainerNote then
+        for key, pr in pairs(profs) do
+            local o = old[key]
+            if o and o.rank < o.max and pr.max > 0 and pr.rank >= pr.max and pr.max < 300 then
+                local L = ns.L or {}
+                Print((L.CAP_REACHED or "%s: skill cap %d reached, visit your trainer."):format(pr.name, pr.max))
+            end
+        end
     end
     char.profs = profs
 end
@@ -281,6 +306,31 @@ local function ScanModern()
     end
 end
 
+-- One recipe read straight from the game by its ID (for recipes tracked with the
+-- Blizzard "track recipe" box before Fieldkit saw them in a scan)
+local function RecipeFromID(id)
+    local T = C_TradeSkillUI
+    if not (T and T.GetRecipeInfo) then return end
+    local ok, info = pcall(T.GetRecipeInfo, id)
+    if not ok or not info or not info.name then return end
+    local key = RecipeProfKey(id)
+    if not key then return end
+    local d = info.relativeDifficulty or info.difficulty
+    local link = T.GetRecipeItemLink and T.GetRecipeItemLink(id)
+    if not link and T.GetRecipeOutputItemData then
+        local okO, o = pcall(T.GetRecipeOutputItemData, id)
+        if okO and o then link = o.hyperlink or (o.itemID and ("item:" .. o.itemID)) end
+    end
+    if not link and T.GetRecipeSchematic then
+        local okS, s = pcall(T.GetRecipeSchematic, id, false)
+        if okS and s and s.outputItemID then link = "item:" .. s.outputItemID end
+    end
+    return key, {
+        name = info.name, kind = MODERN_DIFF[d] or (type(d) == "string" and d) or "easy", avail = 0,
+        link = link, recipeID = id, reagents = ModernReagents(id),
+    }
+end
+
 local function ScanTrade()
     if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs then
         local ok, err = pcall(ScanModern)
@@ -429,6 +479,9 @@ local function RowOnEnter(self)
     for _, l in ipairs(e.rate.lines) do
         GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
     end
+    if e.key and ns.L then
+        GameTooltip:AddLine(ns.L.PIN_HINT, 0.5, 0.75, 1, true)
+    end
     if e.reagentLines then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("You can make " .. (e.count or 0) .. " now. In your bags:", 1, 0.82, 0)
@@ -474,9 +527,17 @@ local function OpenRecipeInBlizzard(e)
     return false
 end
 
-local function RowOnClick(self)
+local function RowOnClick(self, button)
     local e = self.entry
     if not e then return end
+    if button == "RightButton" then
+        -- shift + right-click: put the recipe on the gathering list or take it off (0.4.0)
+        if IsShiftKeyDown() and e.key and ns.Gather then
+            ns.Gather.TogglePin(e.key, e.name)
+            Refresh()
+        end
+        return
+    end
     if IsModifiedClick and IsModifiedClick("CHATLINK") and e.link and e.link:find("|H", 1, true) then
         if ChatEdit_InsertLink then ChatEdit_InsertLink(e.link) end
         return
@@ -503,7 +564,7 @@ local function GetRow(i)
     row.hl:SetAllPoints()
     row.hl:SetColorTexture(1, 1, 1, 0.08)
     row:SetScript("OnEnter", RowOnEnter)
-    row:RegisterForClicks("LeftButtonUp")
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", RowOnClick)
     row:SetScript("OnLeave", GameTooltip_Hide)
     rowPool[i] = row
@@ -641,6 +702,27 @@ local function RankConsumables(list)
     end
 end
 
+-- All known recipes of a profession with rating, craftable count and reagent lines,
+-- consumables ranked against each other (shared with the gathering list)
+local function RatedList(key)
+    local rec = char.recipes[key]
+    if not rec or #rec.list == 0 then return nil end
+    local list = {}
+    for _, r in ipairs(rec.list) do
+        local rate = ns.Rate(r.link)
+        if rate.loading then f.loading = true end
+        local count, reagentLines = Craftable(r)
+        list[#list + 1] = { r = r, rate = rate, count = count, reagentLines = reagentLines }
+    end
+    RankConsumables(list)
+    return list
+end
+
+local function IsPinned(key, name)
+    local p = char.gather.pins[key]
+    return p and p[name] and true or false
+end
+
 local function UsefulLines()
     local lines = {
         GREY .. "Number = how many you can make from your bags. "
@@ -653,17 +735,9 @@ local function UsefulLines()
     f.loading = false
     local any = false
     for _, key in ipairs(D.ORDER) do
-        local rec = char.recipes[key]
-        if rec and #rec.list > 0 and (not f.selected or f.selected == key) then
+        local list = (not f.selected or f.selected == key) and RatedList(key)
+        if list then
             any = true
-            local list = {}
-            for _, r in ipairs(rec.list) do
-                local rate = ns.Rate(r.link)
-                if rate.loading then f.loading = true end
-                local count, reagentLines = Craftable(r)
-                list[#list + 1] = { r = r, rate = rate, count = count, reagentLines = reagentLines }
-            end
-            RankConsumables(list)
             table.sort(list, function(a, b)
                 local sa, sb = STATE_ORDER[a.rate.state] or 9, STATE_ORDER[b.rate.state] or 9
                 if sa ~= sb then return sa < sb end
@@ -676,8 +750,10 @@ local function UsefulLines()
             lines[#lines + 1] = GOLD .. pname .. "|r"
             for _, x in ipairs(list) do
                 local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
+                local pin = IsPinned(key, x.r.name) and (" |cff80c0ff" .. ((ns.L and ns.L.PIN_MARK) or "(list)") .. "|r") or ""
                 lines[#lines + 1] = {
-                    text = "   |cff" .. color .. x.r.name .. "|r",
+                    text = "   |cff" .. color .. x.r.name .. "|r" .. pin,
+                    key = key,
                     name = x.r.name,
                     link = x.r.link,
                     count = x.count,
@@ -723,7 +799,8 @@ f:SetScript("OnShow", function() Refresh() end)
 -- plus what Fieldkit saw itself at trainers (FieldkitDB.trainerSeen)
 ------------------------------------------------------------
 local TD = ns.TrainerData
-local SOON = 25 -- show recipes up to this many skill points ahead
+-- how many skill points ahead "Soon" looks (settings window, 0.4.0)
+local function Soon() return (db and db.settings.soon) or 25 end
 
 -- Rank requirements: { skill needed, level for crafting, level for gathering }
 local RANK_REQ = {
@@ -946,7 +1023,7 @@ LearnLines = function()
             RankLines(lines, key, pr)
             local now, soon, later = {}, {}, {}
             for _, r in ipairs(data.recipes) do
-                if r[2] <= (pr.rank or 0) + SOON and not Known(key, r[1]) then
+                if r[2] <= (pr.rank or 0) + Soon() and not Known(key, r[1]) then
                     local e, forMe = RecipeEntry(key, r, pname, pr.rank or 0, pr.max or 0, fac)
                     if forMe then
                         if e.sortSkill <= (pr.rank or 0) then now[#now + 1] = e
@@ -965,10 +1042,10 @@ LearnLines = function()
                 for _, e in ipairs(list) do lines[#lines + 1] = e end
             end
             add("|cff40ff40Learn now|r", now)
-            add("|cffffd100Soon (next " .. SOON .. " skill)|r", soon)
+            add("|cffffd100Soon (next " .. Soon() .. " skill)|r", soon)
             add("|cffff8040After the next rank|r", later)
             if #now + #soon + #later == 0 then
-                lines[#lines + 1] = "   " .. GREY .. "Nothing new from trainers in the next " .. SOON .. " skill points.|r"
+                lines[#lines + 1] = "   " .. GREY .. "Nothing new from trainers in the next " .. Soon() .. " skill points.|r"
             end
             lines[#lines + 1] = " "
         end
@@ -1072,24 +1149,61 @@ end
 local function EnsureToggleButton(host)
     if host.FieldkitToggle then return end
     local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-    b:SetSize(36, 20)
-    b:SetText("FK")
+    b:SetSize(72, 20)
+    b:SetText("FieldKit")
     -- above the top right corner of the profession window, like a small tab,
     -- so the title bar cannot cover it; one level higher than the window
     b:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -30, 0)
     b:SetFrameLevel(host:GetFrameLevel() + 10)
-    b:SetScript("OnClick", function()
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if ns.ToggleSettings then ns.ToggleSettings() end
+            return
+        end
         if InCombatLockdown() then return end
         if f:IsShown() then f:Hide() else Dock(true) end
     end)
     b:SetScript("OnEnter", function(self)
+        local L = ns.L or {}
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Fieldkit")
-        GameTooltip:AddLine("Show or hide the Fieldkit window", 1, 1, 1)
+        GameTooltip:AddLine(L.FK_LEFT or "Left-click: show or hide the Fieldkit window", 1, 1, 1)
+        GameTooltip:AddLine(L.FK_RIGHT or "Right-click: settings", 1, 1, 1)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
     host.FieldkitToggle = b
+end
+
+-- FK button on or off (settings window)
+local function UpdateToggleButton()
+    for _, n in ipairs(HOSTS) do
+        local h = _G[n]
+        if h and h.FieldkitToggle then h.FieldkitToggle:SetShown(db.settings.showFK and true or false) end
+    end
+end
+
+-- The FieldKit button appears whenever a profession window opens, even when the
+-- Fieldkit window itself stays closed (Andreas, 4 Dec 2026). The Blizzard windows
+-- load on demand, so this runs again after every addon load.
+local hookedHosts = {}
+local function HookHosts()
+    for _, n in ipairs(HOSTS) do
+        local h = _G[n]
+        if h and not hookedHosts[n] and h.HookScript then
+            hookedHosts[n] = true
+            h:HookScript("OnShow", function(self)
+                if not db then return end
+                EnsureToggleButton(self)
+                UpdateToggleButton()
+            end)
+            if h:IsShown() and db then
+                EnsureToggleButton(h)
+                UpdateToggleButton()
+            end
+        end
+    end
 end
 
 Dock = function(force)
@@ -1097,6 +1211,7 @@ Dock = function(force)
     local host = GetHost()
     if not host then return end
     EnsureToggleButton(host)
+    UpdateToggleButton()
     if not force and not db.settings.autoOpen then return end
     f.docked = true
     f:ClearAllPoints()
@@ -1173,15 +1288,18 @@ local function SelectOpenProf()
 end
 
 local function AfterShow(scanFn)
+    HookHosts()
     scanFn()
     SelectOpenProf()
     C_Timer.After(0, function() Dock(false) end)
 end
 
 ev:SetScript("OnEvent", function(self, event, arg1)
-    if event == "ADDON_LOADED" and arg1 == ADDON then
-        InitDB()
+    if event == "ADDON_LOADED" then
+        if arg1 == ADDON then InitDB() end
+        if db then HookHosts() end
     elseif event == "PLAYER_LOGIN" then
+        HookHosts()
         BuildNameLookup()
         ScanSkills()
         CleanStoredRecipes()
@@ -1241,7 +1359,11 @@ SLASH_FIELDKIT1 = "/fieldkit"
 SLASH_FIELDKIT2 = "/fk"
 SlashCmdList.FIELDKIT = function(msg)
     msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-    if msg == "auto" then
+    if msg == "config" or msg == "settings" or msg == "setup" then
+        if ns.ToggleSettings then ns.ToggleSettings() end
+    elseif msg == "list" or msg == "liste" then
+        if ns.Gather then ns.Gather.Toggle() end
+    elseif msg == "auto" then
         db.settings.autoOpen = not db.settings.autoOpen
         Print("Open with the profession window: " .. (db.settings.autoOpen and "on" or "off"))
     elseif msg == "reset" then
@@ -1283,12 +1405,16 @@ SlashCmdList.FIELDKIT = function(msg)
         Print("C_TradeSkillUI.GetTradeSkillLineForRecipe: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillLineForRecipe))
         Print("TradeSkillFrame: " .. has(_G.TradeSkillFrame) .. ", CraftFrame: " .. has(_G.CraftFrame)
             .. ", ProfessionsFrame: " .. has(_G.ProfessionsFrame))
+        Print("C_TradeSkillUI.GetRecipesTracked: " .. has(C_TradeSkillUI and C_TradeSkillUI.GetRecipesTracked)
+            .. ", SetRecipeTracked: " .. has(C_TradeSkillUI and C_TradeSkillUI.SetRecipeTracked))
         Print("Unknown events: " .. (#missingEvents > 0 and table.concat(missingEvents, ", ") or "none"))
         local host = GetHost()
         Print("Open profession window: " .. (host and host:GetName() or "none"))
         if host then Print("Tabs stick out on the right by: " .. OverhangRight(host) .. " pixels") end
     elseif msg == "help" then
         Print("/fk  show or hide the window")
+        Print("/fk config  settings")
+        Print("/fk list  show or hide the gathering list")
         Print("/fk auto  open with the profession window on/off")
         Print("/fk reset  reset the window position")
         Print("/fk x 10  move the docked window 10 pixels further right (negative = left)")
@@ -1305,3 +1431,27 @@ SlashCmdList.FIELDKIT = function(msg)
         end
     end
 end
+
+------------------------------------------------------------
+-- Shared with Gather.lua and Settings.lua (0.4.0)
+------------------------------------------------------------
+ns.Core = {
+    Char = function() return char end,
+    DB = function() return db end,
+    Print = Print,
+    BagCount = BagCount,
+    ItemName = ItemName,
+    LinkID = LinkID,
+    RatedList = RatedList,
+    RecipeFromID = RecipeFromID,
+    Craftable = function(r) return (Craftable(r)) end,
+    IsPinned = IsPinned,
+    MainFrame = f,
+    RefreshMain = function() if f:IsShown() then Refresh() end end,
+    UpdateToggleButton = UpdateToggleButton,
+    ToggleMain = function() SlashCmdList.FIELDKIT("") end,
+    ResetMain = function()
+        db.settings.pos = nil
+        if f:IsShown() and not f.docked then ShowStandalone() end
+    end,
+}

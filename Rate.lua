@@ -125,7 +125,7 @@ local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
     end
     if newScore > cmpScore + 0.001 then
         lines[#lines + 1] = Line("Upgrade for you right now.", GREEN)
-        return { state = "up", lines = lines }
+        return { state = "up", lines = lines, gain = newScore - cmpScore }
     end
     lines[#lines + 1] = Line("Not better than what you wear.", RED)
     return { state = "no", lines = lines }
