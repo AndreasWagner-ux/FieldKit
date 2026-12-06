@@ -1,0 +1,517 @@
+-- Fieldkit [Forever] - own waypoint arrow (0.4.1, 6 Dec 2026, idea from NodeSight).
+-- A round icon of the target (profession for a trainer, item for a vendor) with a small
+-- arrow circling it in the direction to walk, the yards and the name below. Short sounds
+-- when you turn away from the target (higher = turn right, lower = turn left), a click when
+-- you are back on course and a chime on arrival, then the arrow clears itself.
+-- Movable while Fieldkit's settings are open. Right-click on it removes it.
+-- License: GPL-3.0-or-later
+
+local ADDON, ns = ...
+
+local floor, sqrt, sin, cos, atan2, abs, pi = math.floor, math.sqrt, math.sin, math.cos, math.atan2, math.abs, math.pi
+
+local SIZE = 64
+local ICON = 34
+local ORBIT = 27
+local ARRIVED = 10          -- yards: you are there
+local OFF_COURSE = pi / 4   -- 45 degrees: a sound
+local ON_COURSE = pi / 9    -- 20 degrees: back on course (click)
+local SOUND_GAP = 3         -- seconds between two "turn" sounds
+
+local frame, ring, icon, arrow, dist, name, hint
+local target                -- { map, x, y, name, icon, wx, wy, cont }
+local offCourse = false
+local lastSound, lastPos, lastMove = -100, nil, 0
+local movable = false
+
+local function S() return ns.Core.DB().settings end
+local function L() return ns.L or {} end
+
+local function Play(kind)
+    if S().arrowSound == false then return end
+    local names = {
+        right = { "IG_MINIMAP_ZOOM_IN", 864 },
+        left = { "IG_MINIMAP_ZOOM_OUT", 867 },
+        back = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
+        there = { "MAP_PING", 3175 },
+    }
+    local n = names[kind]
+    if not n then return end
+    local id = (SOUNDKIT and SOUNDKIT[n[1]]) or n[2]
+    pcall(PlaySound, id, "SFX")
+end
+
+-- world position of a map point: continent, north (x), west (y) in yards
+local function World(map, x, y)
+    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x / 100, y / 100))
+    if not ok or not cont or not pos then return end
+    local wx, wy = pos.x, pos.y
+    if pos.GetXY then wx, wy = pos:GetXY() end
+    if type(wx) ~= "number" then return end
+    return cont, wx, wy
+end
+
+local function PlayerWorld()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    if not ok or type(map) ~= "number" then return end
+    local ok2, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if not ok2 or not pos or not pos.GetXY then return end
+    local x, y = pos:GetXY()
+    if type(x) ~= "number" then return end
+    return World(map, x * 100, y * 100)
+end
+
+local function SavePlace()
+    local x, top = frame:GetCenter(), frame:GetTop()
+    local middle, screenTop = UIParent:GetCenter(), UIParent:GetTop()
+    if x and top and middle and screenTop then
+        S().arrowX, S().arrowY = floor(x - middle + 0.5), floor(top - screenTop + 0.5)
+    end
+end
+
+local function Place()
+    local scale = (S().arrowSize or 100) / 100
+    frame:SetScale(scale)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOP", UIParent, "TOP", S().arrowX or 0, S().arrowY or -150)
+end
+
+---------------------------------------------------------------------------
+-- Herb mode (6 Dec 2026): the arrow points to the nearest herb spawn you can gather,
+-- from GatherMate2 (your own finds and imported data) and the GatherMate2_Data package
+-- (Wowhead's Forever spawns; loaded on demand by Fieldkit if it is installed).
+-- A trainer or vendor target comes first; afterwards the herbs come back.
+-- Within 15 yards a spawn is skipped for two minutes and the next one is taken.
+---------------------------------------------------------------------------
+local HERB_REACHED = 15
+local HERB_SKIP = 120
+-- skill needed per GatherMate2 herb node ID (Classic values; unknown IDs are allowed)
+local HERB_SKILL = {
+    [401] = 1, [402] = 1, [403] = 15, [404] = 50, [405] = 70, [406] = 1, [407] = 85, [408] = 100,
+    [409] = 115, [410] = 120, [411] = 125, [412] = 150, [413] = 160, [414] = 170, [415] = 185,
+    [416] = 195, [417] = 205, [418] = 210, [419] = 1, [420] = 220, [421] = 230, [422] = 235,
+    [423] = 245, [424] = 250, [425] = 260, [426] = 270, [427] = 280, [428] = 285, [429] = 290,
+    [430] = 1, [431] = 300,
+}
+-- skill needed per GatherMate2 ore node ID (Classic values; unknown IDs are allowed)
+local ORE_SKILL = {
+    [201] = 1, [202] = 65, [203] = 125, [204] = 75, [205] = 155, [206] = 175, [207] = 175, [208] = 230,
+    [209] = 75, [210] = 155, [211] = 230, [212] = 275, [213] = 245, [214] = 245, [215] = 275,
+    [216] = 275, [217] = 230, [218] = 75, [219] = 65, [220] = 150,
+}
+-- the two kinds the gather arrow knows (6 Dec 2026: ore added)
+local KINDS = {
+    { setting = "herbArrow", gm = "Herb Gathering", data = "GatherMateData2HerbDB", prof = "herbalism",
+      skill = HERB_SKILL, icon = "Interface\\Icons\\INV_Misc_Herb_01" },
+    { setting = "oreArrow", gm = "Mining", data = "GatherMateData2MineDB", prof = "mining",
+      skill = ORE_SKILL, icon = "Interface\\Icons\\INV_Ore_Copper_01" },
+}
+local herbSkipped = {}   -- "kind:map:coord" -> time it may be taken again
+local herbTarget         -- like target, plus key
+local herbNext = 0       -- next time the nearest herb is worked out again
+local mapCache = {}      -- map -> { cont, x0, y0, dxx, dxy, dyx, dyy } (map 0..1 to world)
+local triedData = false
+
+local function GM()
+    local A = LibStub and LibStub("AceAddon-3.0", true)
+    return A and A:GetAddon("GatherMate2", true)
+end
+
+local function ProfSkill(key)
+    local c = ns.Core.Char and ns.Core.Char()
+    local p = c and c.profs and c.profs[key]
+    return p and p.rank or nil
+end
+
+-- is the gather arrow on for at least one kind?
+-- herb and ore arrow are per character (6 Dec 2026: the paladin inherited the druid's
+-- herb arrow) and only count when the character knows the profession
+local function CharSet()
+    local c = ns.Core.Char and ns.Core.Char()
+    return c or {}
+end
+local KIND_PROF = { herbArrow = "herbalism", oreArrow = "mining" }
+local function KindOn(setting)
+    return CharSet()[setting] == true and ProfSkill(KIND_PROF[setting]) ~= nil
+end
+local function GatherOn()
+    return S().arrow ~= false and (KindOn("herbArrow") or KindOn("oreArrow"))
+end
+
+local function MapToWorld(map)
+    local m = mapCache[map]
+    if m ~= nil then return m end
+    local c0, x0, y0 = World(map, 0, 0)
+    local c1, x1, y1 = World(map, 100, 0)
+    local c2, x2, y2 = World(map, 0, 100)
+    if c0 and c1 and c2 then
+        m = { c0, x0, y0, x1 - x0, y1 - y0, x2 - x0, y2 - y0 }
+    else
+        m = false
+    end
+    mapCache[map] = m
+    return m
+end
+
+local function Decode(coord)
+    local x = floor(coord / 1000000) / 10000
+    local y = floor((coord % 1000000) / 100) / 10000
+    return x, y
+end
+
+local function PickHerb()
+    if not (C_Map and C_Map.GetBestMapForUnit) then return end
+    if not GM() then herbTarget = nil return end -- herb spots come from GatherMate2 only
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    if not ok or type(map) ~= "number" then return end
+    local pc, px, py = PlayerWorld()
+    local m = MapToWorld(map)
+    if not (pc and m and m[1] == pc) then herbTarget = nil return end
+    if not triedData then
+        triedData = true
+        local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+        if load and not InCombatLockdown() and not (GatherMateData2HerbDB or GatherMateData2MineDB) then
+            pcall(load, "GatherMate2_Data")
+        end
+    end
+    local now = GetTime()
+    local gm = GM()
+    local best, bestD
+    -- one map: its herb / ore spots; zone = map ID, mm = its transform to world coordinates
+    local function Scan(zone, mm, kind, skill)
+            local function Consider(coord, id)
+                if type(coord) ~= "number" or type(id) ~= "number" then return end
+                local need = kind.skill[id]
+                if need and skill and skill < need then return end
+                local key = kind.gm .. ":" .. zone .. ":" .. coord
+                if (herbSkipped[key] or 0) > now then return end
+                local x, y = Decode(coord)
+                local wx = mm[2] + mm[4] * x + mm[6] * y
+                local wy = mm[3] + mm[5] * x + mm[7] * y
+                local d = (wx - px) ^ 2 + (wy - py) ^ 2
+                if not bestD or d < bestD then
+                    best, bestD = { coord = coord, id = id, wx = wx, wy = wy, key = key, kind = kind, zone = zone }, d
+                end
+            end
+            if gm and gm.GetNodesForZone then
+                local okI, iter, st, init = pcall(gm.GetNodesForZone, gm, zone, kind.gm, true)
+                if okI and iter then for coord, id in iter, st, init do Consider(coord, id) end end
+            end
+            local db = _G[kind.data]
+            local data = db and db[zone]
+            if data then for coord, id in pairs(data) do Consider(coord, id) end end
+    end
+    for _, kind in ipairs(KINDS) do
+        if KindOn(kind.setting) then Scan(map, m, kind, ProfSkill(kind.prof)) end
+    end
+    -- nothing in this map (a city, for example): if wanted, the nearest in any zone of
+    -- this continent (6 Dec 2026, Andreas: a switch "also in cities")
+    if not best and S().gatherCities then
+        for _, kind in ipairs(KINDS) do
+            if KindOn(kind.setting) then
+                local db = _G[kind.data]
+                if db then
+                    local skill = ProfSkill(kind.prof)
+                    for zone in pairs(db) do
+                        if zone ~= map then
+                            local mm = MapToWorld(zone)
+                            if mm and mm[1] == pc then Scan(zone, mm, kind, skill) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if not best then herbTarget = nil return end
+    if herbTarget and herbTarget.key == best.key then return end
+    local name, tex
+    if gm then
+        local okN, n = pcall(gm.GetNameForNode, gm, best.kind.gm, best.id)
+        name = okN and n or nil
+        tex = gm.nodeTextures and gm.nodeTextures[best.kind.gm] and gm.nodeTextures[best.kind.gm][best.id]
+    end
+    herbTarget = { name = type(name) == "string" and name or "?", icon = tex or best.kind.icon, cont = pc,
+        wx = best.wx, wy = best.wy, key = best.key, herb = true, map = best.zone }
+    offCourse = false
+end
+
+local Update -- forward
+
+local function Make()
+    frame = CreateFrame("Frame", "FieldkitArrow", UIParent)
+    frame:SetSize(SIZE, SIZE + 28)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+
+    -- round icon in a thin gold ring (6 Dec 2026: SetMask did nothing on Forever, so the
+    -- circles are cut with mask textures, the modern way)
+    local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+    local function Round(tex)
+        if tex.AddMaskTexture and frame.CreateMaskTexture then
+            local m = frame:CreateMaskTexture()
+            m:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(tex)
+            tex:AddMaskTexture(m)
+        elseif tex.SetMask then
+            tex:SetMask(MASK)
+        end
+    end
+    local gold = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    gold:SetSize(ICON + 6, ICON + 6)
+    gold:SetPoint("CENTER", frame, "TOP", 0, -SIZE / 2)
+    gold:SetTexture("Interface\\Buttons\\WHITE8x8")
+    gold:SetVertexColor(0.85, 0.68, 0.25, 1)
+    Round(gold)
+
+    ring = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    ring:SetSize(ICON + 2, ICON + 2)
+    ring:SetPoint("CENTER", gold, "CENTER")
+    ring:SetTexture("Interface\\Buttons\\WHITE8x8")
+    ring:SetVertexColor(0.05, 0.05, 0.05, 1)
+    Round(ring)
+
+    icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(ICON - 2, ICON - 2)
+    icon:SetPoint("CENTER", ring, "CENTER")
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut the icon's own frame edge
+    Round(icon)
+
+    arrow = frame:CreateTexture(nil, "OVERLAY")
+    local ok = pcall(arrow.SetAtlas, arrow, "Navigation-Tracked-Arrow", false)
+    if not ok or not arrow:GetAtlas() then arrow:SetTexture("Interface\\Minimap\\MinimapArrow") end
+    arrow:SetSize(22, 18)
+
+    dist = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    dist:SetPoint("TOP", ring, "BOTTOM", 0, -6)
+    name = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    name:SetPoint("TOP", dist, "BOTTOM", 0, -1)
+
+    hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOM", frame, "TOP", 0, 2)
+    hint:SetText(L().ARROW_DRAG or "Drag to move")
+    hint:Hide()
+
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self) if movable then self:StartMoving() end end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        SavePlace()
+        Place()
+    end)
+    frame:SetScript("OnMouseUp", function(_, button)
+        if button ~= "RightButton" then return end
+        if not target and herbTarget then
+            -- herb: skip this spawn for two minutes, take the next
+            herbSkipped[herbTarget.key] = GetTime() + HERB_SKIP
+            herbTarget, herbNext = nil, 0
+        elseif ns.Core.ClearWaypoint then
+            ns.Core.ClearWaypoint()
+        end
+    end)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:SetScript("OnEnter", function(self)
+        local t = target or herbTarget
+        if not t then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(t.title and (t.name .. ", " .. t.title) or t.name, 1, 1, 1)
+        -- the zone it is in (6 Dec 2026)
+        if t.map and C_Map and C_Map.GetMapInfo then
+            local okM, info = pcall(C_Map.GetMapInfo, t.map)
+            if okM and info and info.name then
+                GameTooltip:AddLine((L().ARROW_ZONE or "Zone: %s"):format(info.name), 1, 0.82, 0)
+            end
+        end
+        GameTooltip:AddLine(t.herb and (L().ARROW_TIP_HERB or "Right-click: skip this one.")
+            or (L().ARROW_TIP or "Right-click: remove."), 0.5, 0.75, 1, true)
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local acc = 0
+    frame:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        if acc < 0.05 then return end
+        acc = 0
+        Update()
+    end)
+    frame:Hide()
+end
+
+function Update()
+    local t = target
+    if not t and GatherOn() then
+        local now = GetTime()
+        if now >= herbNext then
+            herbNext = now + 2
+            PickHerb()
+        end
+        t = herbTarget
+        if t then
+            icon:SetTexture(t.icon or "Interface\\Icons\\INV_Misc_Herb_01")
+            name:SetText(t.name)
+        end
+    end
+    if t or movable then frame:SetAlpha(1) end
+    if not t then
+        -- no target: only shown (as a preview to move) while the settings are open
+        if movable then
+            arrow:Hide()
+            dist:SetText(L().ARROW_PREVIEW or "Fieldkit arrow")
+            dist:SetTextColor(1, 0.82, 0)
+            name:SetText("")
+        elseif GatherOn() then
+            frame:SetAlpha(0) -- invisible, but keeps looking for herbs and ore
+        else
+            frame:Hide()
+        end
+        return
+    end
+    local pc, px, py = PlayerWorld()
+    if not (pc and t.cont and pc == t.cont) then
+        -- other continent (or no position, e.g. in an instance): no direction
+        arrow:Hide()
+        dist:SetText(L().ARROW_FAR or "other region")
+        dist:SetTextColor(0.7, 0.7, 0.7)
+        return
+    end
+    local dx, dy = t.wx - px, t.wy - py -- north, west
+    local yards = sqrt(dx * dx + dy * dy)
+    if S().units == "m" then
+        dist:SetText(floor(yards * 0.9144 + 0.5) .. " m")
+    else
+        dist:SetText(floor(yards + 0.5) .. " yd")
+    end
+
+    local now = GetTime()
+    local moved = lastPos and (abs(px - lastPos[1]) + abs(py - lastPos[2]) > 0.3)
+    if moved or not lastPos then lastMove = now end
+    lastPos = { px, py }
+
+    if t.herb then
+        if yards <= HERB_REACHED then
+            herbSkipped[t.key] = now + HERB_SKIP
+            herbTarget, herbNext = nil, 0
+            Play("back")
+            return
+        end
+    elseif yards <= ARRIVED then
+        Play("there")
+        if ns.Core.Print then ns.Core.Print((L().ARROW_THERE or "Arrived: %s"):format(t.name)) end
+        if ns.Core.ClearWaypoint then ns.Core.ClearWaypoint(true) end
+        return
+    end
+
+    local facing = GetPlayerFacing and GetPlayerFacing()
+    if type(facing) ~= "number" then
+        arrow:Hide()
+        dist:SetTextColor(1, 0.82, 0)
+        return
+    end
+    -- angle of the target, 0 = north, counter-clockwise; relative to where you face
+    local rel = atan2(dy, dx) - facing
+    rel = (rel + pi) % (2 * pi) - pi
+    arrow:Show()
+    arrow:ClearAllPoints()
+    arrow:SetPoint("CENTER", ring, "CENTER", -sin(rel) * ORBIT, cos(rel) * ORBIT)
+    arrow:SetRotation(rel)
+    local a = abs(rel)
+    if a < ON_COURSE * 1.5 then
+        arrow:SetVertexColor(0.3, 1, 0.3); dist:SetTextColor(0.3, 1, 0.3)
+    elseif a < pi / 2 then
+        arrow:SetVertexColor(1, 0.85, 0.2); dist:SetTextColor(1, 0.85, 0.2)
+    else
+        arrow:SetVertexColor(1, 0.3, 0.3); dist:SetTextColor(1, 0.3, 0.3)
+    end
+
+    -- sounds: only while moving, not in combat, not on a flight path
+    local quiet = (now - lastMove > 1) or InCombatLockdown() or (UnitOnTaxi and UnitOnTaxi("player"))
+    if a > OFF_COURSE then
+        if not offCourse and not quiet and now - lastSound > SOUND_GAP then
+            Play(rel > 0 and "left" or "right")
+            lastSound = now
+            offCourse = true
+        end
+    elseif a < ON_COURSE and offCourse then
+        offCourse = false
+        if not quiet then Play("back") end
+    end
+end
+
+ns.Arrow = {}
+
+function ns.Arrow.IsOn()
+    return S().arrow ~= false
+end
+
+-- w = { map, x, y (0..100), name, title, icon }
+function ns.Arrow.Set(w)
+    if not frame then Make() end
+    local cont, wx, wy = World(w.map, w.x, w.y)
+    target = { map = w.map, x = w.x, y = w.y, name = w.name or "?", title = w.title, cont = cont, wx = wx, wy = wy }
+    icon:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    name:SetText(target.name)
+    offCourse, lastPos = false, nil
+    Place()
+    frame:Show()
+    Update()
+end
+
+function ns.Arrow.Clear()
+    target = nil
+    if not frame then return end
+    if GatherOn() then
+        herbTarget, herbNext = nil, 0
+        frame:Show()
+    else
+        frame:Hide()
+    end
+end
+
+-- herb mode on or off (settings switch, /fk kraut)
+function ns.Arrow.HerbMode(on, setting)
+    CharSet()[setting or "herbArrow"] = on and true or false
+    herbTarget, herbNext = nil, 0
+    if GatherOn() then
+        if not frame then Make() end
+        Place()
+        frame:Show()
+    elseif frame and not target and not movable then
+        frame:Hide()
+    end
+end
+
+-- start herb mode after login if it was on
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:SetScript("OnEvent", function()
+    herbTarget, herbNext, mapCache = nil, 0, {}
+    if ns.Core and ns.Core.DB and ns.Core.DB() and GatherOn() then
+        if not frame then Make() end
+        Place()
+        frame:Show()
+    end
+end)
+
+-- movable while the settings window is open
+function ns.Arrow.SetMovable(on)
+    movable = on and true or false
+    if movable and not ns.Arrow.IsOn() then movable = false end
+    if not frame then
+        if not movable then return end
+        Make()
+    end
+    if movable and not target then
+        icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+        Place()
+        frame:Show()
+    end
+    hint:SetShown(movable)
+    Update()
+end
+
+function ns.Arrow.Refresh()
+    if frame then Place() end
+end

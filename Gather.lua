@@ -231,6 +231,10 @@ local function Source(id, producer)
     if g then
         local pr = C.Char().profs[g[1]]
         local pname = ProfName(g[1])
+        local noG = C.Char().gather.noGather
+        if pr and noG and noG[g[1]] then
+            return "ah", L.GATHER_OFF:format(pname), g
+        end
         if pr and pr.rank >= g[2] then
             return "gather", L.SKILL_OK:format(pname), g
         elseif pr then
@@ -270,7 +274,11 @@ local function Build()
                     local id = rg.ids[1]
                     if not need[id] then order[#order + 1] = id; need[id] = 0; forWhat[id] = {} end
                     need[id] = need[id] + rg.need * times
-                    forWhat[id][what] = true
+                    -- per recipe: how many it needs and how often it is planned (0.4.1)
+                    local fw = forWhat[id][what] or { n = 0, times = 0 }
+                    fw.n = fw.n + rg.need * times
+                    fw.times = fw.times + times
+                    forWhat[id][what] = fw
                     alt[id] = rg.ids
                 end
                 for _, t in ipairs(targets) do
@@ -306,8 +314,8 @@ local function Build()
                     if h < n then
                         local src, hint, g = Source(id, made[id])
                         local names = {}
-                        for w in pairs(forWhat[id]) do names[#names + 1] = w end
-                        table.sort(names)
+                        for w, fw in pairs(forWhat[id]) do names[#names + 1] = { name = w, n = fw.n, times = fw.times } end
+                        table.sort(names, function(a, b) return a.name < b.name end)
                         lines[#lines + 1] = { id = id, need = n, have = h, source = src, hint = hint,
                             gather = g, forWhat = names, maker = made[id] }
                     end
@@ -481,7 +489,10 @@ local function RowEnter(self)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
         GameTooltip:AddLine(L.MAT_TIP_FOR, 1, 0.82, 0)
-        for _, w in ipairs(m.forWhat) do GameTooltip:AddLine("  " .. w, 1, 1, 1) end
+        for _, w in ipairs(m.forWhat) do
+            GameTooltip:AddDoubleLine("  " .. w.name .. " |cff999999(" .. w.times .. "x)|r", w.n, 1, 1, 1, 1, 1, 1)
+        end
+        GameTooltip:AddDoubleLine(L.MAT_TIP_TOTAL, m.need, 1, 0.82, 0, 1, 0.82, 0)
         GameTooltip:AddLine((Settings().bank and L.MAT_TIP_BANK or L.MAT_TIP_HAVE):format(Count(m.id)), 0.8, 0.8, 0.8)
         if m.source == "make" then
             GameTooltip:AddLine(L.MAT_TIP_MAKE:format(m.maker.r.name), 0.5, 0.75, 1, true)
@@ -500,6 +511,19 @@ local function RowEnter(self)
             GameTooltip:AddLine(L.MAT_TIP_VENDOR, 1, 0.82, 0, true)
             local seen = C.DB().vendorSeen
             if seen and seen[m.id] then GameTooltip:AddLine(L.MAT_TIP_PRICE:format(Money(seen[m.id])), 1, 1, 1) end
+            local v = G.NearestVendor and G.NearestVendor(m.id)
+            if v then
+                local zone = ""
+                if C_Map and C_Map.GetMapInfo then
+                    local ok, info = pcall(C_Map.GetMapInfo, v.map)
+                    if ok and info and info.name then zone = info.name end
+                end
+                GameTooltip:AddLine(L.MAT_TIP_NEAREST:format(v.name or "?", zone, v.x, v.y)
+                    .. (v.seen and "" or (" |cff999999" .. L.NOT_CONFIRMED .. "|r")), 1, 1, 1, true)
+                GameTooltip:AddLine(L.MAT_TIP_ARROW, 0.5, 0.75, 1, true)
+            else
+                GameTooltip:AddLine(L.MAT_TIP_NO_VENDOR, 0.6, 0.6, 0.6, true)
+            end
         else
             GameTooltip:AddLine(L.MAT_TIP_AH, 1, 0.5, 0.25, true)
         end
@@ -523,6 +547,21 @@ local function RowClick(self, button)
         G.Add(e.block.key, e.block.suggest.r)
     elseif e.type == "target" and button == "RightButton" then
         G.Remove(e.block.key, e.target)
+    elseif e.type == "mat" and e.mat.source == "vendor" then
+        -- arrow to the nearest vendor (0.4.1); right-click removes it
+        if button == "RightButton" then
+            if C.ClearWaypoint then C.ClearWaypoint() end
+        else
+            local v = G.NearestVendor(e.mat.id)
+            if v and C.SetWaypoint then
+                local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+                local okI, tex = pcall(fn, e.mat.id)
+                C.SetWaypoint({ map = v.map, x = v.x, y = v.y, name = v.name, title = L.VENDOR_TITLE,
+                    icon = okI and tex or nil })
+            else
+                C.Print(L.MAT_TIP_NO_VENDOR)
+            end
+        end
     end
 end
 
@@ -848,9 +887,97 @@ end
 ------------------------------------------------------------
 -- Vendor prices: remember what vendors sell
 ------------------------------------------------------------
+-- Where you stand right now: map, x, y (0..100)
+local function PlayerSpot()
+    if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
+    local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+    if not ok or type(map) ~= "number" then return end
+    local ok2, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if not ok2 or not pos or not pos.GetXY then return end
+    local ok3, x, y = pcall(pos.GetXY, pos)
+    if not ok3 or type(x) ~= "number" or type(y) ~= "number" then return end
+    return map, x * 100, y * 100
+end
+
+-- Continent and world coordinates of a map point (to compare distances across zones)
+local function WorldPos(map, x, y)
+    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x / 100, y / 100))
+    if not ok or not cont or not pos then return end
+    local px, py = pos.x, pos.y
+    if pos.GetXY then px, py = pos:GetXY() end
+    if type(px) ~= "number" then return end
+    return cont, px, py
+end
+
+-- Nearest vendor that sells an item: your own sightings first, then the bundled list
+-- (ns.VendorData, from ForeverDB, if present). Returns a waypoint table or nil.
+function G.NearestVendor(itemID)
+    local cands = {}
+    for npc, v in pairs(C.DB().vendorNpcs or {}) do
+        if v.items and v.items[itemID] and v.map then
+            cands[#cands + 1] = { map = v.map, x = v.x, y = v.y, name = v.name, seen = true, npc = npc }
+        end
+    end
+    local VD = ns.VendorData
+    if VD and VD.items and VD.items[itemID] then
+        local fac = UnitFactionGroup and UnitFactionGroup("player")
+        fac = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or nil
+        for _, npc in ipairs(VD.items[itemID]) do
+            local v = VD.npcs[npc]
+            local mine = C.DB().vendorNpcs and C.DB().vendorNpcs[npc]
+            -- only vendors of your faction or neutral ones
+            if v and not mine and (not fac or v[5] == "B" or v[5] == fac) then
+                cands[#cands + 1] = { map = v[2], x = v[3], y = v[4], name = v[1], seen = v[6] and true or false, npc = npc }
+            end
+        end
+    end
+    if #cands == 0 then return nil end
+    local pm, px, py = PlayerSpot()
+    local pc, wx, wy
+    if pm then pc, wx, wy = WorldPos(pm, px, py) end
+    local best, bestScore
+    for _, c in ipairs(cands) do
+        local score
+        local cc, cx, cy = WorldPos(c.map, c.x, c.y)
+        if pc and cc == pc and cx then
+            score = math.sqrt((cx - wx) ^ 2 + (cy - wy) ^ 2)
+        elseif pm and c.map == pm then
+            score = math.sqrt((c.x - px) ^ 2 + (c.y - py) ^ 2)
+        else
+            score = 1e9 -- other continent
+        end
+        if not c.seen then score = score + 1e6 end -- confirmed vendors first
+        if not bestScore or score < bestScore then best, bestScore = c, score end
+    end
+    best.far = bestScore and bestScore >= 1e9
+    return best
+end
+
+-- Remember the vendor you opened: name, place and everything they sell (0.4.1)
+local function LearnVendorNpc()
+    local db = C.DB()
+    local guid = UnitGUID and UnitGUID("npc")
+    if type(guid) ~= "string" then return end
+    local ok, unitType, _, _, _, _, npcID = pcall(strsplit, "-", guid)
+    npcID = ok and tonumber(npcID)
+    if not npcID or (unitType ~= "Creature" and unitType ~= "Vehicle") then return end
+    local map, x, y = PlayerSpot()
+    if not map then return end
+    db.vendorNpcs = db.vendorNpcs or {}
+    local v = { name = UnitName("npc"), map = map, x = x, y = y, items = {} }
+    local n = GetMerchantNumItems and GetMerchantNumItems() or 0
+    for i = 1, n do
+        local id = C.LinkID(GetMerchantItemLink(i))
+        if id then v.items[id] = true end
+    end
+    if type(v.name) == "string" then db.vendorNpcs[npcID] = v end
+end
+
 local function LearnVendor()
     local db = C.DB()
     db.vendorSeen = db.vendorSeen or {}
+    pcall(LearnVendorNpc)
     local n = GetMerchantNumItems and GetMerchantNumItems() or 0
     for i = 1, n do
         local id = C.LinkID(GetMerchantItemLink(i))

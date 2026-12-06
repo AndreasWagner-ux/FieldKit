@@ -1,18 +1,42 @@
 # Fieldkit [Forever]
 
-A small profession helper for WoW Forever. It shows your professions and skill, the recipes you know, and (in later versions) which recipes are useful to your character and which to learn next.
+A small profession helper for WoW Forever. It shows your professions and skill, which of your recipes are useful to your character, which recipe to learn next and where, what you still need for the recipes you want to make, and it shows you the way: an arrow to trainers, vendors, herbs and ore.
 
 Fieldkit opens next to the profession window automatically.
+
+## Optional addons
+
+Fieldkit works on its own. Two addons add to it if you have them:
+
+- **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
+- **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
 
 ## Commands
 
 - `/fk` or `/fieldkit` show or hide the window
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
+- `/fk kraut` herb arrow on or off (needs GatherMate2)
+- `/fk erz` ore arrow on or off (needs GatherMate2)
+- `/fk punkt -20` move the green dot in the Blizzard recipe list
 - `/fk auto` open together with the profession window on or off
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.5.0
+
+- New: **Fieldkit arrow.** Click a trainer (or a recipe) in "Learn next", or a vendor line in the gathering list, and a small arrow shows the way: the round icon of the target (profession or item) with an arrow circling it, the distance and the name; the tooltip names the zone. Green on course, yellow a bit off, red the wrong way. Short sounds when you turn away (higher: turn right, lower: turn left), a click when you are back on course, a chime on arrival; then it clears itself. Right-click removes it. Move it while the settings are open. Meters or yards, and its size, in the settings.
+- New: **herb arrow and ore arrow** (needs GatherMate2). The arrow points to the nearest herb or ore vein you can gather with your skill, with its icon and name. Within 15 yards a spot is skipped for two minutes and the next one is taken; right-click skips one. A trainer or vendor you click comes first. Per character, and only for professions the character knows. Optional: also in cities (then the nearest spot in another zone of the continent).
+- New: **vendors for the gathering list.** 512 vendors that sell 105 crafting materials, from ForeverDB, plus every vendor you open yourself. The tooltip of a vendor line shows the nearest vendor; a click shows the way.
+- New: **trainer next to each recipe** in "Learn next", and the nearest trainer on your continent comes first (no more trainers on another continent). A click shows the way.
+- New: **green dot in the Blizzard recipe list** in front of every recipe on the gathering list, and a green check in Fieldkit's list.
+- New: the material tooltip in the gathering list lists every recipe with its amount and the total.
+- New: **settings window rebuilt** with switches in SquaredAway's style and the sections Window, Gathering list, Professions (crafting), Gatherers (with "count as gather" per gathering profession), Guide and Learning. Gear button in the Fieldkit window.
+- Better: trainer recipes you cannot learn yet are now read at the trainer too, so estimated skill values ("~") are replaced by the real ones. Estimates without data now use the yellow skill value.
+- Data: trainer recipes refreshed (ForeverDB build 1.60.1.71309), new VendorData.lua.
+- Fixes: tooltip error on recipe lines, waypoint arrow across zones with TomTom.
+- New files: restart the game once (a /reload is not enough).
 
 ## Version 0.4.0
 
@@ -104,7 +128,8 @@ Fieldkit opens next to the profession window automatically.
 
 ## Data
 
-Trainer recipes, ranks and trainer locations: Data from ForeverDB.net (https://foreverdb.net).
+Trainer recipes, ranks, trainer locations and vendors: Data from ForeverDB.net (https://foreverdb.net).
+Herb and ore spots: from GatherMate2 and GatherMate2_Data if you have them installed; Fieldkit itself bundles none.
 
 ## License
 

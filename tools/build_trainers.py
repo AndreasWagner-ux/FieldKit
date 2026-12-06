@@ -40,8 +40,9 @@ for slug in SLUGS:
         learn = src.get("learnAtSkill") or sk0.get("orange")
         est = 0
         if not learn:
-            # ForeverDB has no learn skill: estimate from the yellow threshold (most common gap 20)
-            learn = max(1, (sk0.get("yellow") or 1) - 20)
+            # ForeverDB has no learn skill: use the yellow threshold. In game (5 Dec 2026)
+            # Simple Poultice needed 90 = its yellow value, so "yellow - 20" showed it too early.
+            learn = max(1, sk0.get("yellow") or 1)
             est = 1
         cost = ((r["learnedFrom"].get("trainer") or {}).get("cost")) or 0
         item = (r.get("makes") or {}).get("itemId") or 0

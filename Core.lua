@@ -6,12 +6,127 @@ local D = ns.Data
 
 local db, char
 local nameToKey = {}
+-- green check in front of recipes on the gathering list (defined early: the row tooltip uses it too)
+local LIST_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 
 ------------------------------------------------------------
 -- Helpers
 ------------------------------------------------------------
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg))
+end
+
+local lastTomTom -- uid of the TomTom waypoint Fieldkit set last
+
+-- Trainer waypoint with Blizzard's own map pin and on-screen arrow (0.4.1).
+-- w = { map = uiMapID, x = 0..100, y = 0..100, name = trainer }
+local function SetWaypoint(w)
+    if not (w and w.map and w.map > 0 and w.x and w.y) then return false end
+    local zone = ""
+    if C_Map and C_Map.GetMapInfo then
+        local ok, info = pcall(C_Map.GetMapInfo, w.map)
+        if ok and info and info.name then zone = info.name end
+    end
+    local where = (w.name or "?") .. ", " .. zone .. string.format(" (%.1f, %.1f)", w.x, w.y)
+    -- title for TomTom: "Stephen Ryback, Kochkunstlehrer" / "Erste-Hilfe-Lehrer" / "Cooking Trainer"
+    local title = w.name or "?"
+    local job = w.title
+    if not job and w.prof and w.prof ~= "" then
+        if GetLocale and GetLocale() == "deDE" then
+            job = w.prof:find(" ", 1, true) and (w.prof:gsub(" ", "-") .. "-Lehrer") or (w.prof .. "lehrer")
+        else
+            job = w.prof .. " Trainer"
+        end
+    end
+    if job then title = title .. ", " .. job end
+    -- Fieldkit's own arrow (0.4.1, 6 Dec 2026): replaces Blizzard's pin and TomTom's arrow
+    local arrowOn = ns.Arrow and ns.Arrow.IsOn()
+    if arrowOn then
+        ns.Arrow.Set({ map = w.map, x = w.x, y = w.y, name = w.name, title = job, icon = w.icon })
+    end
+    local set = false
+    local tt0 = _G.TomTom
+    local withTomTom = tt0 and tt0.AddWaypoint and not (db and db.settings and db.settings.tomtom == false)
+    if withTomTom or arrowOn then
+        -- TomTom on: no Blizzard pin, it takes the TomTom arrow away across zones (5 Dec 2026).
+        -- Clear an old Blizzard pin of ours as well.
+        -- Only when there is one: clearing fires an event that TomTom answers by clearing its arrow,
+        -- so the TomTom waypoint is then added a moment later (see below).
+        local has = C_Map and C_Map.HasUserWaypoint and select(2, pcall(C_Map.HasUserWaypoint))
+        if has then
+            if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, false)
+            end
+            if C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+            w.ttDelay = 0.5
+        end
+    elseif C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+        local allowed = true
+        if C_Map.CanSetUserWaypointOnMap then
+            local ok, can = pcall(C_Map.CanSetUserWaypointOnMap, w.map)
+            if ok and can == false then allowed = false end
+        end
+        if allowed then
+            local ok, point = pcall(UiMapPoint.CreateFromCoordinates, w.map, w.x / 100, w.y / 100)
+            if ok and point then set = pcall(C_Map.SetUserWaypoint, point) end
+            if set and C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+                pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+            end
+        end
+    end
+    -- TomTom arrow (if TomTom is loaded), in addition to Blizzard's pin
+    local tt = _G.TomTom
+    local useTT = not (db and db.settings and db.settings.tomtom == false)
+    if tt and tt.AddWaypoint and useTT then
+        local function Add()
+            if lastTomTom and lastTomTom ~= true and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, lastTomTom) end
+            local ok, uid = pcall(tt.AddWaypoint, tt, w.map, w.x / 100, w.y / 100,
+                { title = title, persistent = false, minimap = true, world = true, crazy = not arrowOn, from = "Fieldkit" })
+            lastTomTom = ok and uid or nil
+        end
+        if w.ttDelay then
+            -- remove the old one now, add the new one after TomTom has handled the cleared pin
+            if lastTomTom and lastTomTom ~= true and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, lastTomTom) end
+            lastTomTom = true -- placeholder until the delayed add
+            C_Timer.After(w.ttDelay, Add)
+        else
+            Add()
+        end
+    end
+    if set or lastTomTom or arrowOn then
+        Print("Waypoint: " .. title .. ", " .. zone .. string.format(" (%.1f, %.1f)", w.x, w.y)
+            .. (arrowOn and " (Fieldkit arrow)" or (lastTomTom and " (TomTom arrow)" or ""))
+            .. ". Right-click the line or the arrow to remove it.")
+        return true
+    end
+    if set then
+        Print("Waypoint: " .. where .. ". Right-click the line to remove it.")
+    else
+        Print("Trainer: " .. where .. " (this client cannot set a map waypoint here).")
+    end
+    return set
+end
+
+local function ClearWaypoint(silent)
+    if ns.Arrow then ns.Arrow.Clear() end
+    local tt = _G.TomTom
+    if lastTomTom and lastTomTom ~= true and tt and tt.RemoveWaypoint then pcall(tt.RemoveWaypoint, tt, lastTomTom) end
+    lastTomTom = nil
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+        pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, false)
+    end
+    if C_Map and C_Map.ClearUserWaypoint then pcall(C_Map.ClearUserWaypoint) end
+    if not silent then Print("Waypoint removed.") end
+end
+
+-- icon of a profession (for the arrow)
+local function ProfIcon(key)
+    local p = ns.Data and ns.Data.PROFS and ns.Data.PROFS[key]
+    if not p then return nil end
+    local fn = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+    if not fn then return nil end
+    local ok, tex = pcall(fn, p.spell)
+    return ok and tex or nil
 end
 
 local function SpellName(id)
@@ -64,7 +179,7 @@ local function InitDB()
     local DEFAULTS = {
         autoOpen = true, showFK = true, minimap = true,
         gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
-        trainerNote = true, matTip = true, soon = 25,
+        trainerNote = true, matTip = true, soon = 25, tomtom = true, arrow = true, arrowSound = true,
     }
     for key, v in pairs(DEFAULTS) do
         if db.settings[key] == nil then db.settings[key] = v end
@@ -431,6 +546,20 @@ title:SetText("Fieldkit")
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 
+-- gear next to the close button: opens the settings (Andreas, 6 Dec 2026, as in the gathering list)
+local gear = CreateFrame("Button", nil, f)
+gear:SetSize(16, 16)
+gear:SetPoint("RIGHT", close, "LEFT", -2, 0)
+gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+gear:SetHighlightTexture("Interface\\Buttons\\UI-OptionsButton", "ADD")
+gear:SetScript("OnClick", function() if ns.ToggleSettings then ns.ToggleSettings() end end)
+gear:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine((ns.L and ns.L.SETTINGS) or "Settings", 1, 1, 1)
+    GameTooltip:Show()
+end)
+gear:SetScript("OnLeave", GameTooltip_Hide)
+
 -- Tabs
 local TABS = {
     { id = "overview", label = "Overview" },
@@ -480,6 +609,8 @@ local function RowOnEnter(self)
         GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
     end
     if e.key and ns.L then
+        if e.tracked then GameTooltip:AddLine(LIST_MARK .. " " .. ns.L.ON_LIST_TRACKED, 0.25, 1, 0.25, true) end
+        if e.pinned then GameTooltip:AddLine(LIST_MARK .. " " .. ns.L.ON_LIST_PINNED, 0.25, 1, 0.25, true) end
         GameTooltip:AddLine(ns.L.PIN_HINT, 0.5, 0.75, 1, true)
     end
     if e.reagentLines then
@@ -530,6 +661,10 @@ end
 local function RowOnClick(self, button)
     local e = self.entry
     if not e then return end
+    if button == "RightButton" and e.way and not IsShiftKeyDown() then
+        ClearWaypoint()
+        return
+    end
     if button == "RightButton" then
         -- shift + right-click: put the recipe on the gathering list or take it off (0.4.0)
         if IsShiftKeyDown() and e.key and ns.Gather then
@@ -540,6 +675,10 @@ local function RowOnClick(self, button)
     end
     if IsModifiedClick and IsModifiedClick("CHATLINK") and e.link and e.link:find("|H", 1, true) then
         if ChatEdit_InsertLink then ChatEdit_InsertLink(e.link) end
+        return
+    end
+    if e.way then
+        SetWaypoint(e.way)
         return
     end
     if InCombatLockdown() or e.learn then return end
@@ -718,6 +857,21 @@ local function RatedList(key)
     return list
 end
 
+-- Recipes ticked with the Blizzard "track recipe" box (0.4.1): recipe ID -> true
+local function TrackedSet()
+    local set = {}
+    local T = C_TradeSkillUI
+    if T and T.GetRecipesTracked then
+        for _, recraft in ipairs({ false, true }) do
+            local ok, list = pcall(T.GetRecipesTracked, recraft)
+            if ok and type(list) == "table" then
+                for _, id in ipairs(list) do set[id] = true end
+            end
+        end
+    end
+    return set
+end
+
 local function IsPinned(key, name)
     local p = char.gather.pins[key]
     return p and p[name] and true or false
@@ -734,6 +888,7 @@ local function UsefulLines()
     }
     f.loading = false
     local any = false
+    local tracked = TrackedSet()
     for _, key in ipairs(D.ORDER) do
         local list = (not f.selected or f.selected == key) and RatedList(key)
         if list then
@@ -750,9 +905,14 @@ local function UsefulLines()
             lines[#lines + 1] = GOLD .. pname .. "|r"
             for _, x in ipairs(list) do
                 local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
-                local pin = IsPinned(key, x.r.name) and (" |cff80c0ff" .. ((ns.L and ns.L.PIN_MARK) or "(list)") .. "|r") or ""
+                -- green check in front: on the gathering list (Blizzard box or pinned)
+                local isTracked = x.r.recipeID and tracked[x.r.recipeID] or false
+                local isPinned = IsPinned(key, x.r.name)
+                local front = (isTracked or isPinned) and (LIST_MARK .. " ") or "    "
                 lines[#lines + 1] = {
-                    text = "   |cff" .. color .. x.r.name .. "|r" .. pin,
+                    text = front .. "|cff" .. color .. x.r.name .. "|r",
+                    tracked = isTracked,
+                    pinned = isPinned,
                     key = key,
                     name = x.r.name,
                     link = x.r.link,
@@ -849,8 +1009,32 @@ end
 -- Trainers to show for a list of npc ids: confirmed first, your zone first, then
 -- the capital cities. Returns up to max entries { id, text, seen }.
 local CAPITALS = { [1453] = true, [1455] = true, [1457] = true, [1454] = true, [1456] = true, [1458] = true }
+-- Continent and world coordinates of a map point (to compare distances across zones)
+local function WorldPos(map, x, y)
+    if not (map and C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
+    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x / 100, y / 100))
+    if not ok or not cont or not pos then return end
+    local px, py = pos.x, pos.y
+    if pos.GetXY then px, py = pos:GetXY() end
+    if type(px) ~= "number" then return end
+    return cont, px, py
+end
+
+local function PlayerWorld()
+    local map = PlayerMap()
+    if not (map and C_Map and C_Map.GetPlayerMapPosition) then return end
+    local ok, pos = pcall(C_Map.GetPlayerMapPosition, map, "player")
+    if not ok or not pos or not pos.GetXY then return end
+    local x, y = pos:GetXY()
+    if type(x) ~= "number" then return end
+    return WorldPos(map, x * 100, y * 100)
+end
+
 local function PickTrainers(ids, max)
     local here = PlayerMap()
+    -- nearest on your continent first (5 Dec 2026: a trainer you had visited in
+    -- Darnassus beat the ones in Stormwind, and no arrow works across continents)
+    local pc, px, py = PlayerWorld()
     local seenAt = FieldkitDB.trainerSeen or {}
     local list, done = {}, {}
     for _, sid in ipairs(ids) do
@@ -861,9 +1045,21 @@ local function PickTrainers(ids, max)
             done[id] = true
             local mapID = (mine and mine.map) or (t and t[2]) or 0
             local seen = sid > 0 or mine ~= nil
-            local score = (seen and 0 or 100) + (mapID == here and 0 or (CAPITALS[mapID] and 10 or 20))
             local x, y = (mine and mine.x) or (t and t[3]) or 0, (mine and mine.y) or (t and t[4]) or 0
+            local score
+            local tc, tx, ty = WorldPos(mapID, x, y)
+            if pc and tc then
+                if tc == pc then
+                    score = math.sqrt((tx - px) ^ 2 + (ty - py) ^ 2) + (seen and 0 or 300)
+                else
+                    score = 1e6 + (seen and 0 or 1000) + (CAPITALS[mapID] and 0 or 100)
+                end
+            else
+                -- no world coordinates: the old order (your zone, capitals, confirmed)
+                score = 1e5 + (seen and 0 or 100) + (mapID == here and 0 or (CAPITALS[mapID] and 10 or 20))
+            end
             list[#list + 1] = { id = id, score = score, seen = seen,
+                way = { map = mapID, x = x, y = y, name = (mine and mine.name) or (t and t[1]) or ("NPC " .. id) },
                 text = ((mine and mine.name) or (t and t[1]) or ("NPC " .. id)) .. ", "
                     .. ZoneName(mapID, t and t[7]) .. string.format(" (%.0f, %.0f)", x, y)
                     .. (seen and "" or " |cff999999(not confirmed)|r") }
@@ -933,6 +1129,7 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
         lines[#lines + 1] = { "Trainers:", 1, 1, 1 }
         for _, p in ipairs(pick) do lines[#lines + 1] = { "  " .. p.text, 0.8, 0.8, 0.8 } end
         if total > #pick then lines[#lines + 1] = { "  and " .. (total - #pick) .. " more", 0.6, 0.6, 0.6 } end
+        lines[#lines + 1] = { "Click: arrow to " .. pick[1].way.name .. ". Right-click: remove it.", 0.5, 0.75, 1, true }
     else
         lines[#lines + 1] = { "No trainer known for your faction.", 1, 0.3, 0.3 }
     end
@@ -950,12 +1147,16 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
             end
         end
     end
+    if pick[1] then pick[1].way.prof = pname; pick[1].way.icon = ProfIcon(key) end
     local color = learnAt <= rank and "40ff40" or (learnAt <= max and "ffd100" or "ff8040")
     local mark = state == "up" and " |cff40ff40+|r" or ""
     return {
-        text = "   " .. name .. mark,
+        -- second line: the nearest trainer (5 Dec 2026, Andreas wants to see it without the tooltip)
+        text = "   " .. name .. mark .. (pick[1] and ("\n      |cff8a8a8a> " .. pick[1].way.name .. ", "
+            .. ZoneName(pick[1].way.map) .. "|r") or ""),
         name = name, link = link, count = (est and "~" or "") .. learnAt, sortSkill = learnAt, countColor = color,
         rate = { lines = lines }, learn = true, profName = pname,
+        way = pick[1] and pick[1].way or nil,
     }, (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
 end
 
@@ -994,7 +1195,15 @@ local function RankLines(lines, key, pr)
         end
     end
     local pick = PickTrainers(ids, 3)
-    for _, p in ipairs(pick) do lines[#lines + 1] = "   " .. GREY .. p.text .. "|r" end
+    for _, p in ipairs(pick) do
+        p.way.prof = pr.name or key
+        p.way.icon = ProfIcon(key)
+        -- clickable: arrow to this trainer (0.4.1)
+        lines[#lines + 1] = {
+            text = "   " .. GREY .. p.text .. "|r", count = "", name = p.way.name, way = p.way,
+            rate = { lines = { { "Click: arrow to this trainer. Right-click: remove it.", 0.5, 0.75, 1 } } },
+        }
+    end
 end
 
 LearnLines = function()
@@ -1063,8 +1272,26 @@ local function RecordTrainer()
     local guid = UnitGUID and UnitGUID("npc")
     local id = guid and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
     if not id then return end
+    -- Blizzard's trainer window hides recipes you cannot learn yet. Show all of them for
+    -- the moment we read the list, then put the filter back (5 Dec 2026: "Einfache
+    -- Schlammpackung" needs more skill in Forever than ForeverDB says, and was never read).
+    local filters = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, kind in ipairs({ "available", "unavailable", "used" }) do
+            local okF, on = pcall(GetTrainerServiceTypeFilter, kind)
+            if okF then
+                filters[kind] = on
+                if not on then pcall(SetTrainerServiceTypeFilter, kind, 1) end
+            end
+        end
+    end
+    local function Restore()
+        for kind, on in pairs(filters) do
+            if not on then pcall(SetTrainerServiceTypeFilter, kind, 0) end
+        end
+    end
     local ok, n = pcall(GetNumTrainerServices)
-    if not ok or not n or n == 0 then return end
+    if not ok or not n or n == 0 then Restore() return end
     FieldkitDB.trainerSeen = FieldkitDB.trainerSeen or {}
     local t = FieldkitDB.trainerSeen[id] or {}
     t.name = UnitName("npc") or t.name
@@ -1100,6 +1327,7 @@ local function RecordTrainer()
             t.services[name:lower()] = s
         end
     end
+    Restore()
     FieldkitDB.trainerSeen[id] = t
 end
 ns.RecordTrainer = RecordTrainer
@@ -1114,6 +1342,149 @@ local function GetHost()
         local h = _G[n]
         if h and h:IsShown() then return h end
     end
+end
+
+------------------------------------------------------------
+-- Green dot in the Blizzard recipe list for recipes on the gathering list (0.4.1)
+-- Works with the old list (TradeSkillSkillN / CraftN buttons) and with scroll boxes.
+-- Only adds a texture to the rows, never touches Blizzard code.
+------------------------------------------------------------
+do
+    local DOT = "Interface\\COMMON\\Indicator-Green"
+    local ids, names = {}, {}
+    local stats = { rows = 0, marked = 0, kind = "none" }
+
+    local function Rebuild()
+        wipe(ids); wipe(names)
+        for id in pairs(TrackedSet()) do
+            ids[id] = true
+            if C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+                local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, id)
+                if ok and type(info) == "table" and info.name then names[info.name] = true end
+            end
+        end
+        if char then
+            for _, rec in pairs(char.recipes or {}) do
+                for _, r in ipairs(rec.list or {}) do
+                    if r.recipeID and ids[r.recipeID] then names[r.name] = true end
+                end
+            end
+            for _, p in pairs(char.gather and char.gather.pins or {}) do
+                for name in pairs(p) do names[name] = true end
+            end
+        end
+    end
+
+    local function CleanName(t)
+        if type(t) ~= "string" then return nil end
+        t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        t = t:gsub("%s*%[%d+%]%s*$", ""):gsub("%s*%(%d+%)%s*$", "")
+        return t:match("^%s*(.-)%s*$")
+    end
+
+    local function RowText(b)
+        return b.Label or b.Text or b.text or (b.GetFontString and b:GetFontString()) or nil
+    end
+
+    local function Apply(b)
+        if type(b) ~= "table" or not b.IsShown or not b.CreateTexture then return end
+        local on = false
+        if b:IsShown() then
+            stats.rows = stats.rows + 1
+            local id
+            local ed = b.GetElementData and b:GetElementData()
+            if ed then
+                local d = (type(ed) == "table" and ed.GetData) and ed:GetData() or ed
+                if type(d) == "table" then
+                    id = (d.recipeInfo and d.recipeInfo.recipeID) or d.recipeID
+                end
+            end
+            if id then
+                on = ids[id] or false
+            else
+                local fs = RowText(b)
+                local name = CleanName(fs and fs.GetText and fs:GetText())
+                on = (name and names[name]) or false
+            end
+        end
+        local dot = b.FieldkitDot
+        if on then
+            if not dot then
+                dot = b:CreateTexture(nil, "OVERLAY")
+                dot:SetTexture(DOT)
+                dot:SetSize(13, 13)
+                b.FieldkitDot = dot
+            end
+            dot:ClearAllPoints()
+            local fs = RowText(b)
+            if fs then
+                -- left of the skill-up icon; /fk punkt -20 moves it (saved)
+                local x = (db and db.settings and db.settings.dotX) or -18
+                dot:SetPoint("RIGHT", fs, "LEFT", x, 0)
+            else
+                dot:SetPoint("LEFT", b, "LEFT", 2, 0)
+            end
+            dot:Show()
+            stats.marked = stats.marked + 1
+        elseif dot then
+            dot:Hide()
+        end
+    end
+
+    local function ScrollBoxes()
+        local out = {}
+        local pf = _G.ProfessionsFrame
+        local list = pf and pf.CraftingPage and pf.CraftingPage.RecipeList
+        if list and list.ScrollBox then out[#out + 1] = list.ScrollBox end
+        local tf = _G.TradeSkillFrame
+        if tf and tf.RecipeList then
+            if tf.RecipeList.ScrollBox then out[#out + 1] = tf.RecipeList.ScrollBox end
+            if tf.RecipeList.buttons then out[#out + 1] = tf.RecipeList end
+        end
+        return out
+    end
+
+    local function ApplyAll()
+        if not GetHost() then return end
+        stats.rows, stats.marked = 0, 0
+        local kinds = {}
+        for _, prefix in ipairs({ "TradeSkillSkill", "Craft" }) do
+            local found = false
+            for i = 1, 40 do
+                local b = _G[prefix .. i]
+                if b then Apply(b); found = true end
+            end
+            if found then kinds[#kinds + 1] = prefix end
+        end
+        for _, sb in ipairs(ScrollBoxes()) do
+            if sb.ForEachFrame then
+                pcall(sb.ForEachFrame, sb, Apply)
+                kinds[#kinds + 1] = "ScrollBox"
+            elseif sb.buttons then
+                for _, b in ipairs(sb.buttons) do Apply(b) end
+                kinds[#kinds + 1] = "HybridScroll"
+            end
+        end
+        stats.kind = #kinds > 0 and table.concat(kinds, ", ") or "none"
+    end
+
+    -- rebuild the lists, then mark; also re-mark a few times a second while the
+    -- window is open, so scrolling and filtering keep the dots right
+    local ticker
+    local function Start()
+        pcall(Rebuild)
+        pcall(ApplyAll)
+        if ticker then return end
+        ticker = C_Timer.NewTicker(0.25, function()
+            if not GetHost() then ticker:Cancel(); ticker = nil; return end
+            pcall(ApplyAll)
+        end)
+    end
+
+    ns.ListMarks = {
+        Update = function() if GetHost() then Start() end end,
+        Stats = function() return stats end,
+    }
 end
 
 local Dock -- forward
@@ -1272,7 +1643,7 @@ for _, name in ipairs({
     "TRADE_SKILL_DATA_SOURCE_CHANGED",   -- newer client
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", -- old Classic Enchanting window
     "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED",
-    "TRAINER_SHOW", "TRAINER_UPDATE",
+    "TRAINER_SHOW", "TRAINER_UPDATE", "TRACKED_RECIPE_UPDATE",
 }) do
     SafeRegister(name)
 end
@@ -1292,6 +1663,7 @@ local function AfterShow(scanFn)
     scanFn()
     SelectOpenProf()
     C_Timer.After(0, function() Dock(false) end)
+    C_Timer.After(0.2, function() if ns.ListMarks then ns.ListMarks.Update() end end)
 end
 
 ev:SetScript("OnEvent", function(self, event, arg1)
@@ -1331,9 +1703,13 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         ScanTrade()
         SelectOpenProf()
         if f:IsShown() then Refresh() end
+        if ns.ListMarks then ns.ListMarks.Update() end
     elseif event == "CRAFT_UPDATE" then
         ScanCraft()
         if f:IsShown() then Refresh() end
+    elseif event == "TRACKED_RECIPE_UPDATE" then
+        SoonRefresh()
+        if ns.ListMarks then ns.ListMarks.Update() end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if f:IsShown() and f.loading then SoonRefresh() end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" then
@@ -1363,6 +1739,14 @@ SlashCmdList.FIELDKIT = function(msg)
         if ns.ToggleSettings then ns.ToggleSettings() end
     elseif msg == "list" or msg == "liste" then
         if ns.Gather then ns.Gather.Toggle() end
+    elseif msg == "kraut" or msg == "herbs" or msg == "herb" then
+        local on = not (char.herbArrow == true)
+        if ns.Arrow then ns.Arrow.HerbMode(on) else char.herbArrow = on end
+        Print(on and "Herb arrow on." or "Herb arrow off.")
+    elseif msg == "erz" or msg == "ore" then
+        local on = not (char.oreArrow == true)
+        if ns.Arrow then ns.Arrow.HerbMode(on, "oreArrow") else char.oreArrow = on end
+        Print(on and "Ore arrow on." or "Ore arrow off.")
     elseif msg == "auto" then
         db.settings.autoOpen = not db.settings.autoOpen
         Print("Open with the profession window: " .. (db.settings.autoOpen and "on" or "off"))
@@ -1370,6 +1754,10 @@ SlashCmdList.FIELDKIT = function(msg)
         db.settings.pos = nil
         Print("Window position reset.")
         if f:IsShown() and not f.docked then ShowStandalone() end
+    elseif msg:match("^punkt%s+%-?%d+$") or msg:match("^dot%s+%-?%d+$") then
+        db.settings.dotX = tonumber(msg:match("(%-?%d+)"))
+        Print("Green dot: " .. db.settings.dotX .. " (more minus = further left)")
+        if ns.ListMarks then ns.ListMarks.Update() end
     elseif msg:match("^x%s+%-?%d+$") then
         db.settings.dockX = tonumber(msg:match("(%-?%d+)"))
         Print("Extra distance to the profession window: " .. db.settings.dockX .. " pixels.")
@@ -1411,13 +1799,21 @@ SlashCmdList.FIELDKIT = function(msg)
         local host = GetHost()
         Print("Open profession window: " .. (host and host:GetName() or "none"))
         if host then Print("Tabs stick out on the right by: " .. OverhangRight(host) .. " pixels") end
+        if host and ns.ListMarks then
+            ns.ListMarks.Update()
+            local st = ns.ListMarks.Stats()
+            Print("Green dots: list type " .. st.kind .. ", rows " .. st.rows .. ", marked " .. st.marked)
+        end
     elseif msg == "help" then
         Print("/fk  show or hide the window")
         Print("/fk config  settings")
         Print("/fk list  show or hide the gathering list")
+        Print("/fk kraut  herb arrow on/off (arrow to the nearest herb you can gather)")
+        Print("/fk erz  ore arrow on/off (arrow to the nearest ore vein you can mine)")
         Print("/fk auto  open with the profession window on/off")
         Print("/fk reset  reset the window position")
         Print("/fk x 10  move the docked window 10 pixels further right (negative = left)")
+        Print("/fk punkt -20  move the green dot in the recipe list (more minus = further left)")
         Print("/fk api  show which profession functions this client has")
     else
         if InCombatLockdown() then
@@ -1446,6 +1842,8 @@ ns.Core = {
     RecipeFromID = RecipeFromID,
     Craftable = function(r) return (Craftable(r)) end,
     IsPinned = IsPinned,
+    SetWaypoint = SetWaypoint,
+    ClearWaypoint = ClearWaypoint,
     MainFrame = f,
     RefreshMain = function() if f:IsShown() then Refresh() end end,
     UpdateToggleButton = UpdateToggleButton,

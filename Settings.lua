@@ -85,26 +85,51 @@ end
 
 local checks = {}
 
+-- Toggle switch in SquaredAway's style (6 Dec 2026, Andreas: no check boxes): a small
+-- rounded track, grey when off and blue when on, with a white knob that sits right when on.
+-- b.fill stays as a small object with SetShown/Hide, so callers can switch the look.
+local KREIS = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local function Check(parent, label, x, y, get, set, tip)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(176, 20)
+    b:SetSize(176, 22)
     b:SetPoint("TOPLEFT", x, y)
-    b.box = b:CreateTexture(nil, "ARTWORK")
-    b.box:SetSize(14, 14)
-    b.box:SetPoint("LEFT", 0, 0)
-    b.box:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 1)
-    b.fill = b:CreateTexture(nil, "OVERLAY")
-    b.fill:SetSize(8, 8)
-    b.fill:SetPoint("CENTER", b.box, "CENTER")
-    b.fill:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+    local H, B = 14, 28
+    local function Part(w)
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetSize(w, H)
+        return t
+    end
+    local left, mid, right = Part(H), Part(B - H), Part(H)
+    left:SetTexture(KREIS); right:SetTexture(KREIS)
+    mid:SetTexture(WHITE)
+    left:SetPoint("LEFT", b, "LEFT", 0, 0)
+    mid:SetPoint("LEFT", b, "LEFT", H / 2, 0)
+    right:SetPoint("LEFT", b, "LEFT", B - H, 0)
+    local knob = b:CreateTexture(nil, "OVERLAY")
+    knob:SetTexture(KREIS)
+    knob:SetSize(H - 4, H - 4)
+    knob:SetVertexColor(1, 1, 1)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.text:SetPoint("LEFT", b.box, "RIGHT", 6, 0)
+    b.text:SetPoint("LEFT", b, "LEFT", B + 8, 0)
     b.text:SetPoint("RIGHT", 0, 0)
     b.text:SetJustifyH("LEFT")
     b.text:SetWordWrap(false)
     b.text:SetText(label)
+    local function Render(on)
+        local r, g, bl = 0.30, 0.32, 0.36
+        if on then r, g, bl = ACCENT[1] * 0.75, ACCENT[2] * 0.75, ACCENT[3] * 0.9 end
+        for _, t in ipairs({ left, mid, right }) do t:SetVertexColor(r, g, bl) end
+        knob:ClearAllPoints()
+        knob:SetPoint("CENTER", b, "LEFT", on and (B - H / 2) or (H / 2), 0)
+        b.text:SetTextColor(on and 1 or 0.65, on and 1 or 0.65, on and 1 or 0.65)
+    end
+    b.fill = {
+        SetShown = function(_, on) Render(on and true or false) end,
+        Hide = function() Render(false) end,
+        Show = function() Render(true) end,
+    }
     b.get = get
-    function b.Update() b.fill:SetShown(b.get() and true or false) end
+    function b.Update() Render(b.get() and true or false) end
     b:SetScript("OnClick", function()
         set(not b.get())
         b.Update()
@@ -115,6 +140,23 @@ local function Check(parent, label, x, y, get, set, tip)
 end
 
 local loading = false
+
+-- Is an addon in the AddOns folder? (loaded or not)
+local function AddonInstalled(name)
+    local fn = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
+    if not fn then return false end
+    local ok, n, _, _, _, reason = pcall(fn, name)
+    return ok and n ~= nil and reason ~= "MISSING" or false
+end
+
+-- Is TomTom in the AddOns folder? (loaded or not)
+local function TomTomInstalled()
+    if _G.TomTom then return true end
+    local fn = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
+    if not fn then return false end
+    local ok, name, _, _, _, reason = pcall(fn, "TomTom")
+    return ok and name ~= nil and reason ~= "MISSING" or false
+end
 
 local function Slider(parent, label, x, y, width, minV, maxV, get, set, show, tip)
     local holder = CreateFrame("Frame", nil, parent)
@@ -261,94 +303,254 @@ end)
 mm:SetScript("OnLeave", GameTooltip_Hide)
 
 ------------------------------------------------------------
--- Settings window
+-- Settings window (rebuilt 6 Dec 2026: sections Window, Gathering list, Professions,
+-- Gatherers, Guide, Learning; laid out from top to bottom on every show, so sections
+-- that depend on the character's professions take only the room they need)
 ------------------------------------------------------------
 local win
+local items = {}    -- { widget, height, show = function() -> bool } in order
 local profChecks = {}
-local lower -- everything below the profession switches
-local noProfs
+local noProfs, noGather
+local gatherRows = {} -- per gathering profession: { title, checks }
+local GATHER_KEYS = { "herbalism", "skinning", "mining" }
+
+local function Add(widget, height, show, x)
+    items[#items + 1] = { w = widget, h = height, show = show, x = x or 0 }
+    return widget
+end
+
+-- two widgets on one row
+local function Pair(left, right, height, showLeft, showRight)
+    local row = CreateFrame("Frame", nil, win)
+    row:SetSize(380, height or 24)
+    left:SetParent(row); left:ClearAllPoints(); left:SetPoint("TOPLEFT", row, "TOPLEFT", 18, 0)
+    if right then right:SetParent(row); right:ClearAllPoints(); right:SetPoint("TOPLEFT", row, "TOPLEFT", 210, 0) end
+    row.Update = function()
+        left:SetShown(not showLeft or showLeft())
+        if right then right:SetShown(not showRight or showRight()) end
+    end
+    checks[#checks + 1] = row
+    return Add(row, height or 24, function() return (not showLeft or showLeft()) or (right and (not showRight or showRight())) end)
+end
+
+local function Section(text)
+    local f = CreateFrame("Frame", nil, win)
+    f:SetSize(400, 22)
+    Heading(f, text, 0)
+    return Add(f, 26)
+end
+
+local function GMLoaded()
+    local fn = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if fn then
+        local ok, loaded = pcall(fn, "GatherMate2")
+        if ok then return loaded and true or false end
+    end
+    return AddonInstalled("GatherMate2")
+end
+
+-- a check that only works when a condition holds (greyed out with a note otherwise)
+local function Needs(b, label, has, missing, toggle)
+    local base = b.Update
+    b.Update = function()
+        local ok = has()
+        b.text:SetText(ok and label or (label .. " |cff999999(" .. missing .. ")|r"))
+        b:SetAlpha(ok and 1 or 0.45)
+        if ok then base() else b.fill:Hide() end
+    end
+    b:SetScript("OnClick", function()
+        if not has() then return end
+        toggle()
+        b.Update()
+    end)
+end
+
+local function Layout()
+    local y = -36
+    for _, it in ipairs(items) do
+        local show = not it.show or it.show()
+        it.w:ClearAllPoints()
+        if show then
+            it.w:SetPoint("TOPLEFT", win, "TOPLEFT", it.x, y)
+            it.w:Show()
+            y = y - it.h
+        else
+            it.w:Hide()
+        end
+    end
+    win:SetHeight(-y + 10)
+end
 
 local function Build()
-    win = Window("FieldkitSettings", 400, 560, "Fieldkit [Forever] " .. Version())
-
-    -- Window
-    Heading(win, L.SEC_WINDOW, -38)
-    Check(win, L.OPT_AUTO, 18, -60, function() return S().autoOpen end,
-        function(v) S().autoOpen = v end, L.TIP_AUTO):SetWidth(360)
-    Check(win, L.OPT_FK, 18, -84, function() return S().showFK end,
-        function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK)
-    Check(win, L.OPT_MM, 210, -84, function() return S().minimap end,
-        function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM)
-
-    -- Gathering list
-    Heading(win, L.SEC_LIST, -116)
-    Check(win, L.OPT_LIST, 18, -138, function() return S().gatherShow end,
-        function(v) ns.Gather.Toggle(v) end, L.TIP_LIST)
-    Check(win, L.OPT_COMBAT, 210, -138, function() return S().gatherCombat end,
-        function(v) S().gatherCombat = v; ns.Gather.UpdateShown() end, L.TIP_COMBAT)
-    Check(win, L.OPT_BANK, 18, -162, function() return S().bank end,
-        function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK)
-    Check(win, L.OPT_RESOLVE, 210, -162, function() return S().resolve end,
-        function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE)
-    Check(win, L.OPT_SUGGEST, 18, -186, function() return S().suggest end,
-        function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST):SetWidth(360)
-    Slider(win, L.OPT_STACK, 18, -216, 364, 1, 20,
-        function() return S().stack or 10 end,
-        function(v) S().stack = v; ns.Gather.Refresh() end,
-        function(v) return tostring(v) end, L.TIP_STACK)
-
-    -- Professions on the list (filled in on show)
-    Heading(win, L.SEC_PROFS, -260)
-    noProfs = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    noProfs:SetPoint("TOPLEFT", 18, -284)
-    noProfs:SetTextColor(0.6, 0.6, 0.6)
-    noProfs:SetText(L.NO_PROFS)
-    for i = 1, 12 do
-        local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        local b = Check(win, "", 18 + col * 192, -282 - row * 24,
-            function() return false end, function() end, L.TIP_PROF)
-        b:Hide()
-        profChecks[i] = b
+    win = Window("FieldkitSettings", 400, 600, "Fieldkit [Forever] " .. Version())
+    local function Chk(label, get, set, tip, wide)
+        local b = Check(win, label, 0, 0, get, set, tip)
+        if wide then b:SetWidth(360) end
+        return b
     end
 
-    -- Hints and buttons sit in a frame that moves down with the number of professions
-    lower = CreateFrame("Frame", nil, win)
-    lower:SetPoint("TOPLEFT", 0, -304)
-    lower:SetPoint("TOPRIGHT", 0, -304)
-    lower:SetHeight(200)
-    Heading(lower, L.SEC_HINTS, 0)
-    Check(lower, L.OPT_TRAINER, 18, -22, function() return S().trainerNote end,
-        function(v) S().trainerNote = v end, L.TIP_TRAINER):SetWidth(360)
-    Check(lower, L.OPT_MATTIP, 18, -46, function() return S().matTip end,
-        function(v) S().matTip = v end, L.TIP_MATTIP):SetWidth(360)
-    Slider(lower, L.OPT_SOON, 18, -76, 364, 5, 50,
+    -- Window
+    Section(L.SEC_WINDOW)
+    Pair(Chk(L.OPT_AUTO, function() return S().autoOpen end, function(v) S().autoOpen = v end, L.TIP_AUTO, true))
+    Pair(Chk(L.OPT_FK, function() return S().showFK end, function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK),
+        Chk(L.OPT_MM, function() return S().minimap end, function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM))
+
+    -- Gathering list
+    Section(L.SEC_LIST)
+    Pair(Chk(L.OPT_LIST, function() return S().gatherShow end, function(v) ns.Gather.Toggle(v) end, L.TIP_LIST),
+        Chk(L.OPT_COMBAT, function() return S().gatherCombat end, function(v) S().gatherCombat = v; ns.Gather.UpdateShown() end, L.TIP_COMBAT))
+    Pair(Chk(L.OPT_BANK, function() return S().bank end, function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK),
+        Chk(L.OPT_RESOLVE, function() return S().resolve end, function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE))
+    Pair(Chk(L.OPT_SUGGEST, function() return S().suggest end, function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST),
+        Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP))
+    Add(Slider(win, L.OPT_STACK, 18, 0, 364, 1, 20,
+        function() return S().stack or 10 end,
+        function(v) S().stack = v; ns.Gather.Refresh() end,
+        function(v) return tostring(v) end, L.TIP_STACK), 40, nil, 18)
+    -- (sliders are placed with an inset of 18)
+
+    -- Professions (crafting): one block each in the gathering list
+    Section(L.SEC_PROFS)
+    noProfs = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    noProfs:SetTextColor(0.6, 0.6, 0.6)
+    noProfs:SetText(L.NO_PROFS)
+    do
+        local holder = CreateFrame("Frame", nil, win)
+        holder:SetSize(380, 20)
+        noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
+        Add(holder, 22, function() return #ns.Gather.ProfKeys() == 0 end)
+    end
+    for i = 1, 12, 2 do
+        local l = Chk("", function() return false end, function() end, L.TIP_PROF)
+        local r = Chk("", function() return false end, function() end, L.TIP_PROF)
+        profChecks[i], profChecks[i + 1] = l, r
+        Pair(l, r, 24, function() return ns.Gather.ProfKeys()[i] ~= nil end,
+            function() return ns.Gather.ProfKeys()[i + 1] ~= nil end)
+    end
+
+    -- Gatherers: herbalism, skinning, mining (only those you know)
+    Section(L.SEC_GATHER)
+    do
+        local holder = CreateFrame("Frame", nil, win)
+        holder:SetSize(380, 20)
+        noGather = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        noGather:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
+        noGather:SetTextColor(0.6, 0.6, 0.6)
+        noGather:SetText(L.NO_GATHER)
+        Add(holder, 22, function()
+            local p = C().Char().profs
+            return not (p.herbalism or p.skinning or p.mining)
+        end)
+    end
+    for _, key in ipairs(GATHER_KEYS) do
+        local function Has() return C().Char().profs[key] ~= nil end
+        local title = CreateFrame("Frame", nil, win)
+        title:SetSize(380, 18)
+        local t = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t:SetPoint("TOPLEFT", title, "TOPLEFT", 18, -2)
+        title.Update = function()
+            local pr = C().Char().profs[key]
+            if pr then t:SetText(pr.name .. "  " .. (pr.rank or 0) .. " / " .. (pr.max or 0)) end
+        end
+        checks[#checks + 1] = title
+        Add(title, 20, Has)
+        local count = Chk(L.OPT_COUNTGATHER,
+            function() local n = C().Char().gather.noGather; return not (n and n[key]) end,
+            function(v)
+                local g = C().Char().gather
+                g.noGather = g.noGather or {}
+                g.noGather[key] = (not v) or nil
+                ns.Gather.Refresh()
+            end, L.TIP_COUNTGATHER)
+        if key == "herbalism" then
+            local herb = Chk(L.OPT_HERBARROW, function() return C().Char().herbArrow == true end,
+                function(v) if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end end, L.TIP_HERBARROW)
+            Needs(herb, L.OPT_HERBARROW, GMLoaded, L.GM_MISSING, function()
+                local v = not (C().Char().herbArrow == true)
+                if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end
+            end)
+            Pair(herb, count, 24, Has, Has)
+        elseif key == "mining" then
+            local ore = Chk(L.OPT_OREARROW, function() return C().Char().oreArrow == true end,
+                function(v) if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end end, L.TIP_OREARROW)
+            Needs(ore, L.OPT_OREARROW, GMLoaded, L.GM_MISSING, function()
+                local v = not (C().Char().oreArrow == true)
+                if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end
+            end)
+            Pair(ore, count, 24, Has, Has)
+        else
+            Pair(count, nil, 24, Has)
+        end
+    end
+
+    -- Guide: Fieldkit's arrow, sounds, TomTom, units, size
+    Section(L.SEC_GUIDE)
+    Pair(Chk(L.OPT_ARROW, function() return S().arrow ~= false end,
+            function(v)
+                S().arrow = v
+                if not v and ns.Arrow then ns.Arrow.Clear() end
+                if ns.Arrow then ns.Arrow.SetMovable(win:IsShown()) end
+            end, L.TIP_ARROW),
+        Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
+            function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
+    local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
+    Needs(tt, L.OPT_TOMTOM, TomTomInstalled, L.TOMTOM_MISSING, function() S().tomtom = not (S().tomtom ~= false) end)
+    Pair(tt)
+    Pair(Chk(L.OPT_CITIES, function() return S().gatherCities == true end,
+        function(v) S().gatherCities = v end, L.TIP_CITIES, true))
+    -- units: two checks that act like radio buttons
+    local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
+        function() S().units = "m" end, L.TIP_UNITS)
+    local yards = Chk(L.OPT_YARDS, function() return S().units ~= "m" end,
+        function() S().units = "yd" end, L.TIP_UNITS)
+    meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
+    yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
+    Pair(meter, yards)
+    Add(Slider(win, L.OPT_ARROWSIZE, 18, 0, 364, 50, 200,
+        function() return S().arrowSize or 100 end,
+        function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
+        function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 18)
+
+    -- Learning
+    Section(L.SEC_LEARN)
+    Pair(Chk(L.OPT_TRAINER, function() return S().trainerNote end, function(v) S().trainerNote = v end, L.TIP_TRAINER, true))
+    Add(Slider(win, L.OPT_SOON, 18, 0, 364, 5, 50,
         function() return S().soon or 25 end,
         function(v) S().soon = v; C().RefreshMain() end,
-        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON)
+        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON), 44, nil, 18)
 
-    local b1 = Tip(FlatButton(lower, L.BTN_LIST, 112), L.BTN_LIST, L.TIP_BTN_LIST)
-    b1:SetPoint("TOPLEFT", 18, -124)
+    -- Buttons and credit
+    local bottom = CreateFrame("Frame", nil, win)
+    bottom:SetSize(400, 50)
+    local b1 = Tip(FlatButton(bottom, L.BTN_LIST, 112), L.BTN_LIST, L.TIP_BTN_LIST)
+    b1:SetPoint("TOPLEFT", 18, -4)
     b1:SetScript("OnClick", function() ns.Gather.Toggle() end)
-    local b2 = Tip(FlatButton(lower, L.BTN_INFO, 112), L.BTN_INFO, L.TIP_BTN_INFO)
+    local b2 = Tip(FlatButton(bottom, L.BTN_INFO, 112), L.BTN_INFO, L.TIP_BTN_INFO)
     b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
     b2:SetScript("OnClick", ToggleInfo)
-    local b3 = Tip(FlatButton(lower, L.BTN_RESET, 132), L.BTN_RESET, L.TIP_BTN_RESET)
+    local b3 = Tip(FlatButton(bottom, L.BTN_RESET, 132), L.BTN_RESET, L.TIP_BTN_RESET)
     b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
     b3:SetScript("OnClick", function()
         C().ResetMain()
         ns.Gather.ResetPlace()
     end)
-
-    local credit = lower:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    credit:SetPoint("TOPLEFT", 18, -160)
+    local credit = bottom:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    credit:SetPoint("TOPLEFT", 18, -36)
     credit:SetText(L.CREDIT)
+    Add(bottom, 52)
 
-    win:SetScript("OnShow", function() ns.SettingsRefresh() end)
+    win:SetScript("OnShow", function()
+        ns.SettingsRefresh()
+        if ns.Arrow then ns.Arrow.SetMovable(true) end
+    end)
+    win:SetScript("OnHide", function()
+        if ns.Arrow then ns.Arrow.SetMovable(false) end
+    end)
 end
 
 function ns.SettingsRefresh()
     if not win or not win:IsShown() then return end
-    -- profession switches
+    -- crafting profession switches
     local keys = ns.Gather.ProfKeys()
     local off = ns.Core.Char().gather.off
     for i, b in ipairs(profChecks) do
@@ -362,21 +564,12 @@ function ns.SettingsRefresh()
                 b.Update()
                 ns.Gather.Refresh()
             end)
-            b:Show()
-        else
-            b:Hide()
         end
     end
-    noProfs:SetShown(#keys == 0)
-    local rowsUsed = math.max(1, math.ceil(#keys / 2))
-    local top = -286 - rowsUsed * 24
-    lower:ClearAllPoints()
-    lower:SetPoint("TOPLEFT", 0, top)
-    lower:SetPoint("TOPRIGHT", 0, top)
-    win:SetHeight(-top + 182)
     for _, c in ipairs(checks) do
         if c.Update then c.Update() end
     end
+    Layout()
 end
 
 function ns.ToggleSettings()
