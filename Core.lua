@@ -198,6 +198,7 @@ local function InitDB()
         autoOpen = true, showFK = true, minimap = true,
         gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
         trainerNote = true, matTip = true, soon = 25, tomtom = true, arrow = true, arrowSound = true,
+        profitBox = true,
     }
     for key, v in pairs(DEFAULTS) do
         if db.settings[key] == nil then db.settings[key] = v end
@@ -1233,6 +1234,7 @@ end
 
 local LearnLines -- set below
 local GoldLines  -- set below
+local CalcProfit -- set below (Gold tab and the box at the profession window)
 
 Refresh = function()
     if not char then return end
@@ -1901,6 +1903,46 @@ end
 local CLOTH = { 2589, 2592, 4306, 4338, 14047, 14256 } -- Linen, Wool, Silk, Mageweave, Runecloth, Felcloth
 local CLOTH_FOR = { tailoring = true, firstaid = true }
 
+-- Profit of one recipe at the auction house (shared by the Gold tab and the box at the
+-- profession window, 7 Dec 2026). r = { link, reagents = { { ids, need, name } }, recipeID }
+function CalcProfit(r, pid, sell)
+    local L = ns.L or {}
+    local Source = ns.Gather and ns.Gather.Source
+    pid = pid or LinkID(r.link)
+    sell = sell or (pid and AuctionPrice(pid))
+    if not (sell and r.reagents and #r.reagents > 0) then return nil end
+    local yield = Yield(r)
+    local income = sell * yield * AH_CUT
+    local cost, costAH, unknown = 0, 0, false
+    local tip = {}
+    for _, rg in ipairs(r.reagents) do
+        local id = rg.ids and rg.ids[1]
+        local ah = id and AuctionPrice(id)
+        local vend = id and VendorPrice(id)
+        local kind = (Source and id) and Source(id) or "ah"
+        local each, label
+        if kind == "gather" then
+            each, label = 0, L.GOLD_OWN or "own"
+        elseif kind == "vendor" and vend then
+            each, label = vend, L.GOLD_VENDOR or "vendor"
+        else
+            each, label = ah or vend, ah and "AH" or (L.GOLD_VENDOR or "vendor")
+        end
+        if not each then unknown = true; each = 0 end
+        local market = math.min(ah or math.huge, vend or math.huge)
+        if market == math.huge then market = each end
+        cost = cost + each * rg.need
+        costAH = costAH + market * rg.need
+        local name = (id and ItemName(id)) or rg.name or "?"
+        tip[#tip + 1] = { string.format("  %dx %s: %s (%s)%s", rg.need, name,
+            each > 0 and GoldMoney(each * rg.need):sub(2) or (L.GOLD_FREE or "free"), label,
+            kind == "gather" and ah and ("  |cff999999AH " .. GoldMoney(ah * rg.need):sub(2) .. "|r") or ""), 1, 1, 1 }
+    end
+    return { r = r, pid = pid, sell = sell, yield = yield, income = income,
+        profit = income - cost, profitAH = income - costAH, cost = cost, unknown = unknown,
+        tip = tip, age = AuctionAge(pid) }
+end
+
 GoldLines = function()
     local L = ns.L or {}
     local lines = {}
@@ -1925,36 +1967,7 @@ GoldLines = function()
                 elseif not sell then
                     noPrice[#noPrice + 1] = r
                 else
-                    local yield = Yield(r)
-                    local income = sell * yield * AH_CUT
-                    local cost, costAH, unknown = 0, 0, false
-                    local tip = {}
-                    for _, rg in ipairs(r.reagents) do
-                        local id = rg.ids and rg.ids[1]
-                        local ah = id and AuctionPrice(id)
-                        local vend = id and VendorPrice(id)
-                        local kind = (Source and id) and Source(id) or "ah"
-                        local each, label
-                        if kind == "gather" then
-                            each, label = 0, L.GOLD_OWN or "own"
-                        elseif kind == "vendor" and vend then
-                            each, label = vend, L.GOLD_VENDOR or "vendor"
-                        else
-                            each, label = ah or vend, ah and "AH" or (L.GOLD_VENDOR or "vendor")
-                        end
-                        if not each then unknown = true; each = 0 end
-                        local market = math.min(ah or math.huge, vend or math.huge)
-                        if market == math.huge then market = each end
-                        cost = cost + each * rg.need
-                        costAH = costAH + market * rg.need
-                        local name = (id and ItemName(id)) or rg.name or "?"
-                        tip[#tip + 1] = { string.format("  %dx %s: %s (%s)%s", rg.need, name,
-                            each > 0 and GoldMoney(each * rg.need):sub(2) or (L.GOLD_FREE or "free"), label,
-                            kind == "gather" and ah and ("  |cff999999AH " .. GoldMoney(ah * rg.need):sub(2) .. "|r") or ""), 1, 1, 1 }
-                    end
-                    rows[#rows + 1] = { r = r, pid = pid, sell = sell, yield = yield, income = income,
-                        profit = income - cost, profitAH = income - costAH, cost = cost, unknown = unknown,
-                        tip = tip, age = AuctionAge(pid) }
+                    rows[#rows + 1] = CalcProfit(r, pid, sell)
                 end
             end
             if #rows > 0 or #noPrice > 0 then
@@ -1983,8 +1996,7 @@ GoldLines = function()
                     if x.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(x.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
                     t[#t + 1] = { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1, true }
                     lines[#lines + 1] = {
-                        text = "   |cffffffff" .. x.r.name .. "|r\n      |cff8a8a8a" ..
-                            (L.GOLD_LINE or "AH comparison %s"):format(GoldMoney(x.profitAH)) .. "|r",
+                        text = "   |cffffffff" .. x.r.name .. "|r",
                         count = GoldMoney(x.profit), countColor = color, countWidth = 72,
                         link = x.r.link, recipeID = x.r.recipeID, name = x.r.name, key = key,
                         profName = pr.name, rate = { lines = t },
@@ -2103,6 +2115,124 @@ GoldLines = function()
     return lines
 end
 
+
+------------------------------------------------------------
+-- Profit box at the profession window (7 Dec 2026, Andreas): for the selected recipe
+-- sells for, materials, profit and stack, right where you craft. Below Blizzard's window,
+-- so nothing of Blizzard's (or other addons in it) is covered.
+------------------------------------------------------------
+local box
+local function BoxRow(i)
+    box.rows = box.rows or {}
+    local r = box.rows[i]
+    if r then return r end
+    r = {}
+    r.l = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    r.l:SetJustifyH("LEFT")
+    r.r = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.r:SetJustifyH("RIGHT")
+    box.rows[i] = r
+    return r
+end
+local function MakeBox()
+    if box then return box end
+    local PF = _G.ProfessionsFrame
+    if not PF then return nil end
+    box = CreateFrame("Frame", "FieldkitProfitBox", PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    box:SetSize(300, 60)
+    box:SetPoint("TOPRIGHT", PF, "BOTTOMRIGHT", 0, -2)
+    if box.SetBackdrop then
+        box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        box:SetBackdropColor(0.06, 0.08, 0.1, 0.92)
+        box:SetBackdropBorderColor(0.25, 0.3, 0.35, 1)
+    end
+    box.title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    box.title:SetPoint("TOPLEFT", 8, -6)
+    box.title:SetTextColor(0.56, 0.75, 0.35)
+    box:EnableMouse(true)
+    box:SetScript("OnEnter", function(self)
+        local x = self.x
+        if not x then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddLine(T("TT_MATS", "Materials"), 1, 0.82, 0)
+        for _, l in ipairs(x.tip) do GameTooltip:AddLine(l[1], l[2], l[3], l[4]) end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine(T("TT_PROFIT_AH", "With AH prices for all materials"), GoldMoney(x.profitAH), 1, 0.82, 0, 0.8, 0.8, 0.8)
+        if x.unknown then GameTooltip:AddLine((ns.L and ns.L.GOLD_UNKNOWN) or "Some materials have no price.", 1, 0.5, 0.2, true) end
+        if x.age then GameTooltip:AddLine(((ns.L and ns.L.GOLD_AGE) or "Auctionator price: %d days old"):format(x.age), 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    box:SetScript("OnLeave", GameTooltip_Hide)
+    box:Hide()
+    return box
+end
+
+-- the recipe Fieldkit knows (learned) or builds from its data (not learned yet)
+local function RecipeForBox(id)
+    local key = RecipeProfKey(id)
+    for k, rec in pairs(char and char.recipes or {}) do
+        for _, r in ipairs(rec.list or {}) do
+            if r.recipeID == id and r.reagents and #r.reagents > 0 then return r, key or k end
+        end
+    end
+    for k, p in pairs(ns.RecipeData and ns.RecipeData.profs or {}) do
+        local e = p[id]
+        if e then
+            return { name = SpellName(id) or e[1], link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil,
+                reagents = DataReagents(e), recipeID = id }, key or k
+        end
+    end
+end
+
+local function ShowBox(id)
+    if not (db and db.settings.profitBox ~= false) then if box then box:Hide() end return end
+    if not (Auctionator and Auctionator.API and Auctionator.API.v1) then if box then box:Hide() end return end
+    if not MakeBox() then return end
+    local r = id and RecipeForBox(id)
+    if not r then box:Hide(); return end
+    local x = CalcProfit(r)
+    box.x = x
+    box.title:SetText("Fieldkit: " .. (r.name or ""))
+    local rows = {}
+    if not x then
+        rows[1] = { T("TT_SELLS", "Sells for"), "|cff999999" .. ((ns.L and ns.L.GOLD_NO_AH) or "no AH price") .. "|r" }
+    else
+        local old = x.age and x.age > OLD_DAYS
+        rows[#rows + 1] = { T("TT_AFTERCUT", "after 5 % AH cut"), "|cff40ff40" .. GoldMoney(x.income):sub(2) .. "|r" .. (x.yield ~= 1 and (" |cff999999(x" .. x.yield .. ")|r") or "") }
+        rows[#rows + 1] = { T("TT_MATS", "Materials"), GoldMoney(x.cost):sub(2) }
+        rows[#rows + 1] = { T("TT_PROFIT", "Profit"), (old and "|cff808080" or (x.profit > 0 and "|cff40ff40" or "|cffff4040")) .. GoldMoney(x.profit) .. "|r" }
+        local st = x.pid and StackSize(x.pid) or 1
+        if st > 1 then
+            rows[#rows + 1] = { T("TT_STACK", "Stack of %d"):format(st), "|cffffd100" .. GoldMoney(x.sell * AH_CUT * st):sub(2) .. "|r" }
+        end
+    end
+    local y = -20
+    for i, t in ipairs(rows) do
+        local row = BoxRow(i)
+        row.l:ClearAllPoints(); row.l:SetPoint("TOPLEFT", 8, y); row.l:SetText(t[1]); row.l:Show()
+        row.r:ClearAllPoints(); row.r:SetPoint("TOPRIGHT", -8, y); row.r:SetText(t[2]); row.r:Show()
+        y = y - 13
+    end
+    for i = #rows + 1, #(box.rows or {}) do box.rows[i].l:Hide(); box.rows[i].r:Hide() end
+    box:SetHeight(-y + 6)
+    box:Show()
+end
+
+local boxHooked = false
+local function HookProfitBox()
+    if boxHooked then return end
+    local PF = _G.ProfessionsFrame
+    local form = PF and PF.CraftingPage and PF.CraftingPage.SchematicForm
+    if not (form and form.Init and hooksecurefunc) then return end
+    boxHooked = true
+    hooksecurefunc(form, "Init", function(_, info)
+        local id = info and info.recipeID
+        local ok, err = pcall(ShowBox, id)
+        if not ok and box then box:Hide() end
+    end)
+end
+ns.ProfitBox = { Hook = HookProfitBox, Show = ShowBox }
 
 -- At a trainer: remember what this trainer really teaches (name, skill, level, cost)
 local function RecordTrainer()
@@ -2508,9 +2638,10 @@ end
 ev:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then InitDB() end
-        if db then HookHosts() end
+        if db then HookHosts(); HookProfitBox() end
     elseif event == "PLAYER_LOGIN" then
         HookHosts()
+        HookProfitBox()
         BuildNameLookup()
         ScanSkills()
         CleanStoredRecipes()

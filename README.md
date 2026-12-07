@@ -28,6 +28,7 @@ Fieldkit works on its own. Two addons add to it if you have them:
 ## Version 0.6.0 (in progress)
 
 - New: **Fieldkit's own recipe database** (RecipeData.lua): all 2,494 recipes of every profession with materials, product, skill colours, recipe item and where it comes from (trainer, vendor with price and limited stock, drops with chance, quests, objects). Fieldkit now knows every recipe your character has learned without opening the profession window, and the skill colour follows your skill.
+- New: **profit box at the profession window.** Below Blizzard's window, for the selected recipe: sells for (after the 5 % AH cut), materials (what you gather yourself is free), profit and stack price; point at it for the materials. Also for recipes you have not learned yet. Switch in the settings under Window. The Gold tab stays as the ranking, now one line per recipe.
 - New: **German window texts.** Tabs (Übersicht, Nützlich, Lernen, Gold), help lines, Learn next and the tooltips follow the game language.
 - New: **skill colour bar** under each recipe in "Useful now" and "Learn next": orange, yellow, green and grey ranges, the white line is your skill.
 - New: **source chips** in "Learn next": Trainer, Vendor, Drop, Quest, Chest, each with the zone of the nearest one. Point at a chip for all trainers, vendors (price, limited stock) or creatures (level, drop chance, zone); click it for the Fieldkit arrow. A small Alliance or Horde icon marks recipes only one faction gets.

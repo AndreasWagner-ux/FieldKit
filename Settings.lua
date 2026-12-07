@@ -393,6 +393,11 @@ local function Build()
     -- Window
     Section(L.SEC_WINDOW)
     Pair(Chk(L.OPT_AUTO, function() return S().autoOpen end, function(v) S().autoOpen = v end, L.TIP_AUTO, true))
+    Pair(Chk(L.OPT_PROFITBOX, function() return S().profitBox ~= false end, function(v)
+        S().profitBox = v
+        local b = _G.FieldkitProfitBox
+        if b and not v then b:Hide() end
+    end, L.TIP_PROFITBOX, true))
     Pair(Chk(L.OPT_FK, function() return S().showFK end, function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK),
         Chk(L.OPT_MM, function() return S().minimap end, function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM))
 
