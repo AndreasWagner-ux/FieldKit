@@ -2118,73 +2118,112 @@ end
 
 ------------------------------------------------------------
 -- Profit box at the profession window (7 Dec 2026, Andreas): for the selected recipe
--- sells for, materials, profit and stack, right where you craft. Inside the recipe page,
--- bottom right (Andreas: there is room); shift + drag moves it, the place is remembered.
+-- sells for, materials, profit and stack, right where you craft: a drawer under the recipe
+-- page, so it never covers materials of big recipes.
 ------------------------------------------------------------
 local box
-local function BoxRow(i)
-    box.rows = box.rows or {}
-    local r = box.rows[i]
-    if r then return r end
-    r = {}
-    r.l = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    r.l:SetJustifyH("LEFT")
-    r.r = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.r:SetJustifyH("RIGHT")
-    box.rows[i] = r
-    return r
+-- money with Blizzard's coin icons (falls back to 1g 2s 3c)
+local function Coins(c)
+    c = math.floor(math.abs(c or 0) + 0.5)
+    if GetCoinTextureString then
+        local ok, t = pcall(GetCoinTextureString, c)
+        if ok and t then return t end
+    end
+    return GoldMoney(c):sub(2)
 end
+
+-- A drawer under the recipe page (7 Dec 2026, Andreas: attached, but it has to look like
+-- part of the window): same width as the recipe page, Blizzard's frame border and stone
+-- background, tucked under the window edge, slides out when you pick a recipe.
 local function MakeBox()
     if box then return box end
     local PF = _G.ProfessionsFrame
     local form = PF and PF.CraftingPage and PF.CraftingPage.SchematicForm
     if not form then return nil end
-    box = CreateFrame("Frame", "FieldkitProfitBox", form, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    box:SetSize(220, 60)
-    box:SetFrameLevel(form:GetFrameLevel() + 20)
-    local pos = db and db.settings.profitBoxPos
-    if pos then
-        box:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", pos[1], pos[2])
-    else
-        box:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -12, 12)
+    box = CreateFrame("Frame", "FieldkitProfitBox", PF)
+    box:SetPoint("LEFT", form, "LEFT", 0, 0)
+    box:SetPoint("RIGHT", form, "RIGHT", 0, 0)
+    box:SetPoint("TOP", PF, "BOTTOM", 0, 6)
+    box:SetHeight(64)
+    box:SetFrameStrata(PF:GetFrameStrata())
+    box:SetFrameLevel(math.max(1, PF:GetFrameLevel() - 1))
+    -- background: Blizzard's dark stone, else plain dark
+    local bg = box:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", 4, -4)
+    bg:SetPoint("BOTTOMRIGHT", -4, 4)
+    local okBg = pcall(bg.SetTexture, bg, "Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+    if okBg and bg.SetHorizTile then bg:SetHorizTile(true); bg:SetVertTile(true) else bg:SetColorTexture(0.08, 0.08, 0.09, 0.95) end
+    local shade = box:CreateTexture(nil, "BORDER")
+    shade:SetAllPoints(bg)
+    shade:SetColorTexture(0, 0, 0, 0.35)
+    -- border: Blizzard's metal frame (NineSlice), else a thin gold line
+    local framed = false
+    if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then
+        local ns9 = CreateFrame("Frame", nil, box, "NineSlicePanelTemplate")
+        ns9:SetAllPoints()
+        framed = pcall(NineSliceUtil.ApplyLayoutByName, ns9, "ButtonFrameTemplateNoPortrait")
+        if not framed then ns9:Hide() end
     end
-    if box.SetBackdrop then
-        box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        box:SetBackdropColor(0, 0, 0, 0.45)
-        box:SetBackdropBorderColor(0.35, 0.3, 0.2, 0.8)
+    if not framed and BackdropTemplateMixin then
+        Mixin(box, BackdropTemplateMixin)
+        box:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
+        box:SetBackdropBorderColor(0.8, 0.65, 0.3, 1)
     end
-    -- shift + drag moves it inside the recipe page; the place is kept
-    box:SetMovable(true)
-    box:SetClampedToScreen(true)
-    box:RegisterForDrag("LeftButton")
-    box:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
-    box:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local r, b = self:GetRight(), self:GetBottom()
-        local fr, fb = form:GetRight(), form:GetBottom()
-        if r and fr and db then
-            local sc = self:GetEffectiveScale() / form:GetEffectiveScale()
-            db.settings.profitBoxPos = { math.floor(r * sc - fr + 0.5), math.floor(b * sc - fb + 0.5) }
-            self:ClearAllPoints()
-            self:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", db.settings.profitBoxPos[1], db.settings.profitBoxPos[2])
-        end
-    end)
-    box.title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    box.title:SetPoint("TOPLEFT", 8, -6)
-    box.title:SetTextColor(0.56, 0.75, 0.35)
+    -- product icon
+    box.icon = box:CreateTexture(nil, "ARTWORK")
+    box.icon:SetSize(34, 34)
+    box.icon:SetPoint("LEFT", 16, -1)
+    box.iconBorder = box:CreateTexture(nil, "OVERLAY")
+    box.iconBorder:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    box.iconBorder:SetPoint("CENTER", box.icon, "CENTER", 0, 0)
+    box.iconBorder:SetSize(58, 58)
+    -- name and the details line
+    box.name = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    box.name:SetPoint("TOPLEFT", box.icon, "TOPRIGHT", 10, -1)
+    box.name:SetJustifyH("LEFT")
+    box.info = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    box.info:SetPoint("BOTTOMLEFT", box.icon, "BOTTOMRIGHT", 10, 2)
+    box.info:SetJustifyH("LEFT")
+    -- the profit, big, on the right
+    box.profitLabel = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    box.profitLabel:SetPoint("TOPRIGHT", -18, -12)
+    box.profit = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    box.profit:SetPoint("TOPRIGHT", box.profitLabel, "BOTTOMRIGHT", 0, -3)
+    box.name:SetPoint("RIGHT", box.profit, "LEFT", -10, 0)
+    -- thin bar along the bottom: what you get back (green) against what the materials cost (red)
+    box.bar = box:CreateTexture(nil, "ARTWORK")
+    box.bar:SetPoint("BOTTOMLEFT", 12, 9)
+    box.bar:SetHeight(3)
+    box.barCost = box:CreateTexture(nil, "OVERLAY")
+    box.barCost:SetPoint("BOTTOMLEFT", box.bar, "BOTTOMLEFT", 0, 0)
+    box.barCost:SetHeight(3)
+    -- slides out of the window edge and fades in
+    local ag = box:CreateAnimationGroup()
+    local tr = ag:CreateAnimation("Translation")
+    tr:SetOffset(0, 14); tr:SetDuration(0)
+    tr:SetOrder(1)
+    local tr2 = ag:CreateAnimation("Translation")
+    tr2:SetOffset(0, -14); tr2:SetDuration(0.18); tr2:SetOrder(2)
+    if tr2.SetSmoothing then tr2:SetSmoothing("OUT") end
+    local al = ag:CreateAnimation("Alpha")
+    al:SetFromAlpha(0); al:SetToAlpha(1); al:SetDuration(0.18); al:SetOrder(2)
+    box.anim = ag
     box:EnableMouse(true)
     box:SetScript("OnEnter", function(self)
         local x = self.x
         if not x then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddDoubleLine(T("TT_SELLS", "Sells for"), Coins(x.sell) .. (x.yield ~= 1 and (" x" .. x.yield) or ""), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(T("TT_AFTERCUT", "after 5 % AH cut"), Coins(x.income), 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddLine(" ")
         GameTooltip:AddLine(T("TT_MATS", "Materials"), 1, 0.82, 0)
         for _, l in ipairs(x.tip) do GameTooltip:AddLine(l[1], l[2], l[3], l[4]) end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine(T("TT_PROFIT_AH", "With AH prices for all materials"), GoldMoney(x.profitAH), 1, 0.82, 0, 0.8, 0.8, 0.8)
+        GameTooltip:AddDoubleLine(T("TT_PROFIT", "Profit"), (x.profit < 0 and "-" or "") .. Coins(x.profit), 1, 0.82, 0, x.profit > 0 and 0.25 or 1, x.profit > 0 and 1 or 0.25, 0.25)
+        GameTooltip:AddDoubleLine(T("TT_PROFIT_AH", "With AH prices for all materials"), (x.profitAH < 0 and "-" or "") .. Coins(x.profitAH), 1, 0.82, 0, 0.8, 0.8, 0.8)
         if x.unknown then GameTooltip:AddLine((ns.L and ns.L.GOLD_UNKNOWN) or "Some materials have no price.", 1, 0.5, 0.2, true) end
         if x.age then GameTooltip:AddLine(((ns.L and ns.L.GOLD_AGE) or "Auctionator price: %d days old"):format(x.age), 0.6, 0.6, 0.6) end
-        GameTooltip:AddLine(T("BOX_MOVE", "Shift + drag: move this box."), 0.5, 0.75, 1)
         GameTooltip:Show()
     end)
     box:SetScript("OnLeave", GameTooltip_Hide)
@@ -2216,31 +2255,36 @@ local function ShowBox(id)
     local r = id and RecipeForBox(id)
     if not r then box:Hide(); return end
     local x = CalcProfit(r)
-    box.x = x
-    box.title:SetText("Fieldkit: " .. (r.name or ""))
-    local rows = {}
+    local changed = box.id ~= id or not box:IsShown()
+    box.id, box.x = id, x
+    local pid = LinkID(r.link)
+    local tex = pid and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(pid)) or (GetItemIcon and GetItemIcon(pid)))
+    box.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+    box.name:SetText(r.name or "")
+    box.profitLabel:SetText(T("TT_PROFIT", "Profit"))
+    local w = math.max(10, box:GetWidth() - 24)
+    box.bar:SetWidth(w)
     if not x then
-        rows[1] = { T("TT_SELLS", "Sells for"), "|cff999999" .. ((ns.L and ns.L.GOLD_NO_AH) or "no AH price") .. "|r" }
+        box.profit:SetText("|cff999999" .. ((ns.L and ns.L.GOLD_NO_AH) or "no AH price") .. "|r")
+        box.info:SetText("|cff999999" .. T("BOX_NOPRICE", "Auctionator has no price for this yet.") .. "|r")
+        box.bar:Hide(); box.barCost:Hide()
     else
         local old = x.age and x.age > OLD_DAYS
-        rows[#rows + 1] = { T("TT_AFTERCUT", "after 5 % AH cut"), "|cff40ff40" .. GoldMoney(x.income):sub(2) .. "|r" .. (x.yield ~= 1 and (" |cff999999(x" .. x.yield .. ")|r") or "") }
-        rows[#rows + 1] = { T("TT_MATS", "Materials"), GoldMoney(x.cost):sub(2) }
-        rows[#rows + 1] = { T("TT_PROFIT", "Profit"), (old and "|cff808080" or (x.profit > 0 and "|cff40ff40" or "|cffff4040")) .. GoldMoney(x.profit) .. "|r" }
+        local col = old and "|cff808080" or (x.profit > 0 and "|cff40ff40" or "|cffff4040")
+        box.profit:SetText(col .. (x.profit < 0 and "-" or "+") .. "|r " .. Coins(x.profit))
+        local parts = { T("BOX_SELL", "Sells") .. " " .. Coins(x.income), T("BOX_MATS", "Materials") .. " " .. Coins(x.cost) }
         local st = x.pid and StackSize(x.pid) or 1
-        if st > 1 then
-            rows[#rows + 1] = { T("TT_STACK", "Stack of %d"):format(st), "|cffffd100" .. GoldMoney(x.sell * AH_CUT * st):sub(2) .. "|r" }
-        end
+        if st > 1 then parts[#parts + 1] = T("TT_STACK", "Stack of %d"):format(st) .. " " .. Coins(x.sell * AH_CUT * st) end
+        box.info:SetText("|cffb0b0b0" .. table.concat(parts, "   ") .. "|r")
+        -- bar: full width = what you get back, red part = what the materials cost
+        local frac = x.income > 0 and math.min(1, x.cost / x.income) or 1
+        box.bar:SetColorTexture(0.25, 0.75, 0.25, old and 0.4 or 0.9)
+        box.barCost:SetColorTexture(0.85, 0.25, 0.2, old and 0.4 or 0.95)
+        box.barCost:SetWidth(math.max(1, w * frac))
+        box.bar:Show(); box.barCost:Show()
     end
-    local y = -20
-    for i, t in ipairs(rows) do
-        local row = BoxRow(i)
-        row.l:ClearAllPoints(); row.l:SetPoint("TOPLEFT", 8, y); row.l:SetText(t[1]); row.l:Show()
-        row.r:ClearAllPoints(); row.r:SetPoint("TOPRIGHT", -8, y); row.r:SetText(t[2]); row.r:Show()
-        y = y - 13
-    end
-    for i = #rows + 1, #(box.rows or {}) do box.rows[i].l:Hide(); box.rows[i].r:Hide() end
-    box:SetHeight(-y + 6)
     box:Show()
+    if changed and box.anim then box.anim:Stop(); box.anim:Play() end
 end
 
 local boxHooked = false

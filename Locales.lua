@@ -433,9 +433,9 @@ local W = {
     TT_PROFIT_AH = "With AH prices for all materials", TT_MATS = "Materials",
     -- star
     STAR_TIP_ON = "On the gathering list. Click: take it off.",
-    OPT_PROFITBOX = "Profit box at the profession window",
-    BOX_MOVE = "Shift + drag: move this box.",
-    TIP_PROFITBOX = "In the recipe page of the profession window (bottom right, shift + drag moves it), for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials. Needs Auctionator prices.",
+    OPT_PROFITBOX = "Profit drawer at the profession window",
+    BOX_SELL = "Sells", BOX_MATS = "Materials", BOX_NOPRICE = "Auctionator has no price for this yet.",
+    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials. Needs Auctionator prices.",
     STAR_TIP_OFF = "Click: put it on the gathering list.",
 }
 local WDE = {
@@ -483,9 +483,9 @@ local WDE = {
     TT_SELLS = "Verkauf", TT_AFTERCUT = "nach 5 % AH-Gebühr", TT_STACK = "%der-Stapel", TT_PROFIT = "Gewinn",
     TT_PROFIT_AH = "Mit AH-Preisen für alle Materialien", TT_MATS = "Materialien",
     STAR_TIP_ON = "Auf der Sammelliste. Klick: herunternehmen.",
-    OPT_PROFITBOX = "Gewinn-Kasten am Berufsfenster",
-    BOX_MOVE = "Umschalt + ziehen: Kasten verschieben.",
-    TIP_PROFITBOX = "In der Rezeptseite des Berufsfensters (rechts unten, Umschalt + ziehen verschiebt ihn), für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien. Braucht Auctionator-Preise.",
+    OPT_PROFITBOX = "Gewinn-Schublade am Berufsfenster",
+    BOX_SELL = "Verkauf", BOX_MATS = "Material", BOX_NOPRICE = "Auctionator hat dafür noch keinen Preis.",
+    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien. Braucht Auctionator-Preise.",
     STAR_TIP_OFF = "Klick: auf die Sammelliste setzen.",
 }
 for k, v in pairs(W) do L[k] = v end
