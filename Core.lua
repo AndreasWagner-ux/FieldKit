@@ -2201,10 +2201,21 @@ local function MakeBox()
     box.bar = box:CreateTexture(nil, "ARTWORK")
     -- under the row with the profit (7 Dec 2026, Andreas), thicker
     box.bar:SetPoint("TOPLEFT", box.icon, "BOTTOMLEFT", 0, -5)
+    -- both ends anchored: at the first opening the drawer's width is not known yet and a
+    -- fixed width ran out of the drawer (7 Dec 2026)
+    box.bar:SetPoint("RIGHT", box, "RIGHT", -20, 0)
     box.bar:SetHeight(6)
     box.barCost = box:CreateTexture(nil, "OVERLAY")
     box.barCost:SetPoint("BOTTOMLEFT", box.bar, "BOTTOMLEFT", 0, 0)
     box.barCost:SetHeight(6)
+    -- red part: share of the bar's real width (again when the width settles)
+    box.SizeCost = function()
+        if not box.frac then return end
+        local w = box.bar:GetWidth() or 0
+        if w <= 0 then return end
+        box.barCost:SetWidth(math.max(1, math.min(w, w * box.frac)))
+    end
+    box:SetScript("OnSizeChanged", function() box.SizeCost() end)
     -- slides out of the window edge and fades in
     local ag = box:CreateAnimationGroup()
     local tr = ag:CreateAnimation("Translation")
@@ -2270,8 +2281,7 @@ local function ShowBox(id)
     box.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
     box.name:SetText(r.name or "")
     box.profitLabel:SetText(T("TT_PROFIT", "Profit"))
-    local w = math.max(10, box:GetWidth() - 38)
-    box.bar:SetWidth(w)
+    box.frac = nil
     if not x then
         box.profit:SetText("|cff999999" .. ((ns.L and ns.L.GOLD_NO_AH) or "no AH price") .. "|r")
         box.info:SetText("|cff999999" .. T("BOX_NOPRICE", "Auctionator has no price for this yet.") .. "|r")
@@ -2288,7 +2298,9 @@ local function ShowBox(id)
         local frac = x.income > 0 and math.min(1, x.cost / x.income) or 1
         box.bar:SetColorTexture(0.25, 0.75, 0.25, old and 0.4 or 0.9)
         box.barCost:SetColorTexture(0.85, 0.25, 0.2, old and 0.4 or 0.95)
-        box.barCost:SetWidth(math.max(1, w * frac))
+        box.frac = frac
+        box.SizeCost()
+        C_Timer.After(0, box.SizeCost)
         box.bar:Show(); box.barCost:Show()
     end
     box:Show()
