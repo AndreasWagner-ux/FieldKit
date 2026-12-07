@@ -565,15 +565,16 @@ local TABS = {
     { id = "overview", label = "Overview" },
     { id = "useful",   label = "Useful now" },
     { id = "learn",    label = "Learn next" },
+    { id = "gold",     label = "Gold" },
 }
 local tabButtons = {}
 local Refresh -- forward
 
 for i, t in ipairs(TABS) do
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    b:SetSize(88, 22)
+    b:SetSize(t.id == "gold" and 50 or 74, 22)
     b:SetText(t.label)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 14 + (i - 1) * 91, -38)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * 76, -38)
     b:SetScript("OnClick", function()
         f.tab = t.id
         FieldkitScroll:SetVerticalScroll(0)
@@ -628,6 +629,20 @@ local function OpenRecipeInBlizzard(e)
     local T = C_TradeSkillUI
     local id = e.recipeID
     if id then
+        -- Profession window already open (modern UI): select the recipe in its list (6 Dec 2026)
+        local PF = _G.ProfessionsFrame
+        local page = PF and PF:IsShown() and PF.CraftingPage
+        local list = page and page.RecipeList
+        if list and T and T.GetRecipeInfo then
+            local okI, info = pcall(T.GetRecipeInfo, id)
+            if okI and info then
+                -- a text in the search box can hide the recipe: clear it first
+                local sb = list.SearchBox
+                if sb and sb.GetText and sb:GetText() ~= "" and sb.SetText then pcall(sb.SetText, sb, "") end
+                if list.SelectRecipe and pcall(list.SelectRecipe, list, info, true) then return true end
+                if page.SelectRecipe and pcall(page.SelectRecipe, page, info) then return true end
+            end
+        end
         -- Newer profession window
         if T and T.OpenRecipe then
             if pcall(T.OpenRecipe, id) then return true end
@@ -718,7 +733,9 @@ local function RenderLines(lines)
         row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         if type(e) == "table" then
             row.entry = e
-            row.fs:SetWidth(206)
+            local cw = e.countWidth or 34 -- wider for money (Gold tab)
+            row.cnt:SetWidth(cw)
+            row.fs:SetWidth(240 - cw)
             row.fs:SetText(e.text)
             row.cnt:SetText("|cff" .. (e.countColor or "ffffff") .. (e.count or 0) .. "|r")
             row:EnableMouse(true)
@@ -938,6 +955,7 @@ local function UsefulLines()
 end
 
 local LearnLines -- set below
+local GoldLines  -- set below
 
 Refresh = function()
     if not char then return end
@@ -948,6 +966,8 @@ Refresh = function()
         RenderLines(UsefulLines())
     elseif f.tab == "learn" then
         RenderLines(LearnLines())
+    elseif f.tab == "gold" then
+        RenderLines(GoldLines())
     else
         RenderLines(OverviewLines())
     end
@@ -1265,6 +1285,234 @@ LearnLines = function()
     lines[#lines + 1] = GREY .. TD.source .. ", game build " .. TD.build .. ".|r"
     return lines
 end
+
+------------------------------------------------------------
+-- Gold: which recipe earns the most at the auction house (6 Dec 2026, Andreas).
+-- Prices from Auctionator (its official API; the scans of any character count).
+-- Profit = AH price of the product (minus the 5 % AH cut) minus what you have to buy:
+-- materials you gather yourself cost nothing, vendor materials cost the vendor price,
+-- everything else its AH price. For comparison also the profit if every material
+-- were bought at the AH (is crafting worth more than selling the raw materials?).
+------------------------------------------------------------
+local AH_CUT = 0.95
+local OLD_DAYS = 3
+
+local function AuctionPrice(id)
+    local A = Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (A and A.GetAuctionPriceByItemID) then return nil end
+    local ok, p = pcall(A.GetAuctionPriceByItemID, "Fieldkit", id)
+    if ok and type(p) == "number" and p > 0 then return p end
+end
+
+local function AuctionAge(id)
+    local A = Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (A and A.GetAuctionAgeByItemID) then return nil end
+    local ok, d = pcall(A.GetAuctionAgeByItemID, "Fieldkit", id)
+    if ok and type(d) == "number" then return d end
+end
+
+local function VendorPrice(id)
+    local seen = db and db.vendorSeen and db.vendorSeen[id]
+    if seen and seen > 0 then return seen end
+    local A = Auctionator and Auctionator.API and Auctionator.API.v1
+    if A and A.GetVendorPriceByItemID then
+        local ok, p = pcall(A.GetVendorPriceByItemID, "Fieldkit", id)
+        if ok and type(p) == "number" and p > 0 then return p end
+    end
+end
+
+local function Yield(r)
+    local T = C_TradeSkillUI
+    if r.recipeID and T and T.GetRecipeSchematic then
+        local ok, sch = pcall(T.GetRecipeSchematic, r.recipeID, false)
+        if ok and sch and type(sch.quantityMin) == "number" and sch.quantityMin > 0 then
+            return (sch.quantityMin + (sch.quantityMax or sch.quantityMin)) / 2
+        end
+    end
+    return 1
+end
+
+local function GoldMoney(c)
+    local neg = c < 0
+    c = math.floor(math.abs(c) + 0.5)
+    local g, sv, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local t
+    if g > 0 then t = g .. "g " .. sv .. "s"
+    elseif sv > 0 then t = sv .. "s " .. k .. "c"
+    else t = k .. "c" end
+    return (neg and "-" or "+") .. t
+end
+
+-- Crafting profession -> the gathering profession that supplies it (Gold tab shows both)
+local GOLD_FEEDS = {
+    leatherworking = "skinning", alchemy = "herbalism", inscription = "herbalism",
+    blacksmithing = "mining", engineering = "mining", jewelcrafting = "mining",
+}
+
+GoldLines = function()
+    local L = ns.L or {}
+    local lines = {}
+    if not (Auctionator and Auctionator.API and Auctionator.API.v1) then
+        lines[#lines + 1] = GREY .. (L.GOLD_NO_AUCTIONATOR or "Needs the addon Auctionator (with a scan at the auction house).") .. "|r"
+        return lines
+    end
+    lines[#lines + 1] = GREY .. (L.GOLD_HEAD or "Profit at the auction house. Own gathered materials cost nothing.") .. "|r"
+    local Source = ns.Gather and ns.Gather.Source
+    local headed = {}
+    for _, key in ipairs(D.ORDER) do
+        local rec = char.recipes[key]
+        local pr = char.profs[key]
+        if rec and rec.list and #rec.list > 0 and pr and (not f.selected or f.selected == key) then
+            local rows, noPrice = {}, {}
+            for _, r in ipairs(rec.list) do
+                local pid = LinkID(r.link)
+                local sell = pid and AuctionPrice(pid)
+                if not r.reagents or #r.reagents == 0 then
+                    -- nothing to calculate (no materials known)
+                elseif not sell then
+                    noPrice[#noPrice + 1] = r
+                else
+                    local yield = Yield(r)
+                    local income = sell * yield * AH_CUT
+                    local cost, costAH, unknown = 0, 0, false
+                    local tip = {}
+                    for _, rg in ipairs(r.reagents) do
+                        local id = rg.ids and rg.ids[1]
+                        local ah = id and AuctionPrice(id)
+                        local vend = id and VendorPrice(id)
+                        local kind = (Source and id) and Source(id) or "ah"
+                        local each, label
+                        if kind == "gather" then
+                            each, label = 0, L.GOLD_OWN or "own"
+                        elseif kind == "vendor" and vend then
+                            each, label = vend, L.GOLD_VENDOR or "vendor"
+                        else
+                            each, label = ah or vend, ah and "AH" or (L.GOLD_VENDOR or "vendor")
+                        end
+                        if not each then unknown = true; each = 0 end
+                        local market = math.min(ah or math.huge, vend or math.huge)
+                        if market == math.huge then market = each end
+                        cost = cost + each * rg.need
+                        costAH = costAH + market * rg.need
+                        local name = (id and ItemName(id)) or rg.name or "?"
+                        tip[#tip + 1] = { string.format("  %dx %s: %s (%s)%s", rg.need, name,
+                            each > 0 and GoldMoney(each * rg.need):sub(2) or (L.GOLD_FREE or "free"), label,
+                            kind == "gather" and ah and ("  |cff999999AH " .. GoldMoney(ah * rg.need):sub(2) .. "|r") or ""), 1, 1, 1 }
+                    end
+                    rows[#rows + 1] = { r = r, pid = pid, sell = sell, yield = yield, income = income,
+                        profit = income - cost, profitAH = income - costAH, cost = cost, unknown = unknown,
+                        tip = tip, age = AuctionAge(pid) }
+                end
+            end
+            if #rows > 0 or #noPrice > 0 then
+                table.sort(rows, function(a, b) return a.profit > b.profit end)
+                lines[#lines + 1] = " "
+                lines[#lines + 1] = "|cffffd100" .. pr.name .. "|r"
+                headed[key] = true
+                for _, x in ipairs(rows) do
+                    local old = x.age and x.age > OLD_DAYS
+                    local color = old and "808080" or (x.profit > 0 and "40ff40" or "ff4040")
+                    local t = {
+                        { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(x.sell):sub(2)) ..
+                            (x.yield ~= 1 and (" x" .. x.yield) or "") .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 0.82, 0 },
+                        { L.GOLD_MATS or "Materials:", 1, 0.82, 0 },
+                    }
+                    for _, l in ipairs(x.tip) do t[#t + 1] = l end
+                    t[#t + 1] = { (L.GOLD_PROFIT or "Profit: %s"):format(GoldMoney(x.profit)), x.profit > 0 and 0.25 or 1, x.profit > 0 and 1 or 0.25, 0.25 }
+                    t[#t + 1] = { (L.GOLD_PROFIT_AH or "With AH prices for all materials: %s"):format(GoldMoney(x.profitAH)), 0.7, 0.7, 0.7 }
+                    if x.unknown then t[#t + 1] = { L.GOLD_UNKNOWN or "Some materials have no price: profit too high.", 1, 0.5, 0.2, true } end
+                    if x.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(x.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+                    t[#t + 1] = { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1, true }
+                    lines[#lines + 1] = {
+                        text = "   |cffffffff" .. x.r.name .. "|r\n      |cff8a8a8a" ..
+                            (L.GOLD_LINE or "AH comparison %s"):format(GoldMoney(x.profitAH)) .. "|r",
+                        count = GoldMoney(x.profit), countColor = color, countWidth = 72,
+                        link = x.r.link, recipeID = x.r.recipeID, name = x.r.name, key = key,
+                        profName = pr.name, rate = { lines = t },
+                    }
+                end
+            end
+            -- Recipes whose product has no AH price: listed after the others, in grey
+            table.sort(noPrice, function(a, b) return (a.name or "") < (b.name or "") end)
+            for _, r in ipairs(noPrice) do
+                local none = L.GOLD_NO_AH or "no AH price"
+                lines[#lines + 1] = {
+                    text = "   |cffb0b0b0" .. r.name .. "|r\n      |cff8a8a8a" .. none .. "|r",
+                    count = "", countWidth = 72,
+                    link = r.link, recipeID = r.recipeID, name = r.name, key = key,
+                    profName = pr.name, rate = { lines = {
+                        { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 },
+                        { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1 },
+                    } },
+                }
+            end
+        end
+    end
+    -- Gathering professions: what the gathered goods fetch at the auction house (6 Dec 2026)
+    for _, key in ipairs(D.ORDER) do
+        local pr = char.profs[key]
+        local def = D.PROFS[key]
+        if pr and def and def.gather and ns.GATHER and (not f.selected or f.selected == key or GOLD_FEEDS[f.selected] == key) then
+            local items = {}
+            for id, g in pairs(ns.GATHER) do
+                if g[1] == key then
+                    items[#items + 1] = { id = id, skill = g[2], ah = AuctionPrice(id), vend = VendorPrice(id), age = AuctionAge(id) }
+                end
+            end
+            if #items > 0 then
+                local rank = pr.rank or 0
+                table.sort(items, function(a, b)
+                    local ra, rb = a.skill <= rank, b.skill <= rank
+                    if ra ~= rb then return ra end
+                    if (a.ah ~= nil) ~= (b.ah ~= nil) then return a.ah ~= nil end
+                    if a.ah and b.ah and a.ah ~= b.ah then return a.ah > b.ah end
+                    if a.skill ~= b.skill then return a.skill < b.skill end
+                    return a.id < b.id
+                end)
+                lines[#lines + 1] = " "
+                lines[#lines + 1] = "|cffffd100" .. pr.name .. "|r  " .. GREY .. (L.GOLD_GATHERED or "gathered goods, per piece") .. "|r"
+                for _, it in ipairs(items) do
+                    local name = ItemName(it.id) or ("item " .. it.id)
+                    local can = it.skill <= rank
+                    local old = it.age and it.age > OLD_DAYS
+                    local second, count, color
+                    if not can then
+                        second = (L.GOLD_FROM_SKILL or "from skill %d"):format(it.skill)
+                    elseif not it.ah then
+                        second = L.GOLD_NO_AH or "no AH price"
+                    end
+                    if it.ah then
+                        count = GoldMoney(it.ah * AH_CUT):sub(2)
+                        color = (old or not can) and "808080" or "40ff40"
+                    else
+                        count = ""
+                    end
+                    local t = {}
+                    if it.ah then
+                        t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(it.ah):sub(2)) .. "  " ..
+                            (L.GOLD_AFTERCUT_IS or "after 5 % AH cut: %s"):format(GoldMoney(it.ah * AH_CUT):sub(2)), 1, 0.82, 0 }
+                        t[#t + 1] = { (L.GOLD_STACK or "Stack of 20: %s"):format(GoldMoney(it.ah * AH_CUT * 20):sub(2)), 1, 1, 1 }
+                    else
+                        t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
+                    end
+                    if not can then
+                        t[#t + 1] = { (L.GOLD_FROM_SKILL_TIP or "You can gather this from skill %d (you have %d)."):format(it.skill, rank), 0.7, 0.7, 0.7 }
+                    end
+                    if it.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(it.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+                    local nameColor = can and "ffffff" or "b0b0b0"
+                    lines[#lines + 1] = {
+                        text = "   |cff" .. nameColor .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
+                        count = count, countColor = color, countWidth = 72,
+                        link = "item:" .. it.id, name = name, learn = true,
+                        rate = { lines = t },
+                    }
+                end
+            end
+        end
+    end
+    return lines
+end
+
 
 -- At a trainer: remember what this trainer really teaches (name, skill, level, cost)
 local function RecordTrainer()

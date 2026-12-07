@@ -515,3 +515,154 @@ end
 function ns.Arrow.Refresh()
     if frame then Place() end
 end
+
+------------------------------------------------------------
+-- Minimap tracking (6 Dec 2026): switch on "Find Herbs" and "Find Minerals" in the
+-- minimap tracking menu by itself when the character has the profession.
+-- Per character, settings: Sammler -> "Auf der Minimap zeigen" (on by default).
+------------------------------------------------------------
+ns.Track = {}
+do
+    local SPELLS = { herbalism = 2383, mining = 2580 } -- Find Herbs, Find Minerals
+    local NAMES = {
+        herbalism = { "find herbs", "kräutersuche", "kräuter finden" },
+        mining = { "find minerals", "mineraliensuche", "mineralien finden" },
+    }
+    local warned = false
+
+    local function Info(i)
+        local M = C_Minimap
+        if M and M.GetTrackingInfo then
+            local ok, a, b, c, d, e, f = pcall(M.GetTrackingInfo, i)
+            if not ok then return end
+            if type(a) == "table" then return a.name, a.active, a.spellID end
+            return a, c, f
+        elseif GetTrackingInfo then
+            local ok, name, _, active = pcall(GetTrackingInfo, i)
+            if ok then return name, active end
+        end
+    end
+
+    local function Count()
+        local M = C_Minimap
+        if M and M.GetNumTrackingTypes then return M.GetNumTrackingTypes() or 0 end
+        return GetNumTrackingTypes and GetNumTrackingTypes() or 0
+    end
+
+    local function SetT(i, on)
+        local M = C_Minimap
+        if M and M.SetTracking then return pcall(M.SetTracking, i, on) end
+        if SetTracking then return pcall(SetTracking, i, on) end
+    end
+
+    local function Find(key)
+        local spell, names = SPELLS[key], NAMES[key]
+        for i = 1, Count() do
+            local name, active, spellID = Info(i)
+            local low = type(name) == "string" and name:lower() or ""
+            local hit = spellID == spell
+            if not hit then for _, n in ipairs(names) do if low == n then hit = true end end end
+            if hit then return i, active end
+        end
+    end
+
+    local function Wanted(key)
+        local C = ns.Core and ns.Core.Char and ns.Core.Char()
+        if not C or not C.profs or not C.profs[key] then return false end
+        return not (C.track and C.track[key] == false)
+    end
+
+    local function Remember(key, on)
+        local C = ns.Core and ns.Core.Char and ns.Core.Char()
+        if not C then return end
+        C.track = C.track or {}
+        if on then C.track[key] = nil else C.track[key] = false end
+    end
+
+    -- true / false from the minimap, nil when the search does not exist (profession missing)
+    function ns.Track.IsOn(key)
+        local i, active = Find(key)
+        if not i then return nil end
+        return active and true or false
+    end
+
+    -- switch in the settings: remember it and switch the minimap search
+    local busy, ready = false, false
+    function ns.Track.Set(key, on)
+        Remember(key, on)
+        local i, active = Find(key)
+        if i and (active and true or false) ~= on then
+            busy = true
+            SetT(i, on)
+            C_Timer.After(0.5, function() busy = false end)
+        end
+        if ns.SettingsRefresh then C_Timer.After(0.1, ns.SettingsRefresh) end
+    end
+
+    -- at login and when a profession is learned: switch on what is wanted
+    function ns.Track.Apply()
+        C_Timer.After(1, function() ready = true end)
+        for _, k in ipairs({ "herbalism", "mining" }) do
+            local i, active = Find(k)
+            if i and Wanted(k) and not active then
+                busy = true
+                SetT(i, true)
+                C_Timer.After(0.5, function() busy = false end)
+            end
+        end
+        -- Classic rule: only one search at a time. Say so once.
+        if not warned and Wanted("herbalism") and Wanted("mining") then
+            local h, ha = Find("herbalism")
+            local m, ma = Find("mining")
+            if h and m and not (ha and ma) then
+                warned = true
+                local msg = (ns.L and ns.L.TRACK_ONE) or "The game shows only one search on the minimap at a time."
+                DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg)
+            end
+        end
+    end
+
+    -- the player changed the tracking menu himself: take it over as the setting
+    local function Sync()
+        -- dying switches the search off: that is not the player's choice (6 Dec 2026)
+        if busy or not ready or UnitIsDeadOrGhost("player") then return end
+        for _, k in ipairs({ "herbalism", "mining" }) do
+            local on = ns.Track.IsOn(k)
+            if on ~= nil then Remember(k, on) end
+        end
+        if ns.SettingsRefresh then ns.SettingsRefresh() end
+    end
+
+    local tev = CreateFrame("Frame")
+    tev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    tev:RegisterEvent("SKILL_LINES_CHANGED")
+    tev:RegisterEvent("MINIMAP_UPDATE_TRACKING")
+    tev:RegisterEvent("PLAYER_ALIVE")
+    tev:RegisterEvent("PLAYER_UNGHOST")
+    local known = {}
+    tev:SetScript("OnEvent", function(_, event, login, reload)
+        if event == "MINIMAP_UPDATE_TRACKING" then Sync(); return end
+        if event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
+            -- back to life: switch the search on again (PLAYER_ALIVE also comes on
+            -- release as a ghost, so check that we really live)
+            C_Timer.After(2, function()
+                if not UnitIsDeadOrGhost("player") then ns.Track.Apply() end
+            end)
+            return
+        end
+        if event == "SKILL_LINES_CHANGED" then
+            -- only when a gathering profession is new, not on every skill point
+            local C = ns.Core and ns.Core.Char and ns.Core.Char()
+            local new = false
+            for _, k in ipairs({ "herbalism", "mining" }) do
+                local has = C and C.profs and C.profs[k] ~= nil
+                if has and not known[k] then new = true end
+                known[k] = has
+            end
+            if not new then return end
+        elseif not (login or reload) then
+            return
+        end
+        C_Timer.After(3, function() ns.Track.Apply() end)
+    end)
+end

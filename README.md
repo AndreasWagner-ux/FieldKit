@@ -10,6 +10,7 @@ Fieldkit works on its own. Two addons add to it if you have them:
 
 - **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
+- **Auctionator**: prices for the Gold tab (a scan by any of your characters counts).
 
 ## Commands
 
@@ -23,6 +24,12 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.5.1
+
+- New: **Gold tab.** Which recipe earns the most at the auction house, best first. Materials you gather yourself count as free, vendor materials at the vendor price, everything else at its AH price; the profit is after the 5 % AH cut. For comparison the tooltip also shows the profit if you bought every material at the AH. Gathering professions show what the gathered goods fetch, per piece and per stack of 20, from which skill. Grey: price older than 3 days. Needs Auctionator (any of your characters scanning counts). Click opens the recipe in the profession window, shift + right-click puts it on the gathering list.
+- New: **Find Herbs and Find Minerals switch on by themselves** in the minimap tracking menu when the character has the profession, also again after death. Switch per gathering profession in the settings under Gatherers ("Show on the minimap"). The game shows only one search at a time; Fieldkit says so once.
+- Better: clicking a recipe while the profession window is open selects it in Blizzard's list (and clears a search text that would hide it).
 
 ## Version 0.5.0
 

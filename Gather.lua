@@ -248,6 +248,7 @@ local function Source(id, producer)
     end
     return "ah", ""
 end
+G.Source = Source -- used by the Gold tab (Core.lua)
 
 local lastNeeds = {} -- item ID -> { need, have } for the item tooltip
 

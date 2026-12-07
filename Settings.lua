@@ -442,6 +442,20 @@ local function Build()
             return not (p.herbalism or p.skinning or p.mining)
         end)
     end
+    -- minimap tracking switch (Find Herbs / Find Minerals), per character
+    local function TrackChk(key)
+        -- shows what the minimap really does; a click switches the minimap search
+        return Chk(L.OPT_TRACK, function()
+                if ns.Track then
+                    local on = ns.Track.IsOn(key)
+                    if on ~= nil then return on end
+                end
+                local t = C().Char().track; return not (t and t[key] == false)
+            end,
+            function(v)
+                if ns.Track then ns.Track.Set(key, v) end
+            end, L.TIP_TRACK)
+    end
     for _, key in ipairs(GATHER_KEYS) do
         local function Has() return C().Char().profs[key] ~= nil end
         local title = CreateFrame("Frame", nil, win)
@@ -470,6 +484,7 @@ local function Build()
                 if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end
             end)
             Pair(herb, count, 24, Has, Has)
+            Pair(TrackChk(key), nil, 24, Has)
         elseif key == "mining" then
             local ore = Chk(L.OPT_OREARROW, function() return C().Char().oreArrow == true end,
                 function(v) if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end end, L.TIP_OREARROW)
@@ -478,6 +493,7 @@ local function Build()
                 if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end
             end)
             Pair(ore, count, 24, Has, Has)
+            Pair(TrackChk(key), nil, 24, Has)
         else
             Pair(count, nil, 24, Has)
         end
