@@ -15,6 +15,21 @@ local LIST_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 -- window texts (0.6.0): Locales.lua, English as fallback
 local function T(k, d) return (ns.L and ns.L[k]) or d end
 
+-- Blizzard "Track recipe" (7 Dec 2026): the client wants (recipeID, tracked, isRecraft); without the
+-- third value the call failed and nothing was ticked. True when the game took it.
+local function TrackRecipe(id, on)
+    local T = C_TradeSkillUI
+    if not (id and T and T.SetRecipeTracked) then return false end
+    local ok = pcall(T.SetRecipeTracked, id, on, false)
+    if not ok then ok = pcall(T.SetRecipeTracked, id, on) end
+    if not ok then return false end
+    if T.IsRecipeTracked then
+        local ok2, now = pcall(T.IsRecipeTracked, id, false)
+        if ok2 and now ~= nil then return (now and true or false) == on end
+    end
+    return true
+end
+
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg))
 end
@@ -880,7 +895,7 @@ local function GetRow(i)
         if not (e and e.key and e.name and ns.Gather) then return end
         local T = C_TradeSkillUI
         if e.tracked or e.pinned then
-            if e.tracked and e.recipeID and T and T.SetRecipeTracked then pcall(T.SetRecipeTracked, e.recipeID, false) end
+            if e.tracked and e.recipeID and T and T.SetRecipeTracked then TrackRecipe(e.recipeID, false) end
             if e.pinned then ns.Gather.TogglePin(e.key, e.name) end
         else
             ns.Gather.Add(e.key, { recipeID = e.recipeID, name = e.name })

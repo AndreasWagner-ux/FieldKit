@@ -8,6 +8,22 @@ local D = ns.Data
 local L = ns.L
 local C -- ns.Core, set at login
 
+-- Blizzard "Track recipe" (7 Dec 2026): the client wants (recipeID, tracked, isRecraft); without the
+-- third value the call failed and nothing was ticked. True when the game took it.
+local function TrackRecipe(id, on)
+    local T = C_TradeSkillUI
+    if not (id and T and T.SetRecipeTracked) then return false end
+    local ok = pcall(T.SetRecipeTracked, id, on, false)
+    if not ok then ok = pcall(T.SetRecipeTracked, id, on) end
+    if not ok then return false end
+    if T.IsRecipeTracked then
+        local ok2, now = pcall(T.IsRecipeTracked, id, false)
+        if ok2 and now ~= nil then return (now and true or false) == on end
+    end
+    return true
+end
+
+
 local G = {}
 ns.Gather = G
 
@@ -169,7 +185,7 @@ end
 -- has it, otherwise pin it in Fieldkit
 function G.Add(key, r)
     local T = C_TradeSkillUI
-    if r.recipeID and T and T.SetRecipeTracked and pcall(T.SetRecipeTracked, r.recipeID, true) then
+    if r.recipeID and T and T.SetRecipeTracked and TrackRecipe(r.recipeID, true) then
         C_Timer.After(0.2, G.Refresh)
         return
     end
@@ -183,7 +199,7 @@ end
 function G.Remove(key, t)
     local T = C_TradeSkillUI
     if t.r.recipeID and T and T.SetRecipeTracked then
-        pcall(T.SetRecipeTracked, t.r.recipeID, false)
+        TrackRecipe(t.r.recipeID, false)
     end
     local pins = Data().pins
     if pins[key] then
