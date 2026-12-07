@@ -12,6 +12,9 @@ local LIST_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 ------------------------------------------------------------
 -- Helpers
 ------------------------------------------------------------
+-- window texts (0.6.0): Locales.lua, English as fallback
+local function T(k, d) return (ns.L and ns.L[k]) or d end
+
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg))
 end
@@ -613,10 +616,10 @@ gear:SetScript("OnLeave", GameTooltip_Hide)
 
 -- Tabs
 local TABS = {
-    { id = "overview", label = "Overview" },
-    { id = "useful",   label = "Useful now" },
-    { id = "learn",    label = "Learn next" },
-    { id = "gold",     label = "Gold" },
+    { id = "overview", label = T("TAB_OVERVIEW", "Overview") },
+    { id = "useful",   label = T("TAB_USEFUL", "Useful now") },
+    { id = "learn",    label = T("TAB_LEARN", "Learn next") },
+    { id = "gold",     label = T("TAB_GOLD", "Gold") },
 }
 local tabButtons = {}
 local Refresh -- forward
@@ -658,7 +661,12 @@ local function RowOnEnter(self)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
     for _, l in ipairs(e.rate.lines) do
-        GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+        if l.left then
+            -- 0.6.0: label left in gold, value right
+            GameTooltip:AddDoubleLine(l.left, l.right or "", 1, 0.82, 0, 1, 1, 1)
+        else
+            GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+        end
     end
     if e.key and ns.L then
         if e.tracked then GameTooltip:AddLine(LIST_MARK .. " " .. ns.L.ON_LIST_TRACKED, 0.25, 1, 0.25, true) end
@@ -667,7 +675,7 @@ local function RowOnEnter(self)
     end
     if e.reagentLines then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("You can make " .. (e.count or 0) .. " now. In your bags:", 1, 0.82, 0)
+        GameTooltip:AddLine(T("MAKE_NOW", "You can make %d now. In your bags:"):format(tonumber(e.count) or 0), 1, 0.82, 0)
         for _, l in ipairs(e.reagentLines) do
             GameTooltip:AddLine(l[1], l[2], l[3], l[4])
         end
@@ -727,6 +735,12 @@ end
 local function RowOnClick(self, button)
     local e = self.entry
     if not e then return end
+    if e.fold then
+        f.openOther = f.openOther or {}
+        f.openOther[e.fold] = not f.openOther[e.fold] or nil
+        Refresh()
+        return
+    end
     if button == "RightButton" and e.way and not IsShiftKeyDown() then
         ClearWaypoint()
         return
@@ -749,8 +763,93 @@ local function RowOnClick(self, button)
     end
     if InCombatLockdown() or e.learn then return end
     if not OpenRecipeInBlizzard(e) then
-        Print("Open the " .. (e.profName or "profession") .. " window to make " .. (e.name or "this") .. ".")
+        Print(T("OPEN_PROF", "Open the %s window to make %s."):format(e.profName or "?", e.name or "?"))
     end
+end
+
+-- 0.6.0: star (gathering list), skill bar and source chips in a row
+local STAR_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
+local CHIP_COLOR = { T = "ffd100", V = "40c0ff", D = "ff8040", Q = "c080ff", O = "c0a060" }
+local BAR_COLORS = { { 1, 0.5, 0.25 }, { 1, 1, 0 }, { 0.25, 0.75, 0.25 }, { 0.5, 0.5, 0.5 } }
+
+local function ChipOnEnter(self)
+    local c = self.chip
+    if not c then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    for i, l in ipairs(c.lines or {}) do
+        if i == 1 then GameTooltip:SetText(l[1], l[2], l[3], l[4]) else GameTooltip:AddLine(l[1], l[2], l[3], l[4], true) end
+    end
+    if c.way then GameTooltip:AddLine(T("CHIP_HINT", "Click: arrow to the nearest one."), 0.5, 0.75, 1, true) end
+    GameTooltip:Show()
+end
+local function ChipOnClick(self, button)
+    local c = self.chip
+    if not c then return end
+    if button == "RightButton" then ClearWaypoint(); return end
+    if c.way then SetWaypoint(c.way) end
+end
+local function GetChip(row, i)
+    row.chipPool = row.chipPool or {}
+    local b = row.chipPool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, row)
+    b:SetHeight(12)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.line = b:CreateTexture(nil, "ARTWORK")
+    b.line:SetPoint("BOTTOMLEFT"); b.line:SetPoint("BOTTOMRIGHT"); b.line:SetHeight(1)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.text:SetPoint("CENTER", 0, 0)
+    local font, size = b.text:GetFont()
+    if font and size then b.text:SetFont(font, math.max(8, size - 1)) end
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnEnter", ChipOnEnter)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnClick", ChipOnClick)
+    row.chipPool[i] = b
+    return b
+end
+local function Hex(c) return tonumber(c:sub(1, 2), 16) / 255, tonumber(c:sub(3, 4), 16) / 255, tonumber(c:sub(5, 6), 16) / 255 end
+
+local function LayoutBar(row, bar, width)
+    if not row.bar then
+        row.bar = CreateFrame("Frame", nil, row)
+        row.bar:SetHeight(4)
+        row.bar.bg = row.bar:CreateTexture(nil, "BACKGROUND")
+        row.bar.bg:SetAllPoints()
+        row.bar.bg:SetColorTexture(0, 0, 0, 0.6)
+        row.bar.seg = {}
+        for i = 1, 4 do
+            local t = row.bar:CreateTexture(nil, "ARTWORK")
+            t:SetColorTexture(BAR_COLORS[i][1], BAR_COLORS[i][2], BAR_COLORS[i][3], 0.9)
+            row.bar.seg[i] = t
+        end
+        row.bar.mark = row.bar:CreateTexture(nil, "OVERLAY")
+        row.bar.mark:SetColorTexture(1, 1, 1, 1)
+        row.bar.mark:SetSize(2, 8)
+    end
+    local o, y, g, gr, rank = bar[1], bar[2], bar[3], bar[4], bar[5]
+    local lo = o
+    local hi = gr + math.max(5, (gr - o) * 0.15)
+    local span = math.max(1, hi - lo)
+    local function X(v) return math.max(0, math.min(width, (v - lo) / span * width)) end
+    local edges = { o, y, g, gr, hi }
+    for i = 1, 4 do
+        local t = row.bar.seg[i]
+        local x1, x2 = X(edges[i]), X(edges[i + 1])
+        t:ClearAllPoints()
+        if x2 - x1 >= 0.5 then
+            t:SetPoint("TOPLEFT", row.bar, "TOPLEFT", x1, 0)
+            t:SetSize(x2 - x1, 4)
+            t:Show()
+        else
+            t:Hide()
+        end
+    end
+    row.bar:SetWidth(width)
+    row.bar.mark:ClearAllPoints()
+    row.bar.mark:SetPoint("CENTER", row.bar, "LEFT", X(rank), 0)
+    row.bar:Show()
 end
 
 local function GetRow(i)
@@ -768,6 +867,40 @@ local function GetRow(i)
     row.hl = row:CreateTexture(nil, "HIGHLIGHT")
     row.hl:SetAllPoints()
     row.hl:SetColorTexture(1, 1, 1, 0.08)
+    row.star = CreateFrame("Button", nil, row)
+    row.star:SetSize(11, 11)
+    row.star:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.star.tex = row.star:CreateTexture(nil, "ARTWORK")
+    row.star.tex:SetAllPoints()
+    row.star.tex:SetTexture(STAR_TEX)
+    row.star:SetScript("OnClick", function(self)
+        local e = row.entry
+        if e and e.key and e.name and ns.Gather then
+            ns.Gather.TogglePin(e.key, e.name)
+            Refresh()
+        end
+    end)
+    row.star:SetScript("OnEnter", function(self)
+        local e = row.entry
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(e and e.pinned and T("STAR_TIP_ON", "On the gathering list. Click: take it off.")
+            or T("STAR_TIP_OFF", "Click: put it on the gathering list."), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.star:SetScript("OnLeave", GameTooltip_Hide)
+    row.side = CreateFrame("Frame", nil, row)
+    row.side:SetSize(12, 12)
+    row.side.tex = row.side:CreateTexture(nil, "ARTWORK")
+    row.side.tex:SetAllPoints()
+    row.side.tex:SetTexCoord(0, 0.59375, 0, 0.59375)
+    row.side:EnableMouse(true)
+    row.side:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.title or "", 1, 1, 1)
+        if self.mine then GameTooltip:AddLine(T("FACTION_TIP_MINE", ""), 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    row.side:SetScript("OnLeave", GameTooltip_Hide)
     row:SetScript("OnEnter", RowOnEnter)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", RowOnClick)
@@ -782,22 +915,90 @@ local function RenderLines(lines)
         local row = GetRow(i)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+        local h
         if type(e) == "table" then
             row.entry = e
             local cw = e.countWidth or 34 -- wider for money (Gold tab)
+            local left = e.star and 14 or 0
             row.cnt:SetWidth(cw)
-            row.fs:SetWidth(240 - cw)
+            row.fs:ClearAllPoints()
+            row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
+            row.fs:SetWidth(240 - cw - left)
             row.fs:SetText(e.text)
             row.cnt:SetText("|cff" .. (e.countColor or "ffffff") .. (e.count or 0) .. "|r")
             row:EnableMouse(true)
+            -- star: on the gathering list (pinned) bright, else dim
+            if e.star and e.key then
+                row.star.tex:SetDesaturated(not e.pinned)
+                row.star:SetAlpha(e.pinned and 1 or 0.35)
+                row.star:Show()
+            else
+                row.star:Hide()
+            end
+            h = math.max(row.fs:GetStringHeight(), 12)
+            local indent = left + 10
+            if e.bar then
+                LayoutBar(row, e.bar, 240 - cw - indent - 4)
+                row.bar:ClearAllPoints()
+                row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", indent, -(h + 2))
+                h = h + 7
+            elseif row.bar then
+                row.bar:Hide()
+            end
+            local n = 0
+            if e.chips and #e.chips > 0 then
+                local x = indent
+                local maxX = 240 - 4
+                for k, c in ipairs(e.chips) do
+                    local b = GetChip(row, k)
+                    b.chip = c
+                    b.text:SetText(c.label)
+                    local r, g, bl = Hex(CHIP_COLOR[c.kind] or "ffffff")
+                    b.text:SetTextColor(r, g, bl)
+                    b.bg:SetColorTexture(r, g, bl, 0.15)
+                    b.line:SetColorTexture(r, g, bl, 0.8)
+                    b:SetWidth(math.floor(b.text:GetStringWidth() + 10))
+                    if x > indent and x + b:GetWidth() > maxX then
+                        -- next chip line
+                        x = indent
+                        h = h + 14
+                    end
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(h + 1))
+                    b:Show()
+                    x = x + b:GetWidth() + 4
+                    n = k
+                end
+                if e.side then
+                    row.side.tex:SetTexture(e.side == "H" and "Interface\\TargetingFrame\\UI-PVP-Horde" or "Interface\\TargetingFrame\\UI-PVP-Alliance")
+                    row.side.title = e.side == "H" and T("FACTION_H", "Horde only") or T("FACTION_A", "Alliance only")
+                    row.side.mine = (e.side == ((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "H" or "A"))
+                    row.side:ClearAllPoints()
+                    row.side:SetPoint("TOPLEFT", row, "TOPLEFT", x, -h)
+                    row.side:Show()
+                else
+                    row.side:Hide()
+                end
+                h = h + 14
+            else
+                row.side:Hide()
+            end
+            for k = n + 1, #(row.chipPool or {}) do row.chipPool[k]:Hide(); row.chipPool[k].chip = nil end
         else
             row.entry = nil
+            row.fs:ClearAllPoints()
+            row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
             row.fs:SetWidth(246)
             row.fs:SetText(e)
             row.cnt:SetText("")
             row:EnableMouse(false)
+            row.star:Hide()
+            row.side:Hide()
+            if row.bar then row.bar:Hide() end
+            for k = 1, #(row.chipPool or {}) do row.chipPool[k]:Hide(); row.chipPool[k].chip = nil end
+            h = math.max(row.fs:GetStringHeight(), 12)
         end
-        local h = math.max(row.fs:GetStringHeight(), 12) + 3
+        h = h + 3
         row:SetHeight(h)
         row:Show()
         y = y + h
@@ -815,7 +1016,7 @@ end
 local GREY, GOLD = "|cff999999", "|cffffd100"
 
 local function OverviewLines()
-    local lines = { GOLD .. "Professions|r" }
+    local lines = { GOLD .. T("OV_PROFS", "Professions") .. "|r" }
     local any = false
     for _, key in ipairs(D.ORDER) do
         local pr = char.profs[key]
@@ -823,23 +1024,23 @@ local function OverviewLines()
             any = true
             local p = D.PROFS[key]
             local txt = pr.name .. "  " .. pr.rank .. " / " .. pr.max
-            if p.gather then txt = txt .. "  |cff80c0ff(gather)|r" end
+            if p.gather then txt = txt .. "  |cff80c0ff" .. T("OV_GATHER", "(gather)") .. "|r" end
             lines[#lines + 1] = txt
             if pr.max > 0 and pr.rank >= pr.max and pr.max < 300 then
-                lines[#lines + 1] = "   |cffff8040Skill cap reached, visit your trainer|r"
+                lines[#lines + 1] = "   |cffff8040" .. T("OV_CAP", "Skill cap reached, visit your trainer") .. "|r"
             end
             if p.opener and key ~= "mining" then
                 local rec = char.recipes[key]
-                if rec then
-                    lines[#lines + 1] = "   " .. #rec.list .. " recipes known"
+                if rec and #rec.list > 0 then
+                    lines[#lines + 1] = "   " .. T("OV_KNOWN", "%d recipes known"):format(#rec.list)
                 else
-                    lines[#lines + 1] = "   " .. GREY .. "Open this profession once to read its recipes|r"
+                    lines[#lines + 1] = "   " .. GREY .. T("OV_NONE_READ", "No recipes known yet") .. "|r"
                 end
             end
         end
     end
     if not any then
-        lines[#lines + 1] = GREY .. "No professions found. Learn one at a trainer.|r"
+        lines[#lines + 1] = GREY .. T("NO_PROFS_FOUND", "No professions found. Learn one at a trainer.") .. "|r"
     end
     return lines
 end
@@ -947,11 +1148,7 @@ end
 
 local function UsefulLines()
     local lines = {
-        GREY .. "Number = how many you can make from your bags. "
-            .. "|cff40ff40Green|r" .. GREY .. ": makes you stronger now. "
-            .. "|cffffd100Yellow|r" .. GREY .. ": usable, but you can make something better. "
-            .. "|cffff4040Red|r" .. GREY .. ": no bonus right now. Point at a line for details, "
-            .. "click it to open the recipe.|r",
+        GREY .. T("USEFUL_HELP", "Number = how many you can make from your bags.") .. "|r",
         " ",
     }
     f.loading = false
@@ -976,9 +1173,13 @@ local function UsefulLines()
                 -- green check in front: on the gathering list (Blizzard box or pinned)
                 local isTracked = x.r.recipeID and tracked[x.r.recipeID] or false
                 local isPinned = IsPinned(key, x.r.name)
-                local front = (isTracked or isPinned) and (LIST_MARK .. " ") or "    "
+                -- 0.6.0: star in front (pinned), green check after the name (Blizzard "Track recipe")
+                local dat = x.r.recipeID and ns.RecipeData and ns.RecipeData.profs[key] and ns.RecipeData.profs[key][x.r.recipeID]
+                local rank = char.profs[key] and char.profs[key].rank or 0
                 lines[#lines + 1] = {
-                    text = front .. "|cff" .. color .. x.r.name .. "|r",
+                    text = "|cff" .. color .. x.r.name .. "|r" .. (isTracked and (" " .. LIST_MARK) or ""),
+                    star = true,
+                    bar = dat and dat[5] and { dat[5], dat[6], dat[7], dat[8], rank } or nil,
                     tracked = isTracked,
                     pinned = isPinned,
                     key = key,
@@ -997,9 +1198,9 @@ local function UsefulLines()
     end
     if not any then
         if f.selected then
-            lines[#lines + 1] = GREY .. "This profession has no recipes to make.|r"
+            lines[#lines + 1] = GREY .. T("USEFUL_NONE_PROF", "This profession has no recipes to make.") .. "|r"
         else
-            lines[#lines + 1] = GREY .. "No recipes read yet. Open a profession window once.|r"
+            lines[#lines + 1] = GREY .. T("USEFUL_NONE", "No recipes known yet.") .. "|r"
         end
     end
     return lines
@@ -1057,7 +1258,7 @@ end
 
 local function Money(c)
     c = c or 0
-    if c <= 0 then return "free" end
+    if c <= 0 then return T("FREE", "free") end
     if GetCoinTextureString then
         local ok, s = pcall(GetCoinTextureString, c)
         if ok and s then return s end
@@ -1133,7 +1334,7 @@ local function PickTrainers(ids, max)
                 way = { map = mapID, x = x, y = y, name = (mine and mine.name) or (t and t[1]) or ("NPC " .. id) },
                 text = ((mine and mine.name) or (t and t[1]) or ("NPC " .. id)) .. ", "
                     .. ZoneName(mapID, t and t[7]) .. string.format(" (%.0f, %.0f)", x, y)
-                    .. (seen and "" or " |cff999999(not confirmed)|r") }
+                    .. (seen and "" or (" |cff999999" .. T("NOT_CONFIRMED_SHORT", "(not confirmed)") .. "|r")) }
         end
     end
     table.sort(list, function(a, b)
@@ -1177,35 +1378,159 @@ local function SeenAtTrainers(key, name)
     return skill, cost, ids
 end
 
-local function RecipeEntry(key, r, pname, rank, max, fac)
-    local name = RecipeName(r)
-    local skill, cost, seenIds = SeenAtTrainers(key, name)
-    local learnAt = skill or r[2]
-    local ids = {}
-    for _, id in ipairs(seenIds) do ids[#ids + 1] = id end
-    for _, id in ipairs(fac == "H" and r[8] or r[7]) do ids[#ids + 1] = id end
-    local lines = {}
-    local est = not skill and r[10] == 1
-    lines[#lines + 1] = { "Learn at skill " .. (est and "about " or "") .. learnAt
-        .. (skill and " (seen at a trainer)" or "") .. ", cost " .. Money(cost or r[3]), 1, 0.82, 0 }
-    if est then
-        lines[#lines + 1] = { "Estimated: ForeverDB has no exact value yet. Visit a trainer and Fieldkit takes the real one.", 0.6, 0.6, 0.6, true }
+------------------------------------------------------------
+-- 0.6.0: skill bar, source chips, faction icon (data: RecipeData.lua)
+------------------------------------------------------------
+local RDP = ns.RecipeData and ns.RecipeData.profs or {}
+local RDN = ns.RecipeData and ns.RecipeData.npcs or {}
+local RDC = ns.RecipeData and ns.RecipeData.creatures or {}
+local CONT_MAP = { [0] = 1415, [1] = 1414 } -- Eastern Kingdoms, Kalimdor
+
+local function DataFor(key, spell)
+    local p = RDP[key]
+    return p and p[spell]
+end
+
+-- skill bar for an entry: { orange, yellow, green, grey, current skill }
+local function BarFor(e, rank)
+    if e and e[5] and e[6] and e[7] and e[8] then return { e[5], e[6], e[7], e[8], rank or 0 } end
+end
+
+-- waypoint of a vendor (zone coordinates) or a creature (world coordinates, Classic positions)
+local function VendorWay(id)
+    local n = RDN[id]
+    if not n or not n[2] or n[2] == 0 then return nil end
+    return { map = n[2], x = n[3], y = n[4], name = n[1] }
+end
+local function CreatureWay(id)
+    local c = RDC[id]
+    if not c or c[2] < 0 or not (C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return nil end
+    local ok, map, pos = pcall(C_Map.GetMapPosFromWorldPos, c[2], CreateVector2D(c[3], c[4]))
+    if not ok or not map or not pos then
+        ok, map, pos = pcall(C_Map.GetMapPosFromWorldPos, c[2], CreateVector2D(c[3], c[4]), CONT_MAP[c[2]])
     end
-    if learnAt > max then
-        lines[#lines + 1] = { "Needs the next rank first (your cap is " .. max .. ").", 1, 0.5, 0.25 }
+    if not ok or not map or not pos then return nil end
+    local x, y = pos.x, pos.y
+    if pos.GetXY then x, y = pos:GetXY() end
+    if type(x) ~= "number" then return nil end
+    return { map = map, x = x * 100, y = y * 100, name = c[1] }
+end
+-- distance score of a waypoint from the player (same continent first)
+local function WayScore(w)
+    if not w then return 1e9 end
+    local pc, px, py = PlayerWorld()
+    local tc, tx, ty = WorldPos(w.map, w.x, w.y)
+    if pc and tc then
+        if tc == pc then return math.sqrt((tx - px) ^ 2 + (ty - py) ^ 2) end
+        return 1e6
     end
-    lines[#lines + 1] = { "Skill-up: yellow from " .. r[5] .. ", grey from " .. r[6] .. ".", 0.7, 0.7, 0.7 }
-    local pick, total = PickTrainers(ids, 4)
-    if #pick > 0 then
-        lines[#lines + 1] = { "Trainers:", 1, 1, 1 }
-        for _, p in ipairs(pick) do lines[#lines + 1] = { "  " .. p.text, 0.8, 0.8, 0.8 } end
-        if total > #pick then lines[#lines + 1] = { "  and " .. (total - #pick) .. " more", 0.6, 0.6, 0.6 } end
-        lines[#lines + 1] = { "Click: arrow to " .. pick[1].way.name .. ". Right-click: remove it.", 0.5, 0.75, 1, true }
-    else
-        lines[#lines + 1] = { "No trainer known for your faction.", 1, 0.3, 0.3 }
+    return 1e7
+end
+
+local function Chance(v)
+    if not v or v < 0 then return T("SRC_CHANCE_UNKNOWN", "chance unknown") end
+    local t = v >= 1 and string.format("%.0f", v) or (v >= 0.1 and string.format("%.1f", v) or string.format("%.2f", v))
+    return t .. "%"
+end
+
+-- Chips for a recipe from the data: vendor, drop (creatures, world drop, chests), quest.
+-- Returns chips, sides (set of factions that can get it) and whether my faction can get it.
+local function DataChips(e, fac, icon, pname)
+    local chips, sides, mine = {}, {}, false
+    -- vendors
+    local v = e[15]
+    if v then
+        local lines, best, bestScore = { { T("SRC_VENDORS", "Sold by:"), 1, 0.82, 0 } }, nil, nil
+        for i = 1, #v, 4 do
+            local n = RDN[v[i]]
+            local side = n and n[5] or "B"
+            sides[side] = true
+            if side == fac or side == "B" then
+                mine = true
+                local w = VendorWay(v[i])
+                local txt = "  " .. (n and n[1] or ("NPC " .. v[i])) .. ", " .. ZoneName(n and n[2], n and n[7])
+                    .. (n and string.format(" (%.0f, %.0f)", n[3], n[4]) or "") .. "  " .. Money(v[i + 1])
+                if v[i + 2] > 0 then txt = txt .. "  |cffff8040" .. T("SRC_LIMITED", "limited stock") .. "|r" end
+                if v[i + 3] == 0 then txt = txt .. "  |cff999999" .. T("SRC_UNCONF", "not seen in Forever yet") .. "|r" end
+                lines[#lines + 1] = { txt, 0.85, 0.85, 0.85 }
+                local sc = WayScore(w) + (v[i + 3] == 0 and 300 or 0)
+                if w and (not bestScore or sc < bestScore) then best, bestScore = w, sc end
+            end
+        end
+        if #lines > 1 then
+            if best then best.prof = pname; best.icon = icon; best.title = T("CHIP_VENDOR", "Vendor") end
+            chips[#chips + 1] = { kind = "V", label = T("CHIP_VENDOR", "Vendor") .. (best and (": " .. ZoneName(best.map)) or ""), lines = lines, way = best }
+        end
     end
-    -- why it is good for you
-    local link = r[4] > 0 and ("item:" .. r[4]) or nil
+    -- drops: creatures, world drop, chests
+    local d, world, objs = e[16], e[17], e[18]
+    if d or world then
+        sides.B = true; mine = true
+        local lines, best, bestScore = { { T("SRC_DROPS", "Dropped by:"), 1, 0.82, 0 } }, nil, nil
+        if d then
+            for i = 1, #d, 2 do
+                local c = RDC[d[i]]
+                local w = CreatureWay(d[i])
+                local lv = c and c[5] and c[5] > 0 and (c[5] == c[6] and tostring(c[5]) or (c[5] .. "-" .. c[6])) or nil
+                lines[#lines + 1] = { "  " .. (c and c[1] or ("NPC " .. d[i])) .. (lv and ("  " .. T("SRC_LEVEL", "level %s"):format(lv)) or "")
+                    .. "  " .. Chance(d[i + 1]) .. (w and ("  " .. ZoneName(w.map)) or ("  |cff999999" .. T("SRC_NOPOS", "no position known") .. "|r")),
+                    0.85, 0.85, 0.85 }
+                local sc = w and (WayScore(w) - (d[i + 1] or 0) * 50) or nil
+                if w and (not bestScore or sc < bestScore) then best, bestScore = w, sc end
+            end
+        end
+        if world then
+            lines[#lines + 1] = { "  " .. T("SRC_WORLD", "World drop: creatures of level %d to %d"):format(world[1], world[2]), 0.85, 0.85, 0.85 }
+        end
+        if best then best.prof = pname; best.icon = icon; best.title = T("CHIP_DROP", "Drop") end
+        chips[#chips + 1] = { kind = "D", label = T("CHIP_DROP", "Drop") .. (best and (": " .. ZoneName(best.map)) or (world and (" " .. world[1] .. "-" .. world[2]) or "")), lines = lines, way = best }
+    end
+    if objs then
+        sides.B = true; mine = true
+        local lines = { { T("SRC_OBJECTS", "Found in:"), 1, 0.82, 0 } }
+        for _, o in ipairs(objs) do lines[#lines + 1] = { "  " .. o, 0.85, 0.85, 0.85 } end
+        chips[#chips + 1] = { kind = "O", label = T("CHIP_OBJECT", "Chest"), lines = lines }
+    end
+    -- quests
+    local q = e[19]
+    if q then
+        local lines = { { T("SRC_QUESTS", "Quest reward:"), 1, 0.82, 0 } }
+        for i = 1, #q, 3 do
+            sides[q[i + 2]] = true
+            if q[i + 2] == fac or q[i + 2] == "B" then
+                mine = true
+                lines[#lines + 1] = { "  " .. q[i + 1], 0.85, 0.85, 0.85 }
+            end
+        end
+        if #lines > 1 then chips[#chips + 1] = { kind = "Q", label = T("CHIP_QUEST", "Quest"), lines = lines } end
+    end
+    return chips, sides, mine
+end
+
+-- lines about the recipe item: binding, reputation, new in Forever
+local function DataNotes(e, lines)
+    if e[13] == 1 then lines[#lines + 1] = { T("SRC_BIND_BOP", "Recipe binds when picked up."), 1, 0.5, 0.25, true }
+    elseif e[13] == 2 or e[13] == 0 then lines[#lines + 1] = { T("SRC_BIND_BOE", "Recipe is tradeable: also at the auction house."), 0.5, 0.75, 1, true } end
+    if e[20] then
+        local fname
+        if GetFactionInfoByID then
+            local ok, n = pcall(GetFactionInfoByID, e[20]); if ok then fname = n end
+        end
+        local rr = e[21] and ns.L and ns.L.REP_RANK and ns.L.REP_RANK[e[21]]
+        lines[#lines + 1] = { T("SRC_REP", "Needs reputation: %s"):format((fname or ("#" .. e[20])) .. (rr and (" " .. rr) or "")), 1, 0.5, 0.25, true }
+    end
+    if e[22] then lines[#lines + 1] = { T("NEW_IN_FOREVER", "new in Forever"), 0.56, 0.75, 0.35 } end
+end
+
+-- one faction only: icon at the end of the chips
+local function OnlySide(sides)
+    if sides.B then return nil end
+    if sides.A and not sides.H then return "A" end
+    if sides.H and not sides.A then return "H" end
+end
+
+-- why it is good for you (+), from Rate.lua
+local function RateLines(link, lines)
     local state = "unknown"
     if link and ns.Rate then
         local ok, rate = pcall(ns.Rate, link)
@@ -1218,17 +1543,91 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
             end
         end
     end
-    if pick[1] then pick[1].way.prof = pname; pick[1].way.icon = ProfIcon(key) end
+    return state
+end
+
+local function SkillupLine(e)
+    if not (e and e[5]) then return nil end
+    return { left = T("SKILLUP", "Skill-up"), right = string.format("|cffff8040%d|r  |cffffff00%d|r  |cff40ff40%d|r  |cff999999%d|r", e[5], e[6], e[7], e[8]) }
+end
+
+local function RecipeEntry(key, r, pname, rank, max, fac)
+    local name = RecipeName(r)
+    local skill, cost, seenIds = SeenAtTrainers(key, name)
+    local learnAt = skill or r[2]
+    local ids = {}
+    for _, id in ipairs(seenIds) do ids[#ids + 1] = id end
+    for _, id in ipairs(fac == "H" and r[8] or r[7]) do ids[#ids + 1] = id end
+    local data = DataFor(key, r[1])
+    local lines = {}
+    local est = not skill and r[10] == 1
+    lines[#lines + 1] = { left = T("LEARN_AT", "Learn at skill"),
+        right = est and T("LEARN_ABOUT", "about %d"):format(learnAt) or (skill and T("LEARN_SEEN", "%d (seen at a trainer)"):format(learnAt) or tostring(learnAt)) }
+    lines[#lines + 1] = { left = T("LEARN_COST", "Cost"), right = Money(cost or r[3]) }
+    local su = SkillupLine(data) or { left = T("SKILLUP", "Skill-up"), right = string.format("|cffffff00%d|r  |cff999999%d|r", r[5], r[6]) }
+    lines[#lines + 1] = su
+    if est then lines[#lines + 1] = { T("LEARN_EST", "Estimated."), 0.6, 0.6, 0.6, true } end
+    if learnAt > max then lines[#lines + 1] = { T("LEARN_NEXTRANK", "Needs the next rank first (your cap is %d)."):format(max), 1, 0.5, 0.25 } end
+    local icon = ProfIcon(key)
+    -- trainer chip
+    local chips = {}
+    local pick, total = PickTrainers(ids, 4)
+    if #pick > 0 then
+        local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
+        for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
+        if total > #pick then tl[#tl + 1] = { "  " .. T("MORE", "and %d more"):format(total - #pick), 0.6, 0.6, 0.6 } end
+        pick[1].way.prof = pname; pick[1].way.icon = icon
+        chips[1] = { kind = "T", label = T("CHIP_TRAINER", "Trainer") .. ": " .. ZoneName(pick[1].way.map), lines = tl, way = pick[1].way }
+    end
+    local sides = { [fac] = true }
+    local mine = #pick > 0
+    if data then
+        local more, s2, m2 = DataChips(data, fac, icon, pname)
+        for _, c in ipairs(more) do chips[#chips + 1] = c end
+        for k in pairs(s2) do sides[k] = true end
+        mine = mine or m2
+        DataNotes(data, lines)
+    end
+    if #chips == 0 then lines[#lines + 1] = { T("NO_TRAINER", "No trainer known for your faction."), 1, 0.3, 0.3 } end
+    local link = r[4] > 0 and ("item:" .. r[4]) or nil
+    local state = RateLines(link, lines)
     local color = learnAt <= rank and "40ff40" or (learnAt <= max and "ffd100" or "ff8040")
     local mark = state == "up" and " |cff40ff40+|r" or ""
     return {
-        -- second line: the nearest trainer (5 Dec 2026, Andreas wants to see it without the tooltip)
-        text = "   " .. name .. mark .. (pick[1] and ("\n      |cff8a8a8a> " .. pick[1].way.name .. ", "
-            .. ZoneName(pick[1].way.map) .. "|r") or ""),
+        text = "   " .. name .. mark,
         name = name, link = link, count = (est and "~" or "") .. learnAt, sortSkill = learnAt, countColor = color,
         rate = { lines = lines }, learn = true, profName = pname,
-        way = pick[1] and pick[1].way or nil,
-    }, (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
+        way = chips[1] and chips[1].way or nil,
+        bar = BarFor(data, rank), chips = chips, side = OnlySide(sides),
+    }, mine or (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
+end
+
+-- recipes from vendors, drops and quests (not taught by trainers)
+local function DataEntry(key, spell, e, pname, rank, max, fac)
+    local name = SpellName(spell) or e[1]
+    local learnAt = e[9] or 1
+    local icon = ProfIcon(key)
+    local chips, sides, mine = DataChips(e, fac, icon, pname)
+    if not mine or #chips == 0 then return nil end
+    local lines = {
+        { left = T("LEARN_AT", "Learn at skill"), right = tostring(learnAt) },
+    }
+    local su = SkillupLine(e)
+    if su then lines[#lines + 1] = su end
+    if learnAt > max then lines[#lines + 1] = { T("LEARN_NEXTRANK", "Needs the next rank first (your cap is %d)."):format(max), 1, 0.5, 0.25 } end
+    DataNotes(e, lines)
+    local link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil
+    local state = RateLines(link, lines)
+    local color = learnAt <= rank and "40ff40" or (learnAt <= max and "ffd100" or "ff8040")
+    local mark = state == "up" and " |cff40ff40+|r" or ""
+    local firstWay
+    for _, c in ipairs(chips) do if c.way then firstWay = c.way; break end end
+    return {
+        text = "   " .. name .. mark,
+        name = name, link = link, count = learnAt, sortSkill = learnAt, countColor = color,
+        rate = { lines = lines }, learn = true, profName = pname, way = firstWay,
+        bar = BarFor(e, rank), chips = chips, side = OnlySide(sides),
+    }
 end
 
 local function RankLines(lines, key, pr)
@@ -1246,13 +1645,14 @@ local function RankLines(lines, key, pr)
     local level = UnitLevel("player") or 1
     local okSkill, okLevel = pr.rank >= req[1], level >= needLevel
     local rname = SpellName(nextRank[3]) or nextRank[1]
-    local head = "Next rank: " .. nextRank[1] .. " (cap " .. nextRank[2] .. ")"
-    lines[#lines + 1] = (okSkill and okLevel) and ("|cff40ff40" .. head .. ", ready to train|r") or (GOLD .. head .. "|r")
-    lines[#lines + 1] = "   Needs skill " .. req[1] .. (okSkill and " |cff40ff40ok|r" or (" (you: " .. pr.rank .. ")"))
-        .. (needLevel > 0 and (", level " .. needLevel .. (okLevel and " |cff40ff40ok|r" or (" (you: " .. level .. ")"))) or "")
+    local head = T("RANK_NEXT", "Next rank: %s (cap %d)"):format((ns.L and ns.L.RANKS and ns.L.RANKS[nextRank[1]]) or nextRank[1], nextRank[2])
+    lines[#lines + 1] = (okSkill and okLevel) and ("|cff40ff40" .. head .. T("RANK_READY", ", ready to train") .. "|r") or (GOLD .. head .. "|r")
+    local okT = " |cff40ff40" .. T("OK", "ok") .. "|r"
+    lines[#lines + 1] = "   " .. T("RANK_NEEDS", "Needs skill %d"):format(req[1]) .. (okSkill and okT or (" " .. T("RANK_YOU", "(you: %d)"):format(pr.rank)))
+        .. (needLevel > 0 and (", " .. T("RANK_LEVEL", "level %d"):format(needLevel) .. (okLevel and okT or (" " .. T("RANK_YOU", "(you: %d)"):format(level)))) or "")
     if RANK_SPECIAL[key] and nextRank[1] ~= "Journeyman" then
-        lines[#lines + 1] = "   " .. GREY .. (nextRank[1] == "Expert" and "Expert comes from a book, not a trainer."
-            or "Artisan comes from a quest, not a trainer.") .. "|r"
+        lines[#lines + 1] = "   " .. GREY .. (nextRank[1] == "Expert" and T("RANK_BOOK", "Expert comes from a book, not a trainer.")
+            or T("RANK_QUEST", "Artisan comes from a quest, not a trainer.")) .. "|r"
         return
     end
     -- trainers who teach this rank (Classic bands: up to 75 / 150 / 225 skill)
@@ -1272,22 +1672,36 @@ local function RankLines(lines, key, pr)
         -- clickable: arrow to this trainer (0.4.1)
         lines[#lines + 1] = {
             text = "   " .. GREY .. p.text .. "|r", count = "", name = p.way.name, way = p.way,
-            rate = { lines = { { "Click: arrow to this trainer. Right-click: remove it.", 0.5, 0.75, 1 } } },
+            rate = { lines = { { T("CLICK_ARROW_TRAINER", "Click: arrow to this trainer. Right-click: remove it."), 0.5, 0.75, 1 } } },
         }
     end
 end
 
+-- can my faction get this recipe at all (vendor of my side or neutral, a drop, a quest of my side)?
+local function MineCheap(e, fac)
+    if e[16] or e[17] or e[18] then return true end
+    local v = e[15]
+    if v then
+        for i = 1, #v, 4 do
+            local n = RDN[v[i]]
+            local side = n and n[5] or "B"
+            if side == fac or side == "B" then return true end
+        end
+    end
+    local q = e[19]
+    if q then
+        for i = 1, #q, 3 do if q[i + 2] == fac or q[i + 2] == "B" then return true end end
+    end
+    return false
+end
+
 LearnLines = function()
     local lines = {
-        GREY .. "Recipes from trainers. Number = skill needed. "
-            .. "|cff40ff40Green|r" .. GREY .. ": learn now. "
-            .. "|cffffd100Yellow|r" .. GREY .. ": soon. "
-            .. "|cffff8040Orange|r" .. GREY .. ": after the next rank. "
-            .. "|cff40ff40+|r" .. GREY .. " = makes you stronger. Point at a line for trainers.|r",
+        GREY .. T("LEARN_HELP", "Number = skill needed.") .. "|r",
         " ",
     }
     if not TD then
-        lines[#lines + 1] = GREY .. "Trainer data missing (TrainerData.lua).|r"
+        lines[#lines + 1] = GREY .. T("DATA_MISSING", "Trainer data missing (TrainerData.lua).") .. "|r"
         return lines
     end
     f.loading = false
@@ -1296,20 +1710,36 @@ LearnLines = function()
     for _, key in ipairs(D.ORDER) do
         local pr = char.profs[key]
         local data = TD.profs[key]
-        if pr and data and (not f.selected or f.selected == key) then
+        if pr and (data or RDP[key]) and (not f.selected or f.selected == key) then
             any = true
             local pname = pr.name or key
-            lines[#lines + 1] = GOLD .. pname .. "  " .. (pr.rank or 0) .. " / " .. (pr.max or 0) .. "|r"
-            RankLines(lines, key, pr)
+            local rank, max = pr.rank or 0, pr.max or 0
+            lines[#lines + 1] = GOLD .. pname .. "  " .. rank .. " / " .. max .. "|r"
+            if data then RankLines(lines, key, pr) end
             local now, soon, later = {}, {}, {}
-            for _, r in ipairs(data.recipes) do
-                if r[2] <= (pr.rank or 0) + Soon() and not Known(key, r[1]) then
-                    local e, forMe = RecipeEntry(key, r, pname, pr.rank or 0, pr.max or 0, fac)
-                    if forMe then
-                        if e.sortSkill <= (pr.rank or 0) then now[#now + 1] = e
-                        elseif e.sortSkill <= (pr.max or 0) then soon[#soon + 1] = e
-                        else later[#later + 1] = e end
-                    end
+            local function sort(e)
+                if e.sortSkill <= rank then now[#now + 1] = e
+                elseif e.sortSkill <= max then soon[#soon + 1] = e
+                else later[#later + 1] = e end
+            end
+            local fromTrainer = {}
+            for _, r in ipairs(data and data.recipes or {}) do
+                fromTrainer[r[1]] = true
+                if r[2] <= rank + Soon() and not Known(key, r[1]) then
+                    local e, forMe = RecipeEntry(key, r, pname, rank, max, fac)
+                    if forMe then sort(e) end
+                end
+            end
+            -- vendors, drops and quests (0.6.0): many recipes, so in their own section that
+            -- opens with a click (closed by default)
+            local others = {}
+            for spell, e in pairs(RDP[key] or {}) do
+                -- only what still gives skill points well (yellow or better): otherwise every old
+                -- drop recipe below your skill would be listed
+                if not fromTrainer[spell] and (e[9] or 1) <= rank + Soon() and (not e[6] or e[6] > rank)
+                    and not e[14]:find("A", 1, true) and not e[14]:find("T", 1, true)
+                    and MineCheap(e, fac) and not Known(key, spell) then
+                    others[#others + 1] = spell
                 end
             end
             local function add(title, list)
@@ -1321,19 +1751,40 @@ LearnLines = function()
                 lines[#lines + 1] = title
                 for _, e in ipairs(list) do lines[#lines + 1] = e end
             end
-            add("|cff40ff40Learn now|r", now)
-            add("|cffffd100Soon (next " .. Soon() .. " skill)|r", soon)
-            add("|cffff8040After the next rank|r", later)
-            if #now + #soon + #later == 0 then
-                lines[#lines + 1] = "   " .. GREY .. "Nothing new from trainers in the next " .. Soon() .. " skill points.|r"
+            add("|cff40ff40" .. T("LEARN_NOW", "Learn now") .. "|r", now)
+            add("|cffffd100" .. T("LEARN_SOON", "Soon (next %d skill)"):format(Soon()) .. "|r", soon)
+            add("|cffff8040" .. T("LEARN_LATER", "After the next rank") .. "|r", later)
+            if #others > 0 then
+                f.openOther = f.openOther or {}
+                local open = f.openOther[key]
+                lines[#lines + 1] = {
+                    text = (open and "|cff80c0ff- " or "|cff80c0ff+ ") .. T("LEARN_OTHER", "From vendors, drops and quests: %d"):format(#others)
+                        .. "|r  " .. GREY .. (open and T("FOLD_CLOSE", "(click to close)") or T("FOLD_OPEN", "(click to open)")) .. "|r",
+                    count = "", fold = key,
+                }
+                if open then
+                    local list = {}
+                    for _, spell in ipairs(others) do
+                        local x = DataEntry(key, spell, RDP[key][spell], pname, rank, max, fac)
+                        if x then list[#list + 1] = x end
+                    end
+                    table.sort(list, function(a, b)
+                        if a.sortSkill ~= b.sortSkill then return a.sortSkill < b.sortSkill end
+                        return a.name < b.name
+                    end)
+                    for _, e in ipairs(list) do lines[#lines + 1] = e end
+                end
+            end
+            if #now + #soon + #later + #others == 0 then
+                lines[#lines + 1] = "   " .. GREY .. T("LEARN_NOTHING", "Nothing new in the next %d skill points."):format(Soon()) .. "|r"
             end
             lines[#lines + 1] = " "
         end
     end
     if not any then
-        lines[#lines + 1] = GREY .. "No professions found. Learn one at a trainer.|r"
+        lines[#lines + 1] = GREY .. T("NO_PROFS_FOUND", "No professions found. Learn one at a trainer.") .. "|r"
     end
-    lines[#lines + 1] = GREY .. TD.source .. ", game build " .. TD.build .. ".|r"
+    lines[#lines + 1] = GREY .. T("DATA_LINE", "Data from ForeverDB.net and CMaNGOS, game build %s."):format(TD.build) .. "|r"
     return lines
 end
 
@@ -1489,17 +1940,19 @@ GoldLines = function()
                     local old = x.age and x.age > OLD_DAYS
                     local color = old and "808080" or (x.profit > 0 and "40ff40" or "ff4040")
                     local t = {
-                        { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(x.sell):sub(2)) ..
-                            (x.yield ~= 1 and (" x" .. x.yield) or "") .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 0.82, 0 },
+                        { left = T("TT_SELLS", "Sells for"), right = GoldMoney(x.sell):sub(2) .. (x.yield ~= 1 and (" x" .. x.yield) or "") },
+                        { left = T("TT_AFTERCUT", "after 5 % AH cut"), right = GoldMoney(x.sell * x.yield * AH_CUT):sub(2) },
                     }
                     local pst = x.pid and StackSize(x.pid) or 1
                     if pst > 1 then
-                        t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(pst, GoldMoney(x.sell * AH_CUT * pst):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+                        t[#t + 1] = { left = T("TT_STACK", "Stack of %d"):format(pst), right = "|cffffd100" .. GoldMoney(x.sell * AH_CUT * pst):sub(2) .. "|r" }
                     end
-                    t[#t + 1] = { L.GOLD_MATS or "Materials:", 1, 0.82, 0 }
+                    t[#t + 1] = { " ", 1, 1, 1 }
+                    t[#t + 1] = { T("TT_MATS", "Materials"), 1, 0.82, 0 }
                     for _, l in ipairs(x.tip) do t[#t + 1] = l end
-                    t[#t + 1] = { (L.GOLD_PROFIT or "Profit: %s"):format(GoldMoney(x.profit)), x.profit > 0 and 0.25 or 1, x.profit > 0 and 1 or 0.25, 0.25 }
-                    t[#t + 1] = { (L.GOLD_PROFIT_AH or "With AH prices for all materials: %s"):format(GoldMoney(x.profitAH)), 0.7, 0.7, 0.7 }
+                    t[#t + 1] = { " ", 1, 1, 1 }
+                    t[#t + 1] = { left = T("TT_PROFIT", "Profit"), right = (x.profit > 0 and "|cff40ff40" or "|cffff4040") .. GoldMoney(x.profit) .. "|r" }
+                    t[#t + 1] = { left = T("TT_PROFIT_AH", "With AH prices for all materials"), right = "|cffb0b0b0" .. GoldMoney(x.profitAH) .. "|r" }
                     if x.unknown then t[#t + 1] = { L.GOLD_UNKNOWN or "Some materials have no price: profit too high.", 1, 0.5, 0.2, true } end
                     if x.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(x.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
                     t[#t + 1] = { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1, true }
@@ -1509,6 +1962,7 @@ GoldLines = function()
                         count = GoldMoney(x.profit), countColor = color, countWidth = 72,
                         link = x.r.link, recipeID = x.r.recipeID, name = x.r.name, key = key,
                         profName = pr.name, rate = { lines = t },
+                        star = true, pinned = IsPinned(key, x.r.name),
                     }
                 end
             end
@@ -1570,10 +2024,10 @@ GoldLines = function()
                     end
                     local t = {}
                     if it.ah then
-                        t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(it.ah):sub(2)) .. "  " ..
-                            (L.GOLD_AFTERCUT_IS or "after 5 % AH cut: %s"):format(GoldMoney(it.ah * AH_CUT):sub(2)), 1, 0.82, 0 }
+                        t[#t + 1] = { left = T("TT_SELLS", "Sells for"), right = GoldMoney(it.ah):sub(2) }
+                        t[#t + 1] = { left = T("TT_AFTERCUT", "after 5 % AH cut"), right = "|cff40ff40" .. GoldMoney(it.ah * AH_CUT):sub(2) .. "|r" }
                         if stack > 1 then
-                            t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(it.ah * AH_CUT * stack):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+                            t[#t + 1] = { left = T("TT_STACK", "Stack of %d"):format(stack), right = "|cffffd100" .. GoldMoney(it.ah * AH_CUT * stack):sub(2) .. "|r" }
                         end
                     else
                         t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
@@ -1605,9 +2059,9 @@ GoldLines = function()
             local second = not ah and (L.GOLD_NO_AH or "no AH price") or nil
             local t = {}
             if ah then
-                t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(ah):sub(2)) .. "  " ..
-                    (L.GOLD_AFTERCUT_IS or "after 5 % AH cut: %s"):format(GoldMoney(ah * AH_CUT):sub(2)), 1, 0.82, 0 }
-                t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(ah * AH_CUT * stack):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+                t[#t + 1] = { left = T("TT_SELLS", "Sells for"), right = GoldMoney(ah):sub(2) }
+                t[#t + 1] = { left = T("TT_AFTERCUT", "after 5 % AH cut"), right = "|cff40ff40" .. GoldMoney(ah * AH_CUT):sub(2) .. "|r" }
+                t[#t + 1] = { left = T("TT_STACK", "Stack of %d"):format(stack), right = "|cffffd100" .. GoldMoney(ah * AH_CUT * stack):sub(2) .. "|r" }
             else
                 t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
             end
