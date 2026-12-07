@@ -1409,6 +1409,12 @@ local function StackSize(id)
     if not n and GetItemInfo then n = select(8, GetItemInfo(id)) end
     return n or 20
 end
+-- "piece/stack" in the price column (7 Dec 2026: 39c/7s80c, money without spaces)
+local function Tight(c) return (GoldMoney(c):sub(2):gsub(" ", "")) end
+local function PieceStack(each, stack)
+    if stack and stack > 1 then return Tight(each) .. "/" .. Tight(each * stack) end
+    return Tight(each)
+end
 -- Cloth drops from humanoids for everyone: its own block in the Gold tab (Tailoring, First Aid)
 local CLOTH = { 2589, 2592, 4306, 4338, 14047, 14256 } -- Linen, Wool, Silk, Mageweave, Runecloth, Felcloth
 local CLOTH_FOR = { tailoring = true, firstaid = true }
@@ -1550,12 +1556,8 @@ GoldLines = function()
                     elseif not it.ah then
                         second = L.GOLD_NO_AH or "no AH price"
                     end
-                    if it.ah and stack > 1 then
-                        local st = (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(it.ah * AH_CUT * stack):sub(2))
-                        second = second and (second .. "   " .. st) or st
-                    end
                     if it.ah then
-                        count = GoldMoney(it.ah * AH_CUT):sub(2)
+                        count = PieceStack(it.ah * AH_CUT, stack)
                         color = (old or not can) and "808080" or "40ff40"
                     else
                         count = ""
@@ -1577,7 +1579,7 @@ GoldLines = function()
                     local nameColor = can and "ffffff" or "b0b0b0"
                     lines[#lines + 1] = {
                         text = "   |cff" .. nameColor .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
-                        count = count, countColor = color, countWidth = 72,
+                        count = count, countColor = color, countWidth = 100,
                         link = "item:" .. it.id, name = name, learn = true,
                         rate = { lines = t },
                     }
@@ -1594,8 +1596,7 @@ GoldLines = function()
             local name = ItemName(id) or ("item " .. id)
             local old = age and age > OLD_DAYS
             local stack = StackSize(id)
-            local second = ah and (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(ah * AH_CUT * stack):sub(2))
-                or (L.GOLD_NO_AH or "no AH price")
+            local second = not ah and (L.GOLD_NO_AH or "no AH price") or nil
             local t = {}
             if ah then
                 t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(ah):sub(2)) .. "  " ..
@@ -1606,8 +1607,8 @@ GoldLines = function()
             end
             if age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
             lines[#lines + 1] = {
-                text = "   |cffffffff" .. name .. "|r\n      |cff8a8a8a" .. second .. "|r",
-                count = ah and GoldMoney(ah * AH_CUT):sub(2) or "", countColor = old and "808080" or "40ff40", countWidth = 72,
+                text = "   |cffffffff" .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
+                count = ah and PieceStack(ah * AH_CUT, stack) or "", countColor = old and "808080" or "40ff40", countWidth = 100,
                 link = "item:" .. id, name = name, learn = true, rate = { lines = t },
             }
         end
