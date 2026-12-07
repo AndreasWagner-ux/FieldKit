@@ -182,7 +182,7 @@ end
 -- Take a recipe off the list again
 function G.Remove(key, t)
     local T = C_TradeSkillUI
-    if t.kind == "track" and t.r.recipeID and T and T.SetRecipeTracked then
+    if t.r.recipeID and T and T.SetRecipeTracked then
         pcall(T.SetRecipeTracked, t.r.recipeID, false)
     end
     local pins = Data().pins
@@ -190,7 +190,11 @@ function G.Remove(key, t)
         pins[key][t.r.name] = nil
         if not next(pins[key]) then pins[key] = nil end
     end
-    C_Timer.After(0.2, G.Refresh)
+    C_Timer.After(0.2, function()
+        G.Refresh()
+        if C and C.RefreshMain then C.RefreshMain() end
+        if ns.ListMarks then ns.ListMarks.Update() end
+    end)
 end
 
 -- Professions that can be on the list: crafting professions this character has
@@ -546,7 +550,8 @@ local function RowClick(self, button)
         Render()
     elseif e.type == "suggest" and button ~= "RightButton" then
         G.Add(e.block.key, e.block.suggest.r)
-    elseif e.type == "target" and button == "RightButton" then
+    elseif e.type == "target" then
+        -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
         G.Remove(e.block.key, e.target)
     elseif e.type == "mat" and e.mat.source == "vendor" then
         -- arrow to the nearest vendor (0.4.1); right-click removes it

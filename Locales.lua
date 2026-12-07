@@ -23,7 +23,7 @@ local L = {
     TARGET_TIP_AUTO = "Best recipe for this character right now (chosen by Fieldkit).",
     TARGET_TIP_PIN = "Pinned by you in \"Useful now\" (shift + right-click).",
     TARGET_TIP_TRACK = "Ticked with \"Track recipe\" in the profession window. Fieldkit lists what you still need for it.",
-    TARGET_TIP_REMOVE = "Right-click: take it off the list.",
+    TARGET_TIP_REMOVE = "Click: take it off the list (also unticks \"Track recipe\" and the star in Fieldkit).",
     SUGGEST = "Suggestion: %s",
     CAN_MAKE = "now %d",
     TARGET_TIP_CAN = "From your bags you can make %d right now. The number on the right is the amount you plan for.",
@@ -181,7 +181,7 @@ local L = {
         "Lines that are complete disappear. A profession with everything there shrinks to one green line.",
         " ",
         "|cff80c0ffWhich recipes|r",
-        "The recipes you tick with \"Track recipe\" in the profession window. Right-click a recipe line in the list to take it off.",
+        "The recipes you tick with \"Track recipe\" in the profession window or star in Fieldkit. Click a recipe line in the list to take it off.",
         "Without a chosen recipe a profession shows one grey suggestion (the best recipe for your character); a click puts it on the list.",
         "Shift + right-click in \"Useful now\" also puts a recipe on the list.",
         "Mouse wheel on a recipe line in the list changes the amount.",
@@ -216,7 +216,7 @@ if GetLocale() == "deDE" then
     L.TARGET_TIP_AUTO = "Bestes Rezept für diesen Charakter im Moment (von Fieldkit gewählt)."
     L.TARGET_TIP_PIN = "Von dir in \"Useful now\" angepinnt (Umschalt + Rechtsklick)."
     L.TARGET_TIP_TRACK = "Im Berufsfenster mit \"Rezept listen\" markiert. Fieldkit zeigt, was dir dafür noch fehlt."
-    L.TARGET_TIP_REMOVE = "Rechtsklick: von der Liste nehmen."
+    L.TARGET_TIP_REMOVE = "Klick: von der Liste nehmen (nimmt auch den Haken bei \"Rezept verfolgen\" und den Stern in Fieldkit weg)."
     L.SUGGEST = "Vorschlag: %s"
     L.CAN_MAKE = "jetzt %d"
     L.TARGET_TIP_CAN = "Mit dem, was in deinen Taschen ist, kannst du jetzt %d herstellen. Die Zahl rechts ist die Menge, für die du sammelst."
@@ -366,7 +366,7 @@ if GetLocale() == "deDE" then
         "Vollständige Zeilen verschwinden. Ein Beruf, für den alles da ist, schrumpft auf eine grüne Zeile.",
         " ",
         "|cff80c0ffWelche Rezepte|r",
-        "Die Rezepte, die du im Berufsfenster mit \"Rezept listen\" markierst. Rechtsklick auf eine Rezeptzeile in der Liste nimmt es wieder ab.",
+        "Die Rezepte, die du im Berufsfenster mit \"Rezept verfolgen\" markierst oder in Fieldkit mit dem Stern. Klick auf eine Rezeptzeile in der Liste nimmt es wieder ab.",
         "Ohne gewähltes Rezept zeigt ein Beruf einen grauen Vorschlag (das beste Rezept für deinen Charakter); ein Klick nimmt ihn auf.",
         "Umschalt + Rechtsklick in \"Useful now\" nimmt ein Rezept auch auf.",
         "Mausrad auf einer Rezeptzeile in der Liste ändert die Menge.",
