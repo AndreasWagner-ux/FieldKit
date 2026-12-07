@@ -1400,6 +1400,19 @@ local GOLD_FEEDS = {
     blacksmithing = "mining", engineering = "mining", jewelcrafting = "mining",
 }
 
+-- Stack size of an item (7 Dec 2026: leather, cloth, herbs, ore are sold in stacks of 20)
+local function StackSize(id)
+    local n
+    if C_Item and C_Item.GetItemMaxStackSizeByID then
+        local ok, v = pcall(C_Item.GetItemMaxStackSizeByID, id); if ok then n = v end
+    end
+    if not n and GetItemInfo then n = select(8, GetItemInfo(id)) end
+    return n or 20
+end
+-- Cloth drops from humanoids for everyone: its own block in the Gold tab (Tailoring, First Aid)
+local CLOTH = { 2589, 2592, 4306, 4338, 14047, 14256 } -- Linen, Wool, Silk, Mageweave, Runecloth, Felcloth
+local CLOTH_FOR = { tailoring = true, firstaid = true }
+
 GoldLines = function()
     local L = ns.L or {}
     local lines = {}
@@ -1466,8 +1479,12 @@ GoldLines = function()
                     local t = {
                         { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(x.sell):sub(2)) ..
                             (x.yield ~= 1 and (" x" .. x.yield) or "") .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 0.82, 0 },
-                        { L.GOLD_MATS or "Materials:", 1, 0.82, 0 },
                     }
+                    local pst = x.pid and StackSize(x.pid) or 1
+                    if pst > 1 then
+                        t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(pst, GoldMoney(x.sell * AH_CUT * pst):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+                    end
+                    t[#t + 1] = { L.GOLD_MATS or "Materials:", 1, 0.82, 0 }
                     for _, l in ipairs(x.tip) do t[#t + 1] = l end
                     t[#t + 1] = { (L.GOLD_PROFIT or "Profit: %s"):format(GoldMoney(x.profit)), x.profit > 0 and 0.25 or 1, x.profit > 0 and 1 or 0.25, 0.25 }
                     t[#t + 1] = { (L.GOLD_PROFIT_AH or "With AH prices for all materials: %s"):format(GoldMoney(x.profitAH)), 0.7, 0.7, 0.7 }
@@ -1527,10 +1544,15 @@ GoldLines = function()
                     local can = it.skill <= rank
                     local old = it.age and it.age > OLD_DAYS
                     local second, count, color
+                    local stack = StackSize(it.id)
                     if not can then
                         second = (L.GOLD_FROM_SKILL or "from skill %d"):format(it.skill)
                     elseif not it.ah then
                         second = L.GOLD_NO_AH or "no AH price"
+                    end
+                    if it.ah and stack > 1 then
+                        local st = (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(it.ah * AH_CUT * stack):sub(2))
+                        second = second and (second .. "   " .. st) or st
                     end
                     if it.ah then
                         count = GoldMoney(it.ah * AH_CUT):sub(2)
@@ -1542,7 +1564,9 @@ GoldLines = function()
                     if it.ah then
                         t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(it.ah):sub(2)) .. "  " ..
                             (L.GOLD_AFTERCUT_IS or "after 5 % AH cut: %s"):format(GoldMoney(it.ah * AH_CUT):sub(2)), 1, 0.82, 0 }
-                        t[#t + 1] = { (L.GOLD_STACK or "Stack of 20: %s"):format(GoldMoney(it.ah * AH_CUT * 20):sub(2)), 1, 1, 1 }
+                        if stack > 1 then
+                            t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(it.ah * AH_CUT * stack):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+                        end
                     else
                         t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
                     end
@@ -1559,6 +1583,33 @@ GoldLines = function()
                     }
                 end
             end
+        end
+    end
+    -- Cloth (7 Dec 2026): what cloth fetches, per piece and per stack
+    if not f.selected or CLOTH_FOR[f.selected] then
+        lines[#lines + 1] = " "
+        lines[#lines + 1] = "|cffffd100" .. (L.GOLD_CLOTH or "Cloth") .. "|r  " .. GREY .. (L.GOLD_CLOTH_SUB or "loot from humanoids, per piece") .. "|r"
+        for _, id in ipairs(CLOTH) do
+            local ah, age = AuctionPrice(id), AuctionAge(id)
+            local name = ItemName(id) or ("item " .. id)
+            local old = age and age > OLD_DAYS
+            local stack = StackSize(id)
+            local second = ah and (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(ah * AH_CUT * stack):sub(2))
+                or (L.GOLD_NO_AH or "no AH price")
+            local t = {}
+            if ah then
+                t[#t + 1] = { (L.GOLD_SELL or "Sells for: %s"):format(GoldMoney(ah):sub(2)) .. "  " ..
+                    (L.GOLD_AFTERCUT_IS or "after 5 % AH cut: %s"):format(GoldMoney(ah * AH_CUT):sub(2)), 1, 0.82, 0 }
+                t[#t + 1] = { (L.GOLD_STACK_N or "Stack of %d: %s"):format(stack, GoldMoney(ah * AH_CUT * stack):sub(2)) .. "  " .. (L.GOLD_AFTERCUT or "(after 5 % AH cut)"), 1, 1, 1 }
+            else
+                t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
+            end
+            if age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+            lines[#lines + 1] = {
+                text = "   |cffffffff" .. name .. "|r\n      |cff8a8a8a" .. second .. "|r",
+                count = ah and GoldMoney(ah * AH_CUT):sub(2) or "", countColor = old and "808080" or "40ff40", countWidth = 72,
+                link = "item:" .. id, name = name, learn = true, rate = { lines = t },
+            }
         end
     end
     return lines

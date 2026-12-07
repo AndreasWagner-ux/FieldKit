@@ -28,6 +28,7 @@ Fieldkit works on its own. Two addons add to it if you have them:
 ## Version 0.6.0 (in progress)
 
 - New: **Fieldkit's own recipe database** (RecipeData.lua): all 2,494 recipes of every profession with materials, product, skill colours, recipe item and where it comes from (trainer, vendor with price and limited stock, drops with chance, quests, objects). Fieldkit now knows every recipe your character has learned without opening the profession window, and the skill colour follows your skill.
+- New in the Gold tab: **stack prices.** Leather, herbs, ore and everything else that stacks shows the price per piece and, below it, per full stack (stack size read from the game). New block **Cloth** (Linen, Wool, Silk, Mageweave, Runecloth, Felcloth), shown for all characters and with Tailoring or First Aid selected. Crafted products show their stack price in the tooltip.
 - Changed: **minimap button** left-click opens the Fieldkit window, right-click the gathering list, shift + click the settings.
 - New file: restart the game once (a /reload is not enough).
 - Data: ForeverDB.net (build 1.60.1.71309); Classic fallback from the CMaNGOS Classic DB (GPL-3.0) for recipe item binding, missing drop chances and where drop creatures stand.
