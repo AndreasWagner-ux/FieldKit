@@ -281,6 +281,57 @@ local function StoreRecipes(key, list)
     char.recipes[key] = { list = result, scanned = time() }
 end
 
+-- Recipes from Fieldkit's own data (0.6.0): every recipe the character knows is listed
+-- without opening the profession window, and the skill colour follows the current skill.
+local RD = ns.RecipeData
+local function KindFor(e, rank)
+    local y, g, gr = e[6], e[7], e[8]
+    if not (y and g and gr) then return nil end
+    if rank < y then return "optimal" elseif rank < g then return "medium"
+    elseif rank < gr then return "easy" end
+    return "trivial"
+end
+local function DataReagents(e)
+    local list, r = {}, e[11] or {}
+    for i = 1, #r, 2 do list[#list + 1] = { ids = { r[i] }, need = r[i + 1] } end
+    return list
+end
+local function KnowsSpell(id)
+    if IsPlayerSpell then
+        local ok, k = pcall(IsPlayerSpell, id)
+        if ok and k then return true end
+    end
+    return false
+end
+function ns.FillFromData()
+    if not (RD and char and char.profs) then return end
+    char.recipes = char.recipes or {}
+    for key, pr in pairs(char.profs) do
+        local data = RD.profs[key]
+        if data then
+            local rec = char.recipes[key]
+            if not rec then rec = { list = {}, scanned = 0 }; char.recipes[key] = rec end
+            local have = {}
+            for _, r in ipairs(rec.list) do
+                if r.recipeID then have[r.recipeID] = r end
+                -- the colour follows the skill, also between two visits to the profession window
+                local e = r.recipeID and data[r.recipeID]
+                if e then r.kind = KindFor(e, pr.rank or 0) or r.kind end
+            end
+            for id, e in pairs(data) do
+                if not have[id] and KnowsSpell(id) then
+                    local r = {
+                        name = SpellName(id) or e[1], kind = KindFor(e, pr.rank or 0) or "easy", avail = 0,
+                        link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil, recipeID = id,
+                        reagents = DataReagents(e), fromData = true,
+                    }
+                    if BelongsTo(key, r) then rec.list[#rec.list + 1] = r end
+                end
+            end
+        end
+    end
+end
+
 -- Newer profession interface (C_TradeSkillUI)
 local MODERN_DIFF = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
 
@@ -1892,6 +1943,7 @@ for _, name in ipairs({
     "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE", -- old Classic Enchanting window
     "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "BAG_UPDATE_DELAYED",
     "TRAINER_SHOW", "TRAINER_UPDATE", "TRACKED_RECIPE_UPDATE",
+    "LEARNED_SPELL_IN_TAB", "NEW_RECIPE_LEARNED", -- a recipe learned from a trainer or a recipe item
 }) do
     SafeRegister(name)
 end
@@ -1923,9 +1975,12 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         BuildNameLookup()
         ScanSkills()
         CleanStoredRecipes()
+        -- the spell book is complete a moment after login
+        C_Timer.After(3, function() ns.FillFromData(); if f:IsShown() then Refresh() end end)
     elseif event == "SKILL_LINES_CHANGED" then
         if not char then return end
         ScanSkills()
+        ns.FillFromData()
         if f:IsShown() then Refresh() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- Runs just before combat lockdown starts, so hiding is still allowed
@@ -1955,6 +2010,9 @@ ev:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "CRAFT_UPDATE" then
         ScanCraft()
         if f:IsShown() then Refresh() end
+    elseif event == "LEARNED_SPELL_IN_TAB" or event == "NEW_RECIPE_LEARNED" then
+        if not char then return end
+        C_Timer.After(0.5, function() ns.FillFromData(); if f:IsShown() then Refresh() end end)
     elseif event == "TRACKED_RECIPE_UPDATE" then
         SoonRefresh()
         if ns.ListMarks then ns.ListMarks.Update() end

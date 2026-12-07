@@ -25,6 +25,12 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.0 (in progress)
+
+- New: **Fieldkit's own recipe database** (RecipeData.lua): all 2,494 recipes of every profession with materials, product, skill colours, recipe item and where it comes from (trainer, vendor with price and limited stock, drops with chance, quests, objects). Fieldkit now knows every recipe your character has learned without opening the profession window, and the skill colour follows your skill.
+- New file: restart the game once (a /reload is not enough).
+- Data: ForeverDB.net (build 1.60.1.71309); Classic fallback from the CMaNGOS Classic DB (GPL-3.0) for recipe item binding, missing drop chances and where drop creatures stand.
+
 ## Version 0.5.1
 
 - New: **Gold tab.** Which recipe earns the most at the auction house, best first. Materials you gather yourself count as free, vendor materials at the vendor price, everything else at its AH price; the profit is after the 5 % AH cut. For comparison the tooltip also shows the profit if you bought every material at the AH. Gathering professions show what the gathered goods fetch, per piece and per stack of 20, from which skill. Grey: price older than 3 days. Needs Auctionator (any of your characters scanning counts). Click opens the recipe in the profession window, shift + right-click puts it on the gathering list.

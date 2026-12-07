@@ -161,7 +161,7 @@ local L = {
     TIP_BTN_INFO = "Explains the gathering list and the buttons.",
     BTN_RESET = "Reset positions",
     TIP_BTN_RESET = "Puts the Fieldkit window and the gathering list back in the middle of the screen, the list at its normal size.",
-    CREDIT = "Trainer data from ForeverDB.net",
+    CREDIT = "Recipe, trainer and vendor data from ForeverDB.net (https://foreverdb.net), Classic data from CMaNGOS",
     PANEL_TEXT = "Fieldkit has its own settings window.",
     PANEL_BUTTON = "Open settings",
 
@@ -344,7 +344,7 @@ if GetLocale() == "deDE" then
     L.TIP_BTN_INFO = "Erklärt die Sammelliste und die Buttons."
     L.BTN_RESET = "Positionen zurücksetzen"
     L.TIP_BTN_RESET = "Setzt das Fieldkit-Fenster und die Sammelliste zurück in die Bildschirmmitte, die Liste in normaler Größe."
-    L.CREDIT = "Lehrer-Daten von ForeverDB.net"
+    L.CREDIT = "Rezept-, Lehrer- und Händlerdaten von ForeverDB.net (https://foreverdb.net), Classic-Daten von CMaNGOS"
     L.PANEL_TEXT = "Fieldkit hat ein eigenes Einstellungsfenster."
     L.PANEL_BUTTON = "Einstellungen öffnen"
     L.INFO_TITLE = "Fieldkit: Info"
