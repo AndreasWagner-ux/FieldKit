@@ -2118,8 +2118,8 @@ end
 
 ------------------------------------------------------------
 -- Profit box at the profession window (7 Dec 2026, Andreas): for the selected recipe
--- sells for, materials, profit and stack, right where you craft. Below Blizzard's window,
--- so nothing of Blizzard's (or other addons in it) is covered.
+-- sells for, materials, profit and stack, right where you craft. Inside the recipe page,
+-- bottom right (Andreas: there is room); shift + drag moves it, the place is remembered.
 ------------------------------------------------------------
 local box
 local function BoxRow(i)
@@ -2137,15 +2137,38 @@ end
 local function MakeBox()
     if box then return box end
     local PF = _G.ProfessionsFrame
-    if not PF then return nil end
-    box = CreateFrame("Frame", "FieldkitProfitBox", PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    box:SetSize(300, 60)
-    box:SetPoint("TOPRIGHT", PF, "BOTTOMRIGHT", 0, -2)
+    local form = PF and PF.CraftingPage and PF.CraftingPage.SchematicForm
+    if not form then return nil end
+    box = CreateFrame("Frame", "FieldkitProfitBox", form, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    box:SetSize(220, 60)
+    box:SetFrameLevel(form:GetFrameLevel() + 20)
+    local pos = db and db.settings.profitBoxPos
+    if pos then
+        box:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", pos[1], pos[2])
+    else
+        box:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -12, 12)
+    end
     if box.SetBackdrop then
         box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        box:SetBackdropColor(0.06, 0.08, 0.1, 0.92)
-        box:SetBackdropBorderColor(0.25, 0.3, 0.35, 1)
+        box:SetBackdropColor(0, 0, 0, 0.45)
+        box:SetBackdropBorderColor(0.35, 0.3, 0.2, 0.8)
     end
+    -- shift + drag moves it inside the recipe page; the place is kept
+    box:SetMovable(true)
+    box:SetClampedToScreen(true)
+    box:RegisterForDrag("LeftButton")
+    box:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
+    box:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local r, b = self:GetRight(), self:GetBottom()
+        local fr, fb = form:GetRight(), form:GetBottom()
+        if r and fr and db then
+            local sc = self:GetEffectiveScale() / form:GetEffectiveScale()
+            db.settings.profitBoxPos = { math.floor(r * sc - fr + 0.5), math.floor(b * sc - fb + 0.5) }
+            self:ClearAllPoints()
+            self:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", db.settings.profitBoxPos[1], db.settings.profitBoxPos[2])
+        end
+    end)
     box.title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     box.title:SetPoint("TOPLEFT", 8, -6)
     box.title:SetTextColor(0.56, 0.75, 0.35)
@@ -2161,6 +2184,7 @@ local function MakeBox()
         GameTooltip:AddDoubleLine(T("TT_PROFIT_AH", "With AH prices for all materials"), GoldMoney(x.profitAH), 1, 0.82, 0, 0.8, 0.8, 0.8)
         if x.unknown then GameTooltip:AddLine((ns.L and ns.L.GOLD_UNKNOWN) or "Some materials have no price.", 1, 0.5, 0.2, true) end
         if x.age then GameTooltip:AddLine(((ns.L and ns.L.GOLD_AGE) or "Auctionator price: %d days old"):format(x.age), 0.6, 0.6, 0.6) end
+        GameTooltip:AddLine(T("BOX_MOVE", "Shift + drag: move this box."), 0.5, 0.75, 1)
         GameTooltip:Show()
     end)
     box:SetScript("OnLeave", GameTooltip_Hide)
