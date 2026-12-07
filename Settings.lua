@@ -297,6 +297,7 @@ mm:SetScript("OnEnter", function(self)
     GameTooltip:AddLine("Fieldkit", ACCENT[1], ACCENT[2], ACCENT[3])
     GameTooltip:AddLine(L.MM_LEFT, 1, 1, 1)
     GameTooltip:AddLine(L.MM_RIGHT, 1, 1, 1)
+    GameTooltip:AddLine(L.MM_SHIFT, 1, 1, 1)
     GameTooltip:AddLine(L.MM_DRAG, 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end)
@@ -597,11 +598,14 @@ function ns.ToggleSettings()
     win:SetShown(not win:IsShown())
 end
 
+-- left-click Fieldkit window, right-click gathering list, shift + click settings (7 Dec 2026)
 mm:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
+    if IsShiftKeyDown() then
         ns.ToggleSettings()
-    else
+    elseif button == "RightButton" then
         ns.Gather.Toggle()
+    else
+        ns.Core.ToggleMain()
     end
 end)
 

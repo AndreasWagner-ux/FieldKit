@@ -62,8 +62,9 @@ local L = {
     -- FK button and minimap button
     FK_LEFT = "Left-click: show or hide the Fieldkit window",
     FK_RIGHT = "Right-click: settings",
-    MM_LEFT = "Left-click: show or hide the gathering list",
-    MM_RIGHT = "Right-click: settings",
+    MM_LEFT = "Left-click: show or hide the Fieldkit window",
+    MM_RIGHT = "Right-click: show or hide the gathering list",
+    MM_SHIFT = "Shift + click: settings",
     MM_DRAG = "Drag: move the button",
 
     -- settings window
@@ -89,7 +90,7 @@ local L = {
     OPT_FK = "FieldKit button at the profession window",
     TIP_FK = "The small FieldKit button above the profession window. Left-click shows or hides Fieldkit, right-click opens these settings.",
     OPT_MM = "Minimap button",
-    TIP_MM = "The round button at the minimap. Left-click shows or hides the gathering list, right-click opens these settings, drag moves it.",
+    TIP_MM = "The round button at the minimap. Left-click shows or hides the Fieldkit window, right-click the gathering list, shift + click opens these settings, drag moves it.",
     OPT_LIST = "Show the gathering list",
     TIP_LIST = "A small list that stays on screen and shows what you still need for your target recipes: what you can gather yourself, what a vendor sells and what you have to buy at the auction house.",
     OPT_COMBAT = "Also in combat",
@@ -188,7 +189,7 @@ local L = {
         "Fieldkit reads recipe materials only while a profession window is open: open each profession once.",
         " ",
         "|cff80c0ffButtons|r",
-        "Minimap button: left-click list, right-click settings.",
+        "Minimap button: left-click Fieldkit window, right-click gathering list, shift + click settings.",
         "FieldKit button at the profession window: left-click Fieldkit window, right-click settings.",
         "/fk config settings, /fk list gathering list.",
     },
@@ -247,8 +248,9 @@ if GetLocale() == "deDE" then
     L.CAP_REACHED = "%s: Skill-Grenze %d erreicht, geh zum Lehrer."
     L.FK_LEFT = "Linksklick: Fieldkit-Fenster zeigen oder verstecken"
     L.FK_RIGHT = "Rechtsklick: Einstellungen"
-    L.MM_LEFT = "Linksklick: Sammelliste zeigen oder verstecken"
-    L.MM_RIGHT = "Rechtsklick: Einstellungen"
+    L.MM_LEFT = "Linksklick: Fieldkit-Fenster zeigen oder verstecken"
+    L.MM_RIGHT = "Rechtsklick: Sammelliste zeigen oder verstecken"
+    L.MM_SHIFT = "Umschalt + Klick: Einstellungen"
     L.MM_DRAG = "Ziehen: Button verschieben"
     L.SETTINGS = "Einstellungen"
     L.SEC_WINDOW = "Fenster"
@@ -272,7 +274,7 @@ if GetLocale() == "deDE" then
     L.OPT_FK = "FieldKit-Button am Berufsfenster"
     L.TIP_FK = "Der kleine FieldKit-Button über dem Berufsfenster. Linksklick zeigt oder versteckt Fieldkit, Rechtsklick öffnet diese Einstellungen."
     L.OPT_MM = "Minimap-Button"
-    L.TIP_MM = "Der runde Button an der Minimap. Linksklick zeigt oder versteckt die Sammelliste, Rechtsklick öffnet diese Einstellungen, Ziehen verschiebt ihn."
+    L.TIP_MM = "Der runde Button an der Minimap. Linksklick zeigt oder versteckt das Fieldkit-Fenster, Rechtsklick die Sammelliste, Umschalt + Klick öffnet diese Einstellungen, Ziehen verschiebt ihn."
     L.OPT_LIST = "Sammelliste zeigen"
     L.TIP_LIST = "Eine kleine Liste, die am Bildschirm bleibt und zeigt, was dir für deine Ziel-Rezepte noch fehlt: was du selbst sammeln kannst, was es beim Händler gibt und was du im Auktionshaus kaufen musst."
     L.OPT_COMBAT = "Auch im Kampf"
@@ -369,7 +371,7 @@ if GetLocale() == "deDE" then
         "Fieldkit liest die Materialien nur, solange ein Berufsfenster offen ist: jeden Beruf einmal öffnen.",
         " ",
         "|cff80c0ffButtons|r",
-        "Minimap-Button: Linksklick Liste, Rechtsklick Einstellungen.",
+        "Minimap-Button: Linksklick Fieldkit-Fenster, Rechtsklick Sammelliste, Umschalt + Klick Einstellungen.",
         "FieldKit-Button am Berufsfenster: Linksklick Fieldkit-Fenster, Rechtsklick Einstellungen.",
         "/fk config Einstellungen, /fk list Sammelliste.",
     }
