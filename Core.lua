@@ -1411,9 +1411,15 @@ local function StackSize(id)
 end
 -- "piece/stack" in the price column (7 Dec 2026: 39c/7s80c, money without spaces)
 local function Tight(c) return (GoldMoney(c):sub(2):gsub(" ", "")) end
-local function PieceStack(each, stack)
-    if stack and stack > 1 then return Tight(each) .. "/" .. Tight(each * stack) end
-    return Tight(each)
+-- piece green, stack yellow (grey when the price is old or out of reach)
+local function PieceStack(each, stack, dim)
+    if dim then
+        if stack and stack > 1 then return Tight(each) .. "/" .. Tight(each * stack) end
+        return Tight(each)
+    end
+    local t = "|cff40ff40" .. Tight(each) .. "|r"
+    if stack and stack > 1 then t = t .. "|cff8a8a8a/|r|cffffd100" .. Tight(each * stack) .. "|r" end
+    return t
 end
 -- Cloth drops from humanoids for everyone: its own block in the Gold tab (Tailoring, First Aid)
 local CLOTH = { 2589, 2592, 4306, 4338, 14047, 14256 } -- Linen, Wool, Silk, Mageweave, Runecloth, Felcloth
@@ -1557,7 +1563,7 @@ GoldLines = function()
                         second = L.GOLD_NO_AH or "no AH price"
                     end
                     if it.ah then
-                        count = PieceStack(it.ah * AH_CUT, stack)
+                        count = PieceStack(it.ah * AH_CUT, stack, old or not can)
                         color = (old or not can) and "808080" or "40ff40"
                     else
                         count = ""
@@ -1608,7 +1614,7 @@ GoldLines = function()
             if age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
             lines[#lines + 1] = {
                 text = "   |cffffffff" .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
-                count = ah and PieceStack(ah * AH_CUT, stack) or "", countColor = old and "808080" or "40ff40", countWidth = 100,
+                count = ah and PieceStack(ah * AH_CUT, stack, old) or "", countColor = old and "808080" or "40ff40", countWidth = 100,
                 link = "item:" .. id, name = name, learn = true, rate = { lines = t },
             }
         end
