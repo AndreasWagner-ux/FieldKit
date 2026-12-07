@@ -873,17 +873,26 @@ local function GetRow(i)
     row.star.tex = row.star:CreateTexture(nil, "ARTWORK")
     row.star.tex:SetAllPoints()
     row.star.tex:SetTexture(STAR_TEX)
+    -- star = on the gathering list, the same as Blizzard's "Track recipe" box (7 Dec 2026):
+    -- a click ticks or unticks that box; without a recipe ID Fieldkit pins it itself
     row.star:SetScript("OnClick", function(self)
         local e = row.entry
-        if e and e.key and e.name and ns.Gather then
-            ns.Gather.TogglePin(e.key, e.name)
-            Refresh()
+        if not (e and e.key and e.name and ns.Gather) then return end
+        local T = C_TradeSkillUI
+        if e.tracked or e.pinned then
+            if e.tracked and e.recipeID and T and T.SetRecipeTracked then pcall(T.SetRecipeTracked, e.recipeID, false) end
+            if e.pinned then ns.Gather.TogglePin(e.key, e.name) end
+        else
+            ns.Gather.Add(e.key, { recipeID = e.recipeID, name = e.name })
         end
+        Refresh()
+        C_Timer.After(0.3, function() if f:IsShown() then Refresh() end end)
+        if ns.ListMarks then C_Timer.After(0.3, ns.ListMarks.Update) end
     end)
     row.star:SetScript("OnEnter", function(self)
         local e = row.entry
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(e and e.pinned and T("STAR_TIP_ON", "On the gathering list. Click: take it off.")
+        GameTooltip:SetText(e and (e.pinned or e.tracked) and T("STAR_TIP_ON", "On the gathering list. Click: take it off.")
             or T("STAR_TIP_OFF", "Click: put it on the gathering list."), 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -929,8 +938,9 @@ local function RenderLines(lines)
             row:EnableMouse(true)
             -- star: on the gathering list (pinned) bright, else dim
             if e.star and e.key then
-                row.star.tex:SetDesaturated(not e.pinned)
-                row.star:SetAlpha(e.pinned and 1 or 0.35)
+                local on = e.pinned or e.tracked
+                row.star.tex:SetDesaturated(not on)
+                row.star:SetAlpha(on and 1 or 0.35)
                 row.star:Show()
             else
                 row.star:Hide()
@@ -1177,7 +1187,7 @@ local function UsefulLines()
                 local dat = x.r.recipeID and ns.RecipeData and ns.RecipeData.profs[key] and ns.RecipeData.profs[key][x.r.recipeID]
                 local rank = char.profs[key] and char.profs[key].rank or 0
                 lines[#lines + 1] = {
-                    text = "|cff" .. color .. x.r.name .. "|r" .. (isTracked and (" " .. LIST_MARK) or ""),
+                    text = "|cff" .. color .. x.r.name .. "|r",
                     star = true,
                     bar = dat and dat[5] and { dat[5], dat[6], dat[7], dat[8], rank } or nil,
                     tracked = isTracked,
@@ -1885,6 +1895,7 @@ GoldLines = function()
     end
     lines[#lines + 1] = GREY .. (L.GOLD_HEAD or "Profit at the auction house. Own gathered materials cost nothing.") .. "|r"
     local Source = ns.Gather and ns.Gather.Source
+    local goldTracked = TrackedSet()
     local headed = {}
     for _, key in ipairs(D.ORDER) do
         local rec = char.recipes[key]
@@ -1963,6 +1974,7 @@ GoldLines = function()
                         link = x.r.link, recipeID = x.r.recipeID, name = x.r.name, key = key,
                         profName = pr.name, rate = { lines = t },
                         star = true, pinned = IsPinned(key, x.r.name),
+                        tracked = x.r.recipeID and goldTracked[x.r.recipeID] or false,
                     }
                 end
             end
