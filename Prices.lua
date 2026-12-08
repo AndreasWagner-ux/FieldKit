@@ -100,6 +100,8 @@ function P.Available()
 end
 
 function P.Status()
+    local db = DB()
+    if not (db and db.prices) then return nil end
     local s = Store()
     if not s or (s.t or 0) == 0 then return nil end
     return s.t, s.n or 0
@@ -233,7 +235,9 @@ ev:SetScript("OnEvent", function(_, event)
         waitList = false
         local num = GetNumAuctionItems("list")
         Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
-    elseif event == "REPLICATE_ITEM_LIST_UPDATE" and (waitList or not scanning) then
+    elseif event == "REPLICATE_ITEM_LIST_UPDATE"
+        and (waitList or (not scanning and (S().priceSource or "auto") ~= "auctionator")) then
+        -- reading along only when Fieldkit's prices are used at all (not with "Auctionator")
         -- 8 Dec 2026: also when another addon (Auctionator's full scan) asked for it: then
         -- both read the same auctions at the same time and show the same prices
         waitList = false
