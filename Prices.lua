@@ -1,0 +1,224 @@
+-- Fieldkit [Forever] - own auction house prices (0.6.0, 8 Dec 2026)
+-- A full scan at the auction house (one click, or by itself when the AH opens), saved
+-- account-wide per realm and faction: a bank character scans, every character with
+-- Fieldkit sees the prices. Auctionator stays usable as a price source (settings).
+-- License: GPL-3.0-or-later
+
+local ADDON, ns = ...
+local P = {}
+ns.Prices = P
+
+local function L() return ns.L or {} end
+local function DB() return ns.Core and ns.Core.DB and ns.Core.DB() end
+local function S() local d = DB(); return d and d.settings or {} end
+
+local function RealmKey()
+    return (GetRealmName and GetRealmName() or "?") .. "-" .. (UnitFactionGroup and UnitFactionGroup("player") or "?")
+end
+
+-- { t = time of the last full scan, n = number of prices, p = { [itemID] = copper per piece }, d = { [itemID] = time seen } }
+local function Store()
+    local db = DB()
+    if not db then return nil end
+    db.prices = db.prices or {}
+    local k = RealmKey()
+    db.prices[k] = db.prices[k] or { t = 0, n = 0, p = {}, d = {} }
+    return db.prices[k]
+end
+P.Store = Store
+
+local function Days(t) return t and t > 0 and math.floor((time() - t) / 86400) or nil end
+
+local function Own(id)
+    local s = Store()
+    local v = s and s.p[id]
+    if v and v > 0 then return v, Days(s.d[id]) end
+end
+
+local function AuctionatorAPI()
+    return Auctionator and Auctionator.API and Auctionator.API.v1
+end
+P.HasAuctionator = function() return AuctionatorAPI() ~= nil end
+
+local function Aux(id)
+    local A = AuctionatorAPI()
+    if not (A and A.GetAuctionPriceByItemID) then return nil end
+    local ok, p = pcall(A.GetAuctionPriceByItemID, "Fieldkit", id)
+    if not (ok and type(p) == "number" and p > 0) then return nil end
+    local age
+    if A.GetAuctionAgeByItemID then
+        local ok2, d = pcall(A.GetAuctionAgeByItemID, "Fieldkit", id)
+        if ok2 and type(d) == "number" then age = d end
+    end
+    return p, age
+end
+
+-- price, age in days and where it came from ("fieldkit" / "auctionator")
+-- source setting: "auto" (the newer of both), "fieldkit", "auctionator"
+function P.Get(id)
+    if not id then return nil end
+    local src = S().priceSource or "auto"
+    if src == "fieldkit" then
+        local p, a = Own(id); if p then return p, a, "fieldkit" end
+        return nil
+    elseif src == "auctionator" then
+        local p, a = Aux(id); if p then return p, a, "auctionator" end
+        return nil
+    end
+    local p1, a1 = Own(id)
+    local p2, a2 = Aux(id)
+    if p1 and p2 then
+        if (a2 or 99) < (a1 or 99) then return p2, a2, "auctionator" end
+        return p1, a1, "fieldkit"
+    end
+    if p1 then return p1, a1, "fieldkit" end
+    if p2 then return p2, a2, "auctionator" end
+end
+
+-- are there any prices at all (for the chosen source)?
+function P.Available()
+    local src = S().priceSource or "auto"
+    local s = Store()
+    local own = s and (s.n or 0) > 0
+    if src == "fieldkit" then return own end
+    if src == "auctionator" then return P.HasAuctionator() end
+    return own or P.HasAuctionator()
+end
+
+function P.Status()
+    local s = Store()
+    if not s or (s.t or 0) == 0 then return nil end
+    return s.t, s.n or 0
+end
+
+------------------------------------------------------------
+-- The scan
+------------------------------------------------------------
+local scanning, lastAll = false, 0
+local button
+local MODERN = C_AuctionHouse and C_AuctionHouse.ReplicateItems and not QueryAuctionItems
+
+local function Print(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg)
+end
+
+local function SetButton(text)
+    if button then button:SetText(text) end
+end
+
+local function Finish(found)
+    local s = Store()
+    local now = time()
+    local n = 0
+    for id, v in pairs(found) do
+        s.p[id] = v
+        s.d[id] = now
+        n = n + 1
+    end
+    s.t = now
+    local total = 0
+    for _ in pairs(s.p) do total = total + 1 end
+    s.n = total
+    scanning = false
+    SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices")
+    Print((L().SCAN_DONE or "%d prices saved (all your characters see them).")
+        :format(n))
+    if ns.Core and ns.Core.RefreshMain then ns.Core.RefreshMain() end
+    if ns.SettingsRefresh then ns.SettingsRefresh() end
+end
+
+-- read the result in small steps, so the game does not freeze
+local function Read(num, info)
+    local found, i = {}, 1
+    local f = CreateFrame("Frame")
+    f:SetScript("OnUpdate", function(self)
+        local stop = math.min(num, i + 400)
+        for k = i, stop do
+            local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(info, k)
+            if ok and itemID and buyout and buyout > 0 and count and count > 0 then
+                local each = math.floor(buyout / count)
+                if not found[itemID] or each < found[itemID] then found[itemID] = each end
+            end
+        end
+        i = stop + 1
+        SetButton(("%s %d%%"):format(L().SCAN_RUNNING or "Scanning", math.floor(math.min(1, i / math.max(1, num)) * 100)))
+        if i > num then
+            self:SetScript("OnUpdate", nil)
+            Finish(found)
+        end
+    end)
+end
+
+local waitList = false
+function P.Scan(quiet)
+    if scanning then return end
+    if MODERN then
+        scanning = true
+        waitList = true
+        SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
+        C_AuctionHouse.ReplicateItems()
+        return
+    end
+    if not (QueryAuctionItems and CanSendAuctionQuery) then return end
+    local _, canAll = CanSendAuctionQuery()
+    if not canAll then
+        if not quiet then
+            local left = lastAll > 0 and math.max(0, 900 - (time() - lastAll)) or nil
+            Print(left and (L().SCAN_WAIT_ALL or "A full scan is possible again in %d minutes."):format(math.ceil(left / 60))
+                or (L().SCAN_NOT_NOW or "The game does not allow a full scan right now (once every 15 minutes)."))
+        end
+        return
+    end
+    scanning = true
+    waitList = true
+    lastAll = time()
+    SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
+    QueryAuctionItems("", nil, nil, 0, nil, nil, true, false, nil)
+end
+
+local function MakeButton(host)
+    if button and button:GetParent() == host then return end
+    button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+    button:SetSize(170, 20)
+    -- like the FieldKit tab on the profession window: above the top right corner
+    button:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -30, 0)
+    button:SetFrameLevel(host:GetFrameLevel() + 10)
+    button:SetText(L().SCAN_BUTTON or "Fieldkit: scan prices")
+    button:SetScript("OnClick", function() P.Scan(false) end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Fieldkit")
+        GameTooltip:AddLine(L().SCAN_TIP or "Reads every auction once and keeps the cheapest price per item, for all your characters on this realm and faction.", 1, 1, 1, true)
+        local t, n = P.Status()
+        if t then
+            GameTooltip:AddLine((L().SCAN_LAST or "Last scan: %s, %d prices"):format(date("%d.%m. %H:%M", t), n), 0.6, 0.8, 1)
+        end
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("AUCTION_HOUSE_SHOW")
+ev:RegisterEvent("AUCTION_ITEM_LIST_UPDATE")
+if MODERN then ev:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE") end
+ev:SetScript("OnEvent", function(_, event)
+    if event == "AUCTION_HOUSE_SHOW" then
+        local host = _G.AuctionHouseFrame or _G.AuctionFrame
+        if host then MakeButton(host) end
+        if not scanning then SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices") end
+        -- by itself when the AH opens (setting), at most every 2 hours
+        local s = Store()
+        if S().autoScan and s and (time() - (s.t or 0)) > 7200 then
+            C_Timer.After(1.5, function() P.Scan(true) end)
+        end
+    elseif event == "AUCTION_ITEM_LIST_UPDATE" and waitList and not MODERN then
+        waitList = false
+        local num = GetNumAuctionItems("list")
+        Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
+    elseif event == "REPLICATE_ITEM_LIST_UPDATE" and waitList then
+        waitList = false
+        local num = C_AuctionHouse.GetNumReplicateItems()
+        Read(num or 0, C_AuctionHouse.GetReplicateItemInfo)
+    end
+end)

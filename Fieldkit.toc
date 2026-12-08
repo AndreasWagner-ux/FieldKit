@@ -13,6 +13,7 @@ GatherData.lua
 TrainerData.lua
 VendorData.lua
 RecipeData.lua
+Prices.lua
 Rate.lua
 Core.lua
 Arrow.lua

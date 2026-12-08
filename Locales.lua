@@ -118,7 +118,7 @@ local L = {
     ARROW_THERE = "Arrived: %s",
     ARROW_TIP_HERB = "Right-click: skip this one.",
     ARROW_ZONE = "Zone: %s",
-    GOLD_NO_AUCTIONATOR = "Needs the addon Auctionator, with a scan at the auction house (any of your characters).",
+    GOLD_NO_AUCTIONATOR = "No prices yet: open the auction house with any of your characters and click \"Fieldkit: scan prices\" (or use Auctionator prices, settings).",
     GOLD_HEAD = "Profit per craft at the auction house, best first. Materials you gather yourself cost nothing. Grey: price older than 3 days.",
     GOLD_OWN = "own",
     GOLD_VENDOR = "vendor",
@@ -129,7 +129,7 @@ local L = {
     GOLD_PROFIT = "Profit: %s",
     GOLD_PROFIT_AH = "If you bought every material at the AH: %s",
     GOLD_UNKNOWN = "Some materials have no price, so the profit is too high.",
-    GOLD_AGE = "Auctionator price: %d days old",
+    GOLD_AGE = "Price: %d days old",
     GOLD_CLICK = "Click: open the recipe. Shift + right-click: put it on the gathering list.",
     GOLD_LINE = "with AH prices %s",
     GOLD_NOPRICE = "%d recipes without an AH price",
@@ -145,7 +145,7 @@ local L = {
     GOLD_FROM_SKILL_TIP = "You can gather this from skill %d (you have %d).",
     GOLD_AFTERCUT_IS = "after 5 %% AH cut: %s",
     GOLD_STACK = "Stack of 20 (after cut): %s",
-    GOLD_NO_AH_TIP = "Auctionator has no price for this: none were on offer at the last scan. Search for it at the auction house to check.",
+    GOLD_NO_AH_TIP = "No price for this: none were on offer at the last scan. Search for it at the auction house to check.",
     OPT_HERBARROW = "Herb arrow",
     OPT_OREARROW = "Ore arrow",
     OPT_CITIES = "Herb and ore arrow also in cities",
@@ -306,7 +306,7 @@ if GetLocale() == "deDE" then
     L.ARROW_THERE = "Angekommen: %s"
     L.ARROW_TIP_HERB = "Rechtsklick: diese überspringen."
     L.ARROW_ZONE = "Zone: %s"
-    L.GOLD_NO_AUCTIONATOR = "Braucht das Addon Auctionator, mit einem Scan im Auktionshaus (egal mit welchem deiner Charaktere)."
+    L.GOLD_NO_AUCTIONATOR = "Noch keine Preise: öffne mit einem deiner Charaktere das Auktionshaus und klick auf \"Fieldkit: Preise scannen\" (oder nimm die Auctionator-Preise, Einstellungen)."
     L.GOLD_HEAD = "Gewinn pro Herstellung im Auktionshaus, der beste zuerst. Selbst gesammelte Materialien kosten nichts. Grau: Preis älter als 3 Tage."
     L.GOLD_OWN = "selbst"
     L.GOLD_VENDOR = "Händler"
@@ -317,7 +317,7 @@ if GetLocale() == "deDE" then
     L.GOLD_PROFIT = "Gewinn: %s"
     L.GOLD_PROFIT_AH = "Wenn du alle Materialien im AH kaufst: %s"
     L.GOLD_UNKNOWN = "Für manche Materialien gibt es keinen Preis, der Gewinn ist also zu hoch."
-    L.GOLD_AGE = "Auctionator-Preis: %d Tage alt"
+    L.GOLD_AGE = "Preis: %d Tage alt"
     L.GOLD_CLICK = "Klick: Rezept öffnen. Umschalt + Rechtsklick: auf die Sammelliste."
     L.GOLD_LINE = "mit AH-Preisen %s"
     L.GOLD_NOPRICE = "%d Rezepte ohne AH-Preis"
@@ -333,7 +333,7 @@ if GetLocale() == "deDE" then
     L.GOLD_FROM_SKILL_TIP = "Kannst du ab Skill %d sammeln (du hast %d)."
     L.GOLD_AFTERCUT_IS = "nach 5 %% AH-Gebühr: %s"
     L.GOLD_STACK = "20er-Stapel (nach Gebühr): %s"
-    L.GOLD_NO_AH_TIP = "Auctionator hat keinen Preis dafür: Beim letzten Scan war keins im Angebot. Such es im Auktionshaus, um nachzusehen."
+    L.GOLD_NO_AH_TIP = "Kein Preis dafür: Beim letzten Scan war keins im Angebot. Such es im Auktionshaus, um nachzusehen."
     L.OPT_HERBARROW = "Kräuter-Arrow"
     L.OPT_OREARROW = "Erz-Arrow"
     L.OPT_CITIES = "Kräuter- und Erz-Arrow auch in Städten"
@@ -387,6 +387,22 @@ ns.L = L
 
 -- 0.6.0: texts of the Fieldkit window (tabs, overview, "Useful now", "Learn next", source chips)
 local W = {
+    -- prices and scan (0.6.0)
+    SEC_PRICES = "Prices (auction house)",
+    OPT_SRC_AUTO = "Automatic (the newer price)", OPT_SRC_FK = "Fieldkit scan", OPT_SRC_AUX = "Auctionator",
+    TIP_SRC = "Where Fieldkit takes auction house prices from. Automatic: Fieldkit's own scan or Auctionator, whichever price is newer.",
+    AUX_MISSING = "not installed",
+    OPT_AUTOSCAN = "Scan when the auction house opens",
+    TIP_AUTOSCAN = "When you open the auction house, Fieldkit scans by itself (at most every 2 hours; the game allows a full scan every 15 minutes). Handy for a bank character.",
+    SCAN_STATUS = "Last scan: %s, %d prices (all your characters on this realm and faction)",
+    SCAN_NONE = "No Fieldkit scan yet: at the auction house click \"Fieldkit: scan prices\" at the top right.",
+    SCAN_BUTTON = "Fieldkit: scan prices", SCAN_RUNNING = "Scanning", SCAN_WAIT = "Waiting for the auction house ...",
+    SCAN_DONE = "%d prices saved (all your characters see them).",
+    SCAN_WAIT_ALL = "A full scan is possible again in %d minutes.",
+    SCAN_NOT_NOW = "The game does not allow a full scan right now (once every 15 minutes).",
+    SCAN_TIP = "Reads every auction once and keeps the cheapest price per piece, for all your characters on this realm and faction.",
+    SCAN_LAST = "Last scan: %s, %d prices",
+    SEC_GENERAL = "General", SEC_GATHERING = "Gathering",
     TAB_OVERVIEW = "Overview", TAB_USEFUL = "Useful now", TAB_LEARN = "Learn next", TAB_GOLD = "Gold",
     OV_PROFS = "Professions", OV_GATHER = "(gather)", OV_CAP = "Skill cap reached, visit your trainer",
     OV_KNOWN = "%d recipes known", OV_NONE_READ = "No recipes known yet",
@@ -434,11 +450,26 @@ local W = {
     -- star
     STAR_TIP_ON = "On the gathering list. Click: take it off.",
     OPT_PROFITBOX = "Profit drawer at the profession window",
-    BOX_SELL = "Sells", BOX_MATS = "Materials", BOX_NOPRICE = "Auctionator has no price for this yet.",
-    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials. Needs Auctionator prices.",
+    BOX_SELL = "Sells", BOX_MATS = "Materials", BOX_NOPRICE = "No auction house price for this yet.",
+    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials. Needs prices from a scan (Fieldkit or Auctionator).",
     STAR_TIP_OFF = "Click: put it on the gathering list.",
 }
 local WDE = {
+    SEC_PRICES = "Preise (Auktionshaus)",
+    OPT_SRC_AUTO = "Automatisch (der neuere Preis)", OPT_SRC_FK = "Fieldkit-Scan", OPT_SRC_AUX = "Auctionator",
+    TIP_SRC = "Woher Fieldkit die Auktionshaus-Preise nimmt. Automatisch: Fieldkits eigener Scan oder Auctionator, je nachdem welcher Preis neuer ist.",
+    AUX_MISSING = "nicht installiert",
+    OPT_AUTOSCAN = "Scannen, wenn das Auktionshaus aufgeht",
+    TIP_AUTOSCAN = "Öffnest du das Auktionshaus, scannt Fieldkit von selbst (höchstens alle 2 Stunden; das Spiel erlaubt einen Komplett-Scan alle 15 Minuten). Praktisch für einen Bankcharakter.",
+    SCAN_STATUS = "Letzter Scan: %s, %d Preise (für alle deine Charaktere auf diesem Realm und dieser Fraktion)",
+    SCAN_NONE = "Noch kein Fieldkit-Scan: im Auktionshaus oben rechts auf \"Fieldkit: Preise scannen\" klicken.",
+    SCAN_BUTTON = "Fieldkit: Preise scannen", SCAN_RUNNING = "Scanne", SCAN_WAIT = "Warte auf das Auktionshaus ...",
+    SCAN_DONE = "%d Preise gespeichert (alle deine Charaktere sehen sie).",
+    SCAN_WAIT_ALL = "Ein Komplett-Scan geht wieder in %d Minuten.",
+    SCAN_NOT_NOW = "Das Spiel erlaubt gerade keinen Komplett-Scan (einmal alle 15 Minuten).",
+    SCAN_TIP = "Liest jede Auktion einmal und merkt sich den billigsten Stückpreis, für alle deine Charaktere auf diesem Realm und dieser Fraktion.",
+    SCAN_LAST = "Letzter Scan: %s, %d Preise",
+    SEC_GENERAL = "Allgemein", SEC_GATHERING = "Sammeln",
     TAB_OVERVIEW = "Übersicht", TAB_USEFUL = "Nützlich", TAB_LEARN = "Lernen", TAB_GOLD = "Gold",
     OV_PROFS = "Berufe", OV_GATHER = "(Sammeln)", OV_CAP = "Skill-Grenze erreicht, ab zum Lehrer",
     OV_KNOWN = "%d Rezepte bekannt", OV_NONE_READ = "Noch keine Rezepte bekannt",
@@ -484,8 +515,8 @@ local WDE = {
     TT_PROFIT_AH = "Mit AH-Preisen für alle Materialien", TT_MATS = "Materialien",
     STAR_TIP_ON = "Auf der Sammelliste. Klick: herunternehmen.",
     OPT_PROFITBOX = "Gewinn-Schublade am Berufsfenster",
-    BOX_SELL = "Verkauf", BOX_MATS = "Material", BOX_NOPRICE = "Auctionator hat dafür noch keinen Preis.",
-    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien. Braucht Auctionator-Preise.",
+    BOX_SELL = "Verkauf", BOX_MATS = "Material", BOX_NOPRICE = "Noch kein Auktionshaus-Preis dafür.",
+    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien. Braucht Preise aus einem Scan (Fieldkit oder Auctionator).",
     STAR_TIP_OFF = "Klick: auf die Sammelliste setzen.",
 }
 for k, v in pairs(W) do L[k] = v end

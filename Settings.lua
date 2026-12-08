@@ -315,8 +315,12 @@ local noProfs, noGather
 local gatherRows = {} -- per gathering profession: { title, checks }
 local GATHER_KEYS = { "herbalism", "skinning", "mining" }
 
+-- 8 Dec 2026: landscape, two columns (left: general, right: gathering)
+local COL_W = 410
+local curCol = 1
+local bottomBar
 local function Add(widget, height, show, x)
-    items[#items + 1] = { w = widget, h = height, show = show, x = x or 0 }
+    items[#items + 1] = { w = widget, h = height, show = show, x = x or 0, col = curCol }
     return widget
 end
 
@@ -367,40 +371,132 @@ local function Needs(b, label, has, missing, toggle)
 end
 
 local function Layout()
-    local y = -36
+    local ys = { -36, -36 }
     for _, it in ipairs(items) do
         local show = not it.show or it.show()
         it.w:ClearAllPoints()
         if show then
-            it.w:SetPoint("TOPLEFT", win, "TOPLEFT", it.x, y)
+            local c = it.col or 1
+            it.w:SetPoint("TOPLEFT", win, "TOPLEFT", (c - 1) * COL_W + it.x, ys[c])
             it.w:Show()
-            y = y - it.h
+            ys[c] = ys[c] - it.h
         else
             it.w:Hide()
         end
     end
-    win:SetHeight(-y + 10)
+    local y = math.min(ys[1], ys[2]) - 6
+    if bottomBar then
+        bottomBar:ClearAllPoints()
+        bottomBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y)
+        bottomBar:Show()
+        y = y - 64
+    end
+    win:SetHeight(-y + 6)
 end
 
 local function Build()
-    win = Window("FieldkitSettings", 400, 600, "Fieldkit [Forever] " .. Version())
+    win = Window("FieldkitSettings", COL_W * 2 + 10, 600, "Fieldkit [Forever] " .. Version())
+    -- a thin line between the two columns
+    local sep = win:CreateTexture(nil, "ARTWORK")
+    sep:SetPoint("TOPLEFT", win, "TOPLEFT", COL_W + 2, -40)
+    sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", COL_W + 2, 70)
+    sep:SetWidth(1)
+    sep:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 0.8)
     local function Chk(label, get, set, tip, wide)
         local b = Check(win, label, 0, 0, get, set, tip)
         if wide then b:SetWidth(360) end
         return b
     end
 
+    curCol = 1
     -- Window
     Section(L.SEC_WINDOW)
     Pair(Chk(L.OPT_AUTO, function() return S().autoOpen end, function(v) S().autoOpen = v end, L.TIP_AUTO, true))
+    Pair(Chk(L.OPT_FK, function() return S().showFK end, function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK),
+        Chk(L.OPT_MM, function() return S().minimap end, function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM))
+
     Pair(Chk(L.OPT_PROFITBOX, function() return S().profitBox ~= false end, function(v)
         S().profitBox = v
         local b = _G.FieldkitProfitBox
         if b and not v then b:Hide() end
     end, L.TIP_PROFITBOX, true))
-    Pair(Chk(L.OPT_FK, function() return S().showFK end, function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK),
-        Chk(L.OPT_MM, function() return S().minimap end, function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM))
 
+    -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
+    Section(L.SEC_PRICES)
+    local src = {}
+    local function Src(value, label)
+        local b = Chk(label, function() return (S().priceSource or "auto") == value end,
+            function() end, L.TIP_SRC)
+        b:SetScript("OnClick", function()
+            S().priceSource = value
+            for _, x in ipairs(src) do x.Update() end
+            C().RefreshMain()
+        end)
+        src[#src + 1] = b
+        return b
+    end
+    local sAuto, sFk = Src("auto", L.OPT_SRC_AUTO), Src("fieldkit", L.OPT_SRC_FK)
+    local sAux = Src("auctionator", L.OPT_SRC_AUX)
+    Needs(sAux, L.OPT_SRC_AUX, function() return ns.Prices and ns.Prices.HasAuctionator() end, L.AUX_MISSING, function()
+        S().priceSource = "auctionator"
+        for _, x in ipairs(src) do x.Update() end
+        C().RefreshMain()
+    end)
+    Pair(sAuto, sFk)
+    Pair(sAux, Chk(L.OPT_AUTOSCAN, function() return S().autoScan == true end, function(v) S().autoScan = v end, L.TIP_AUTOSCAN))
+    do
+        local holder = CreateFrame("Frame", nil, win)
+        holder:SetSize(380, 30)
+        local st = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        st:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
+        st:SetWidth(364)
+        st:SetJustifyH("LEFT")
+        st:SetTextColor(0.6, 0.75, 0.9)
+        holder.Update = function()
+            local t, n = ns.Prices and ns.Prices.Status()
+            st:SetText(t and L.SCAN_STATUS:format(date("%d.%m. %H:%M", t), n) or L.SCAN_NONE)
+        end
+        checks[#checks + 1] = holder
+        Add(holder, 32)
+    end
+
+    -- Learning
+    Section(L.SEC_LEARN)
+    Pair(Chk(L.OPT_TRAINER, function() return S().trainerNote end, function(v) S().trainerNote = v end, L.TIP_TRAINER, true))
+    Add(Slider(win, L.OPT_SOON, 18, 0, 364, 5, 50,
+        function() return S().soon or 25 end,
+        function(v) S().soon = v; C().RefreshMain() end,
+        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON), 44, nil, 18)
+
+    -- Guide: Fieldkit's arrow, sounds, TomTom, units, size
+    Section(L.SEC_GUIDE)
+    Pair(Chk(L.OPT_ARROW, function() return S().arrow ~= false end,
+            function(v)
+                S().arrow = v
+                if not v and ns.Arrow then ns.Arrow.Clear() end
+                if ns.Arrow then ns.Arrow.SetMovable(win:IsShown()) end
+            end, L.TIP_ARROW),
+        Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
+            function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
+    local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
+    Needs(tt, L.OPT_TOMTOM, TomTomInstalled, L.TOMTOM_MISSING, function() S().tomtom = not (S().tomtom ~= false) end)
+    Pair(tt)
+    Pair(Chk(L.OPT_CITIES, function() return S().gatherCities == true end,
+        function(v) S().gatherCities = v end, L.TIP_CITIES, true))
+    -- units: two checks that act like radio buttons
+    local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
+        function() S().units = "m" end, L.TIP_UNITS)
+    local yards = Chk(L.OPT_YARDS, function() return S().units ~= "m" end,
+        function() S().units = "yd" end, L.TIP_UNITS)
+    meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
+    yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
+    Pair(meter, yards)
+    Add(Slider(win, L.OPT_ARROWSIZE, 18, 0, 364, 50, 200,
+        function() return S().arrowSize or 100 end,
+        function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
+        function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 18)
+
+    curCol = 2
     -- Gathering list
     Section(L.SEC_LIST)
     Pair(Chk(L.OPT_LIST, function() return S().gatherShow end, function(v) ns.Gather.Toggle(v) end, L.TIP_LIST),
@@ -505,42 +601,6 @@ local function Build()
         end
     end
 
-    -- Guide: Fieldkit's arrow, sounds, TomTom, units, size
-    Section(L.SEC_GUIDE)
-    Pair(Chk(L.OPT_ARROW, function() return S().arrow ~= false end,
-            function(v)
-                S().arrow = v
-                if not v and ns.Arrow then ns.Arrow.Clear() end
-                if ns.Arrow then ns.Arrow.SetMovable(win:IsShown()) end
-            end, L.TIP_ARROW),
-        Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
-            function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
-    local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
-    Needs(tt, L.OPT_TOMTOM, TomTomInstalled, L.TOMTOM_MISSING, function() S().tomtom = not (S().tomtom ~= false) end)
-    Pair(tt)
-    Pair(Chk(L.OPT_CITIES, function() return S().gatherCities == true end,
-        function(v) S().gatherCities = v end, L.TIP_CITIES, true))
-    -- units: two checks that act like radio buttons
-    local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
-        function() S().units = "m" end, L.TIP_UNITS)
-    local yards = Chk(L.OPT_YARDS, function() return S().units ~= "m" end,
-        function() S().units = "yd" end, L.TIP_UNITS)
-    meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
-    yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
-    Pair(meter, yards)
-    Add(Slider(win, L.OPT_ARROWSIZE, 18, 0, 364, 50, 200,
-        function() return S().arrowSize or 100 end,
-        function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
-        function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 18)
-
-    -- Learning
-    Section(L.SEC_LEARN)
-    Pair(Chk(L.OPT_TRAINER, function() return S().trainerNote end, function(v) S().trainerNote = v end, L.TIP_TRAINER, true))
-    Add(Slider(win, L.OPT_SOON, 18, 0, 364, 5, 50,
-        function() return S().soon or 25 end,
-        function(v) S().soon = v; C().RefreshMain() end,
-        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON), 44, nil, 18)
-
     -- Buttons and credit
     local bottom = CreateFrame("Frame", nil, win)
     bottom:SetSize(400, 50)
@@ -561,7 +621,8 @@ local function Build()
     credit:SetPoint("TOPRIGHT", -18, -36)
     credit:SetJustifyH("LEFT")
     credit:SetText(L.CREDIT)
-    Add(bottom, 64)
+    bottom:SetWidth(COL_W * 2 + 10)
+    bottomBar = bottom
 
     win:SetScript("OnShow", function()
         ns.SettingsRefresh()

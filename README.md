@@ -10,7 +10,7 @@ Fieldkit works on its own. Two addons add to it if you have them:
 
 - **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
-- **Auctionator**: prices for the Gold tab (a scan by any of your characters counts).
+- **Auctionator**: optional second price source (settings: automatic, Fieldkit scan or Auctionator).
 
 ## Commands
 
@@ -28,6 +28,8 @@ Fieldkit works on its own. Two addons add to it if you have them:
 ## Version 0.6.0 (in progress)
 
 - New: **Fieldkit's own recipe database** (RecipeData.lua): all 2,494 recipes of every profession with materials, product, skill colours, recipe item and where it comes from (trainer, vendor with price and limited stock, drops with chance, quests, objects). Fieldkit now knows every recipe your character has learned without opening the profession window, and the skill colour follows your skill.
+- New: **own auction house scan.** At the auction house a button "Fieldkit: scan prices" (top right) reads every auction once and keeps the cheapest price per piece, account-wide for this realm and faction: a bank character scans, all your characters see the prices. Optional: scan by itself when the auction house opens (at most every 2 hours). Settings "Prices": automatic (the newer price), Fieldkit scan or Auctionator. Fieldkit no longer needs Auctionator.
+- New: **settings window rebuilt** in landscape with two columns: left General (window, prices, learning, guide), right Gathering (gathering list, professions in the list, gatherers).
 - New: **profit drawer at the profession window.** A drawer under the recipe page in Blizzard's frame style, sliding out when you pick a recipe: product icon and name, the profit in big numbers with coin icons, sells for (after the 5 % AH cut), materials (what you gather yourself is free), stack price, and a bar of what the materials eat from the sale. Point at it for every material. Also for recipes you have not learned yet. Switch in the settings under Window. The Gold tab stays as the ranking, now one line per recipe.
 - New: **German window texts.** Tabs (Übersicht, Nützlich, Lernen, Gold), help lines, Learn next and the tooltips follow the game language.
 - New: **skill colour bar** under each recipe in "Useful now" and "Learn next": orange, yellow, green and grey ranges, the white line is your skill.
@@ -37,7 +39,7 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - Better: tooltips show label and value in two columns (learn skill, cost, skill-up values; sells for, after AH cut, stack, profit).
 - New in the Gold tab: **stack prices.** Leather, herbs, ore and everything else that stacks shows the price per piece and per full stack in one column, for example 39c/7s80c, piece in green and stack in yellow (stack size read from the game). New block **Cloth** (Linen, Wool, Silk, Mageweave, Runecloth, Felcloth), shown for all characters and with Tailoring or First Aid selected. Crafted products show their stack price in the tooltip.
 - Changed: **minimap button** left-click opens the Fieldkit window, right-click the gathering list, shift + click the settings.
-- New file: restart the game once (a /reload is not enough).
+- New files (RecipeData.lua, Prices.lua): restart the game once (a /reload is not enough).
 - Data: ForeverDB.net (build 1.60.1.71309); Classic fallback from the CMaNGOS Classic DB (GPL-3.0) for recipe item binding, missing drop chances and where drop creatures stand.
 
 ## Version 0.5.1

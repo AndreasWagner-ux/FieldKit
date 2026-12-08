@@ -198,7 +198,7 @@ local function InitDB()
         autoOpen = true, showFK = true, minimap = true,
         gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
         trainerNote = true, matTip = true, soon = 25, tomtom = true, arrow = true, arrowSound = true,
-        profitBox = true,
+        profitBox = true, priceSource = "auto", autoScan = false,
     }
     for key, v in pairs(DEFAULTS) do
         if db.settings[key] == nil then db.settings[key] = v end
@@ -1817,7 +1817,7 @@ end
 
 ------------------------------------------------------------
 -- Gold: which recipe earns the most at the auction house (6 Dec 2026, Andreas).
--- Prices from Auctionator (its official API; the scans of any character count).
+-- Prices from Fieldkit's own scan or Auctionator (Prices.lua).
 -- Profit = AH price of the product (minus the 5 % AH cut) minus what you have to buy:
 -- materials you gather yourself cost nothing, vendor materials cost the vendor price,
 -- everything else its AH price. For comparison also the profit if every material
@@ -1826,19 +1826,19 @@ end
 local AH_CUT = 0.95
 local OLD_DAYS = 3
 
+-- 0.6.0: prices from Fieldkit's own scan or Auctionator (Prices.lua, setting "price source")
 local function AuctionPrice(id)
-    local A = Auctionator and Auctionator.API and Auctionator.API.v1
-    if not (A and A.GetAuctionPriceByItemID) then return nil end
-    local ok, p = pcall(A.GetAuctionPriceByItemID, "Fieldkit", id)
-    if ok and type(p) == "number" and p > 0 then return p end
+    if not (ns.Prices and id) then return nil end
+    local p = ns.Prices.Get(id)
+    return p
 end
 
 local function AuctionAge(id)
-    local A = Auctionator and Auctionator.API and Auctionator.API.v1
-    if not (A and A.GetAuctionAgeByItemID) then return nil end
-    local ok, d = pcall(A.GetAuctionAgeByItemID, "Fieldkit", id)
-    if ok and type(d) == "number" then return d end
+    if not (ns.Prices and id) then return nil end
+    local _, age = ns.Prices.Get(id)
+    return age
 end
+local function PricesAvailable() return ns.Prices and ns.Prices.Available() end
 
 local function VendorPrice(id)
     local seen = db and db.vendorSeen and db.vendorSeen[id]
@@ -1946,8 +1946,8 @@ end
 GoldLines = function()
     local L = ns.L or {}
     local lines = {}
-    if not (Auctionator and Auctionator.API and Auctionator.API.v1) then
-        lines[#lines + 1] = GREY .. (L.GOLD_NO_AUCTIONATOR or "Needs the addon Auctionator (with a scan at the auction house).") .. "|r"
+    if not PricesAvailable() then
+        lines[#lines + 1] = GREY .. (L.GOLD_NO_AUCTIONATOR or "No prices yet: scan once at the auction house.") .. "|r"
         return lines
     end
     lines[#lines + 1] = GREY .. (L.GOLD_HEAD or "Profit at the auction house. Own gathered materials cost nothing.") .. "|r"
@@ -1993,7 +1993,7 @@ GoldLines = function()
                     t[#t + 1] = { left = T("TT_PROFIT", "Profit"), right = (x.profit > 0 and "|cff40ff40" or "|cffff4040") .. GoldMoney(x.profit) .. "|r" }
                     t[#t + 1] = { left = T("TT_PROFIT_AH", "With AH prices for all materials"), right = "|cffb0b0b0" .. GoldMoney(x.profitAH) .. "|r" }
                     if x.unknown then t[#t + 1] = { L.GOLD_UNKNOWN or "Some materials have no price: profit too high.", 1, 0.5, 0.2, true } end
-                    if x.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(x.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+                    if x.age then t[#t + 1] = { (L.GOLD_AGE or "Price: %d days old"):format(x.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
                     t[#t + 1] = { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1, true }
                     lines[#lines + 1] = {
                         text = "   |cffffffff" .. x.r.name .. "|r",
@@ -2014,7 +2014,7 @@ GoldLines = function()
                     count = "", countWidth = 72,
                     link = r.link, recipeID = r.recipeID, name = r.name, key = key,
                     profName = pr.name, rate = { lines = {
-                        { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 },
+                        { L.GOLD_NO_AH_TIP or "No price: none were on offer at the last scan.", 1, 0.5, 0.2 },
                         { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1 },
                     } },
                 }
@@ -2069,12 +2069,12 @@ GoldLines = function()
                             t[#t + 1] = { left = T("TT_STACK", "Stack of %d"):format(stack), right = "|cffffd100" .. GoldMoney(it.ah * AH_CUT * stack):sub(2) .. "|r" }
                         end
                     else
-                        t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
+                        t[#t + 1] = { L.GOLD_NO_AH_TIP or "No price: none were on offer at the last scan.", 1, 0.5, 0.2 }
                     end
                     if not can then
                         t[#t + 1] = { (L.GOLD_FROM_SKILL_TIP or "You can gather this from skill %d (you have %d)."):format(it.skill, rank), 0.7, 0.7, 0.7 }
                     end
-                    if it.age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(it.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+                    if it.age then t[#t + 1] = { (L.GOLD_AGE or "Price: %d days old"):format(it.age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
                     local nameColor = can and "ffffff" or "b0b0b0"
                     lines[#lines + 1] = {
                         text = "   |cff" .. nameColor .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
@@ -2102,9 +2102,9 @@ GoldLines = function()
                 t[#t + 1] = { left = T("TT_AFTERCUT", "after 5 % AH cut"), right = "|cff40ff40" .. GoldMoney(ah * AH_CUT):sub(2) .. "|r" }
                 t[#t + 1] = { left = T("TT_STACK", "Stack of %d"):format(stack), right = "|cffffd100" .. GoldMoney(ah * AH_CUT * stack):sub(2) .. "|r" }
             else
-                t[#t + 1] = { L.GOLD_NO_AH_TIP or "Auctionator has no price: none were on offer at the last scan.", 1, 0.5, 0.2 }
+                t[#t + 1] = { L.GOLD_NO_AH_TIP or "No price: none were on offer at the last scan.", 1, 0.5, 0.2 }
             end
-            if age then t[#t + 1] = { (L.GOLD_AGE or "Auctionator price: %d days old"):format(age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
+            if age then t[#t + 1] = { (L.GOLD_AGE or "Price: %d days old"):format(age), old and 1 or 0.6, old and 0.5 or 0.6, old and 0.2 or 0.6 } end
             lines[#lines + 1] = {
                 text = "   |cffffffff" .. name .. "|r" .. (second and ("\n      |cff8a8a8a" .. second .. "|r") or ""),
                 count = ah and PieceStack(ah * AH_CUT, stack, old) or "", countColor = old and "808080" or "40ff40", countWidth = 100,
@@ -2242,7 +2242,7 @@ local function MakeBox()
         GameTooltip:AddDoubleLine(T("TT_PROFIT", "Profit"), (x.profit < 0 and "-" or "") .. Coins(x.profit), 1, 0.82, 0, x.profit > 0 and 0.25 or 1, x.profit > 0 and 1 or 0.25, 0.25)
         GameTooltip:AddDoubleLine(T("TT_PROFIT_AH", "With AH prices for all materials"), (x.profitAH < 0 and "-" or "") .. Coins(x.profitAH), 1, 0.82, 0, 0.8, 0.8, 0.8)
         if x.unknown then GameTooltip:AddLine((ns.L and ns.L.GOLD_UNKNOWN) or "Some materials have no price.", 1, 0.5, 0.2, true) end
-        if x.age then GameTooltip:AddLine(((ns.L and ns.L.GOLD_AGE) or "Auctionator price: %d days old"):format(x.age), 0.6, 0.6, 0.6) end
+        if x.age then GameTooltip:AddLine(((ns.L and ns.L.GOLD_AGE) or "Price: %d days old"):format(x.age), 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     box:SetScript("OnLeave", GameTooltip_Hide)
@@ -2269,7 +2269,7 @@ end
 
 local function ShowBox(id)
     if not (db and db.settings.profitBox ~= false) then if box then box:Hide() end return end
-    if not (Auctionator and Auctionator.API and Auctionator.API.v1) then if box then box:Hide() end return end
+    if not PricesAvailable() then if box then box:Hide() end return end
     if not MakeBox() then return end
     local r = id and RecipeForBox(id)
     if not r then box:Hide(); return end
@@ -2284,7 +2284,7 @@ local function ShowBox(id)
     box.frac = nil
     if not x then
         box.profit:SetText("|cff999999" .. ((ns.L and ns.L.GOLD_NO_AH) or "no AH price") .. "|r")
-        box.info:SetText("|cff999999" .. T("BOX_NOPRICE", "Auctionator has no price for this yet.") .. "|r")
+        box.info:SetText("|cff999999" .. T("BOX_NOPRICE", "No auction house price for this yet.") .. "|r")
         box.bar:Hide(); box.barCost:Hide()
     else
         local old = x.age and x.age > OLD_DAYS
