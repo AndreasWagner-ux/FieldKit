@@ -12,8 +12,16 @@ local function L() return ns.L or {} end
 local function DB() return ns.Core and ns.Core.DB and ns.Core.DB() end
 local function S() local d = DB(); return d and d.settings or {} end
 
+-- 8 Dec 2026: on Forever GetRealmName() came back empty (key "-Alliance"); fall back to the
+-- normalized name, then to "Forever"
+local function RealmName()
+    local r = GetRealmName and GetRealmName() or ""
+    if (not r or r == "") and GetNormalizedRealmName then r = GetNormalizedRealmName() or "" end
+    if not r or r == "" then r = "Forever" end
+    return r
+end
 local function RealmKey()
-    return (GetRealmName and GetRealmName() or "?") .. "-" .. (UnitFactionGroup and UnitFactionGroup("player") or "?")
+    return RealmName() .. "-" .. (UnitFactionGroup and UnitFactionGroup("player") or "?")
 end
 
 -- { t = time of the last full scan, n = number of prices, p = { [itemID] = copper per piece }, d = { [itemID] = time seen } }
@@ -22,6 +30,12 @@ local function Store()
     if not db then return nil end
     db.prices = db.prices or {}
     local k = RealmKey()
+    -- take over a scan saved under the empty realm name
+    local fac = UnitFactionGroup and UnitFactionGroup("player") or "?"
+    if not db.prices[k] and db.prices["-" .. fac] then
+        db.prices[k] = db.prices["-" .. fac]
+        db.prices["-" .. fac] = nil
+    end
     db.prices[k] = db.prices[k] or { t = 0, n = 0, p = {}, d = {} }
     return db.prices[k]
 end
