@@ -99,7 +99,7 @@ local L = {
     TIP_BANK = "Items in your bank count as well. The game only knows your bank after you opened it once.",
     OPT_RESOLVE = "Make intermediate items",
     TIP_RESOLVE = "If you can make a material yourself (for example bars with Smelting), the list also shows what you need for it, for example the ore.",
-    OPT_STACK = "Amount for consumables",
+    OPT_STACK = "Amount to make",
     TIP_STACK = "How many food, potions, bandages or stones the list plans for. Gear is always 1. Change single recipes with the mouse wheel in the list.",
     TIP_PROF = "Show this profession on the gathering list. The box in the list header does the same.",
     NO_PROFS = "No crafting profession found yet.",
@@ -286,7 +286,7 @@ if GetLocale() == "deDE" then
     L.TIP_BANK = "Was in deiner Bank liegt, zählt auch. Das Spiel kennt deine Bank erst, wenn du sie einmal geöffnet hast."
     L.OPT_RESOLVE = "Zwischenprodukte herstellen"
     L.TIP_RESOLVE = "Wenn du ein Material selbst herstellen kannst (zum Beispiel Barren durch Verhütten), zeigt die Liste auch, was du dafür brauchst, zum Beispiel das Erz."
-    L.OPT_STACK = "Menge bei Verbrauchsgütern"
+    L.OPT_STACK = "Anzahl herstellen"
     L.TIP_STACK = "Für wie viel Essen, Tränke, Verbände oder Steine die Liste plant. Ausrüstung ist immer 1. Einzelne Rezepte änderst du mit dem Mausrad in der Liste."
     L.TIP_PROF = "Diesen Beruf in der Sammelliste zeigen. Das Kästchen in der Kopfzeile der Liste macht dasselbe."
     L.NO_PROFS = "Noch kein Herstellungsberuf gefunden."
