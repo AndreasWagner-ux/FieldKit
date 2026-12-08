@@ -25,7 +25,23 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
-## Version 0.6.0 (in progress)
+## Version 0.6.0
+
+- New: **search and filter** in the Fieldkit window, below the tabs. The search finds recipes by name and by material ("Peacebloom" shows every recipe that needs it). Level and skill ranges. A filter menu per tab: Useful (can make now, gives skill points, makes me stronger, gathering list first), Learn (trainer, vendor, drop, quest, chest, BoE or BoP, only new in Forever), Gold (only with profit, sort by profit, profit in % or sale price). The button shows how many filters are on.
+- New: **bigger window**, as tall as the profession window, four equal tabs.
+- New: **opens with the profession window and follows it.** Clicking a profession shows "Useful" for it, the "Professions" tab at the top of the profession window shows the overview. Without a profession window every tab shows all professions.
+- New: **overview rebuilt**: Crafting and Gathering under gold headings, skill centred in its own column, a skill bar per profession (gold at the cap), one info line (recipes known, possible now, to learn now, cap reached). A click leads to Useful (gathering professions: Gold).
+- New in Useful: the number "Possible" (how many you can make from your bags) is coloured by the skill-up chance: orange for sure, yellow likely, green maybe, grey none. A green + after the name: makes you stronger now.
+- New: **foldable profession headings** in Useful, Learn and Gold (remembered per character), with a gold line under each heading.
+- New in Learn: section **"Already learned"** per profession.
+- New: **from material to recipe.** Click a recipe in Useful to open its materials (have / need, where each comes from). "your recipe >" jumps to the recipe that makes the material (also selected in the profession window), "recipe to learn >" shows where to learn it. A "Back" button returns.
+- New in Gold: view **"Cost per skill point"** (filter menu): material cost divided by the skill-up chance, cheapest first. Own gathered materials are free.
+- New: **Fishing** as a gathering profession: 26 fish and fishing materials, a block with your fish in the gathering list (switch in the settings), fish you can catch count as gathered for Cooking, fish prices in Gold with Cooking.
+- New: **Forever recipes of the gathering professions** (Herbalism, Skinning, Fishing camping recipes): in Learn with a trainer chip, in Useful, Gold and the gathering list once learned.
+- New: **welcome page** on the first start (three steps), and a "?" button in the title bar that brings it back.
+- New: **- and + buttons** for the amount in the gathering list (shift: 5 at a time).
+- New: tooltips on the tabs, search, filter, range boxes and buttons; the info window is rewritten around the tabs; empty lists say what to do next.
+- Fix: the auction house scan no longer starts over at 100 %.
 
 - New: **Fieldkit's own recipe database** (RecipeData.lua): all 2,494 recipes of every profession with materials, product, skill colours, recipe item and where it comes from (trainer, vendor with price and limited stock, drops with chance, quests, objects). Fieldkit now knows every recipe your character has learned without opening the profession window, and the skill colour follows your skill.
 - New: **own auction house scan.** At the auction house a button "Fieldkit: scan prices" (top right) reads every auction once and keeps the cheapest price per piece, account-wide for this realm and faction: a bank character scans, all your characters see the prices. Optional: scan by itself when the auction house opens (at most every 2 hours). Settings "Prices": automatic (the newer price), Fieldkit scan or Auctionator. Fieldkit no longer needs Auctionator. Without Auctionator, item tooltips get a line "Auction (Fieldkit)" with the price and how old the scan is (with Auctionator installed, its own line stays alone).
