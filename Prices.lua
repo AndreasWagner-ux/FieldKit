@@ -247,3 +247,50 @@ ev:SetScript("OnEvent", function(_, event)
         Read(num or 0, C_AuctionHouse.GetReplicateItemInfo)
     end
 end)
+
+------------------------------------------------------------
+-- Item tooltips (8 Dec 2026, Andreas): without Auctionator there is no auction line in the
+-- tooltip at all, so Fieldkit adds its own, marked as Fieldkit's and with its age.
+-- With Auctionator installed nothing is added (Auctionator shows its own line).
+------------------------------------------------------------
+local function CoinText(c)
+    c = math.floor((c or 0) + 0.5)
+    if GetCoinTextureString then
+        local ok, t = pcall(GetCoinTextureString, c)
+        if ok and t then return t end
+    end
+    local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local t = {}
+    if g > 0 then t[#t + 1] = g .. "g" end
+    if s > 0 then t[#t + 1] = s .. "s" end
+    if k > 0 or #t == 0 then t[#t + 1] = k .. "c" end
+    return table.concat(t, " ")
+end
+
+local function OnItem(tooltip)
+    if P.HasAuctionator() then return end
+    if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+    if tooltip.fieldkitPrice or not tooltip.GetItem then return end
+    local _, link = tooltip:GetItem()
+    local id = link and tonumber(link:match("item:(%d+)"))
+    local p, age = Own(id)
+    if not p then return end
+    tooltip.fieldkitPrice = true
+    local when = (age == 0 and (L().AGE_TODAY or "today"))
+        or (age == 1 and (L().AGE_YESTERDAY or "yesterday"))
+        or (L().AGE_DAYS or "%d days ago"):format(age or 0)
+    tooltip:AddDoubleLine((L().TIP_AH or "Auction (Fieldkit)"), CoinText(p), 1, 0.82, 0, 1, 1, 1)
+    tooltip:AddLine("  " .. (L().TIP_AH_NOTE or "Fieldkit scan, %s"):format(when), 0.6, 0.6, 0.6)
+    tooltip:Show()
+end
+
+do
+    if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnItem)
+    else
+        GameTooltip:HookScript("OnTooltipSetItem", OnItem)
+        if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", OnItem) end
+    end
+    GameTooltip:HookScript("OnTooltipCleared", function(self) self.fieldkitPrice = nil end)
+    if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipCleared", function(self) self.fieldkitPrice = nil end) end
+end
