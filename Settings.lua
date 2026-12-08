@@ -453,8 +453,10 @@ local function Build()
         st:SetJustifyH("LEFT")
         st:SetTextColor(0.6, 0.75, 0.9)
         holder.Update = function()
-            local t, n = ns.Prices and ns.Prices.Status()
-            st:SetText(t and L.SCAN_STATUS:format(date("%d.%m. %H:%M", t), n) or L.SCAN_NONE)
+            -- both values: "a and f()" would keep only the first (8 Dec 2026: showed 0 prices)
+            local t, n
+            if ns.Prices then t, n = ns.Prices.Status() end
+            st:SetText(t and L.SCAN_STATUS:format(date("%d.%m. %H:%M", t), n or 0) or L.SCAN_NONE)
         end
         checks[#checks + 1] = holder
         Add(holder, 32)
