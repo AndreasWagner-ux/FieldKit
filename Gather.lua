@@ -220,7 +220,11 @@ function G.ProfKeys()
     if not char then return keys end
     for _, key in ipairs(D.ORDER) do
         local p = D.PROFS[key]
-        if p.opener and (char.profs[key] or char.recipes[key]) then keys[#keys + 1] = key end
+        -- 8 Dec 2026: gathering professions too, once they know a recipe (Forever's camping recipes)
+        local rec = char.recipes[key]
+        if (p.opener and (char.profs[key] or rec)) or (char.profs[key] and rec and rec.list and #rec.list > 0) then
+            keys[#keys + 1] = key
+        end
     end
     return keys
 end

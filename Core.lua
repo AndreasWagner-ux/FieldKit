@@ -1622,7 +1622,7 @@ local function OverviewLines()
                 local tip = {}
                 local info = {}
                 local st = f.OvStats and f.OvStats(key, pr) or {}
-                if not gather then
+                if not gather or (st.known or 0) > 0 then
                     info[#info + 1] = T("OV_KNOWN", "%d recipes known"):format(st.known or 0)
                     if (st.make or 0) > 0 then info[#info + 1] = "|cff40ff40" .. T("OV_MAKE", "%d possible now"):format(st.make) .. "|r" end
                 end
@@ -2418,6 +2418,24 @@ local function DataEntry(key, spell, e, pname, rank, max, fac)
     local learnAt = e[9] or 1
     local icon = ProfIcon(key)
     local chips, sides, mine = DataChips(e, fac, icon, pname)
+    -- taught by a trainer, but not in the trainer data (Forever's camping recipes of
+    -- gathering professions, 8 Dec 2026): a trainer chip with this profession's trainers
+    if (e[14] or ""):find("T", 1, true) and TD and TD.profs[key] then
+        local ids = {}
+        for _, t in ipairs(TD.profs[key].trainers or {}) do
+            local info = TD.trainers[t[1]]
+            if info and (info[5] == fac or info[5] == "B") then ids[#ids + 1] = info[6] and t[1] or -t[1] end
+        end
+        local pick, total = PickTrainers(ids, 4)
+        if #pick > 0 then
+            local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
+            for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
+            if total > #pick then tl[#tl + 1] = { "  " .. T("MORE", "and %d more"):format(total - #pick), 0.6, 0.6, 0.6 } end
+            pick[1].way.prof = pname; pick[1].way.icon = icon
+            table.insert(chips, 1, { kind = "T", label = T("CHIP_TRAINER", "Trainer") .. ": " .. ZoneName(pick[1].way.map), lines = tl, way = pick[1].way })
+            mine = true
+        end
+    end
     if not mine or #chips == 0 then return nil end
     local lines = {
         { left = T("LEARN_AT", "Learn at skill"), right = tostring(learnAt) },
@@ -2551,11 +2569,14 @@ LearnLines = function()
             -- vendors, drops and quests (0.6.0): many recipes, so in their own section that
             -- opens with a click (closed by default)
             local others = {}
+            local noTrainerList = not (data and data.recipes and #data.recipes > 0)
             for spell, e in pairs(RDP[key] or {}) do
                 -- only what still gives skill points well (yellow or better): otherwise every old
                 -- drop recipe below your skill would be listed
-                if not fromTrainer[spell] and (e[9] or 1) <= rank + Soon() and (not e[6] or e[6] > rank)
-                    and not e[14]:find("A", 1, true) and not e[14]:find("T", 1, true)
+                -- trainer recipes come from the trainer data; only where it has none (gathering
+                -- professions with Forever's own recipes) they are listed here
+                if not fromTrainer[spell] and (e[9] or 1) <= rank + Soon() and (noTrainerList or not e[6] or e[6] > rank)
+                    and not e[14]:find("A", 1, true) and (noTrainerList or not e[14]:find("T", 1, true))
                     and MineCheap(e, fac) and not Known(key, spell) then
                     local link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil
                     if Keep(SpellName(spell) or e[1], e[11] and MatHay(e[11], true), ProdLevel(link, e), e[9] or 1)
