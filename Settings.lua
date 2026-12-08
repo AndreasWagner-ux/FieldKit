@@ -626,16 +626,23 @@ local function Build()
         noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
         Add(holder, 22, function() return #ns.Gather.ProfKeys() == 0 end)
     end
+    -- same look as the gatherers (8 Dec 2026, Andreas): name left in gold, skill right,
+    -- a full-width bar, the switch below
     for i = 1, 12 do
         local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(INNER, 34)
-        local b = Chk("", function() return false end, function() end, L.TIP_PROF)
-        b:SetParent(holder); b:ClearAllPoints(); b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+        holder:SetSize(INNER, 56)
+        local t = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
+        local rk = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        rk:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -2)
+        local bar = SkillBar(holder, INNER)
+        bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -17)
+        local b = Chk(L.OPT_PROF_BLOCK, function() return false end, function() end, L.TIP_PROF)
+        b:SetParent(holder); b:ClearAllPoints(); b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -30)
         b:SetWidth(INNER)
-        b.bar = SkillBar(holder, INNER - 36)
-        b.bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 36, -23)
+        b.title, b.rank, b.bar = t, rk, bar
         profChecks[i] = b
-        Add(holder, 34, function() return ns.Gather.ProfKeys()[i] ~= nil end)
+        Add(holder, 58, function() return ns.Gather.ProfKeys()[i] ~= nil end)
     end
 
     -- Gatherers: herbalism, skinning, mining (only those you know)
@@ -758,9 +765,9 @@ function ns.SettingsRefresh()
         local key = keys[i]
         if key then
             local pr = ns.Core.Char().profs[key]
-            b.text:SetText((pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
-                .. (pr and ("  |cffb0b0b0" .. (pr.rank or 0) .. " / " .. (pr.max or 0) .. "|r") or ""))
-            if b.bar then b.bar.Set(pr and pr.rank, pr and pr.max) end
+            b.title:SetText(pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
+            b.rank:SetText(pr and ((pr.rank or 0) .. " / " .. (pr.max or 0)) or "")
+            b.bar.Set(pr and pr.rank, pr and pr.max)
             b.get = function() return not off[key] end
             b:SetScript("OnClick", function()
                 off[key] = (not off[key]) or nil

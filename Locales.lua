@@ -71,7 +71,7 @@ local L = {
     SETTINGS = "Settings",
     SEC_WINDOW = "General",
     SEC_LIST = "Gathering list",
-    SEC_PROFS = "Professions (crafting): blocks in the gathering list",
+    SEC_PROFS = "Professions (crafting)",
     SEC_HINTS = "Hints",
     SEC_GATHER = "Gatherers",
     SEC_GUIDE = "Guide",
@@ -258,7 +258,7 @@ if GetLocale() == "deDE" then
     L.SETTINGS = "Einstellungen"
     L.SEC_WINDOW = "Allgemein"
     L.SEC_LIST = "Sammelliste"
-    L.SEC_PROFS = "Berufe (Herstellen): Blöcke in der Sammelliste"
+    L.SEC_PROFS = "Berufe (Herstellen)"
     L.SEC_HINTS = "Hinweise"
     L.SEC_GATHER = "Sammler"
     L.SEC_GUIDE = "Wegweiser"
@@ -404,6 +404,7 @@ local W = {
     SCAN_LAST = "Last scan: %s, %d prices",
     SEC_GENERAL = "General", SEC_GATHERING = "Gathering",
     BADGE_ON = "Active", BADGE_OFF = "Off", BADGE_AUTO = "Automatic",
+    OPT_PROF_BLOCK = "Block in the gathering list",
     TAB_OVERVIEW = "Overview", TAB_USEFUL = "Useful now", TAB_LEARN = "Learn next", TAB_GOLD = "Gold",
     OV_PROFS = "Professions", OV_GATHER = "(gather)", OV_CAP = "Skill cap reached, visit your trainer",
     OV_KNOWN = "%d recipes known", OV_NONE_READ = "No recipes known yet",
@@ -472,6 +473,7 @@ local WDE = {
     SCAN_LAST = "Letzter Scan: %s, %d Preise",
     SEC_GENERAL = "Allgemein", SEC_GATHERING = "Sammeln",
     BADGE_ON = "Aktiv", BADGE_OFF = "Aus", BADGE_AUTO = "Automatisch",
+    OPT_PROF_BLOCK = "Block in der Sammelliste",
     TAB_OVERVIEW = "Übersicht", TAB_USEFUL = "Nützlich", TAB_LEARN = "Lernen", TAB_GOLD = "Gold",
     OV_PROFS = "Berufe", OV_GATHER = "(Sammeln)", OV_CAP = "Skill-Grenze erreicht, ab zum Lehrer",
     OV_KNOWN = "%d Rezepte bekannt", OV_NONE_READ = "Noch keine Rezepte bekannt",
