@@ -1445,6 +1445,8 @@ local function RenderLines(lines)
             local cw = e.countWidth or 34 -- wider for money (Gold tab)
             local left = e.star and 14 or 0
             row.cnt:SetWidth(cw)
+            -- Useful tab: numbers centred under the heading "possible" (8 Dec 2026)
+            row.cnt:SetJustifyH(e.countCenter and "CENTER" or "RIGHT")
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
             row:SetWidth(RW())
@@ -1680,7 +1682,8 @@ local function ProfHeader(lines, key, title, n, column)
         text = (closed and "|cffffd100+ " or "|cffffd100- ") .. title .. "|r"
             .. (closed and n and ("  " .. GREY .. "(" .. n .. ")|r") or ""),
         -- heading of the number column (8 Dec 2026: "how many can I make")
-        count = (not closed and column) or "", countColor = "999999", countWidth = column and 80 or nil,
+        count = (not closed and column) or "", countColor = "999999", countWidth = column and 64 or nil,
+        countCenter = column and true or nil,
         foldProf = key,
     }
     return not closed
@@ -1797,7 +1800,7 @@ local function UsefulLines()
                     link = x.r.link,
                     count = x.count,
                     reagentLines = x.reagentLines,
-                    countColor = color,
+                    countColor = color, countWidth = 64, countCenter = true,
                     rate = x.rate,
                     recipeID = x.r.recipeID,
                     profName = pname,
