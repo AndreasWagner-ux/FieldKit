@@ -2827,7 +2827,16 @@ local function GetHost()
     end
 end
 
-ns.HasProfHost = function() return GetHost() ~= nil end
+-- Is a single profession's recipe page open? The professions window in Forever also has a
+-- "Berufe" tab at the top that lists every profession: then the recipe page is hidden.
+local function ProfPageOpen()
+    local h = GetHost()
+    if not h then return false end
+    local page = h.CraftingPage
+    if page and not page:IsShown() then return false end
+    return true
+end
+ns.HasProfHost = ProfPageOpen
 
 -- The professions tab of the spell book (8 Dec 2026, Andreas): Fieldkit opens beside it
 -- with the overview. Names differ between clients, so every known one is tried.
@@ -3163,7 +3172,7 @@ end
 
 -- Follow the profession that is open in the Blizzard window
 local function SelectOpenProf()
-    if not GetHost() then
+    if not ProfPageOpen() then
         if f.selected then f.selected = nil; return true end
         return
     end
@@ -3196,8 +3205,8 @@ local function HookOpen()
             hookedOpen[n] = true
             h:HookScript("OnShow", function()
                 if not db then return end
-                -- opening a profession window always starts on "Useful"
-                f.tab = "useful"
+                -- opening a profession window starts on "Useful", the "Berufe" tab on the overview
+                f.tab = ProfPageOpen() and "useful" or "overview"
                 SelectOpenProf()
                 C_Timer.After(0, function() Dock(false) end)
                 FollowProf()
@@ -3207,6 +3216,26 @@ local function HookOpen()
             end)
             if n == "ProfessionsFrame" and h.SetProfessionInfo then
                 hooksecurefunc(h, "SetProfessionInfo", function() FollowProf() end)
+            end
+            -- switching between the "Berufe" tab and a profession inside the same window
+            local page = h.CraftingPage
+            if page and page.HookScript then
+                page:HookScript("OnShow", function()
+                    if not db then return end
+                    f.tab = "useful"
+                    SelectOpenProf()
+                    FollowProf()
+                    if f:IsShown() then Refresh() end
+                end)
+                page:HookScript("OnHide", function()
+                    C_Timer.After(0, function()
+                        if not db or not h:IsShown() or page:IsShown() then return end
+                        f.selected = nil
+                        f.tab = "overview"
+                        FieldkitScroll:SetVerticalScroll(0)
+                        if f:IsShown() then Refresh() end
+                    end)
+                end)
             end
         end
     end
@@ -3323,6 +3352,19 @@ SlashCmdList.FIELDKIT = function(msg)
         local on = not (char.oreArrow == true)
         if ns.Arrow then ns.Arrow.HerbMode(on, "oreArrow") else char.oreArrow = on end
         Print(on and "Ore arrow on." or "Ore arrow off.")
+    elseif msg == "tabs" then
+        -- which parts of the professions window are visible (to find the "Berufe" tab)
+        local pf = _G.ProfessionsFrame
+        if not (pf and pf:IsShown()) then Print("ProfessionsFrame is not open."); return end
+        for k, v in pairs(pf) do
+            if type(v) == "table" and type(v.IsShown) == "function" and type(k) == "string" then
+                local ok, shown = pcall(v.IsShown, v)
+                if ok and shown then Print("shown: " .. k) end
+            end
+        end
+        for _, n in ipairs({ "ProfessionsBookFrame", "SpellBookFrame", "SpellBookProfessionFrame" }) do
+            if _G[n] and _G[n]:IsShown() then Print("shown: " .. n) end
+        end
     elseif msg == "auto" then
         db.settings.autoOpen = not db.settings.autoOpen
         Print("Open with the profession window: " .. (db.settings.autoOpen and "on" or "off"))
