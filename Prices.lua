@@ -233,8 +233,12 @@ ev:SetScript("OnEvent", function(_, event)
         waitList = false
         local num = GetNumAuctionItems("list")
         Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
-    elseif event == "REPLICATE_ITEM_LIST_UPDATE" and waitList then
+    elseif event == "REPLICATE_ITEM_LIST_UPDATE" and (waitList or not scanning) then
+        -- 8 Dec 2026: also when another addon (Auctionator's full scan) asked for it: then
+        -- both read the same auctions at the same time and show the same prices
         waitList = false
+        scanning = true
+        SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
         local num = C_AuctionHouse.GetNumReplicateItems()
         Read(num or 0, C_AuctionHouse.GetReplicateItemInfo)
     end
