@@ -3170,6 +3170,8 @@ local function SelectOpenProf()
     local key = OpenProfKey()
     if key and key ~= f.selected then
         f.selected = key
+        -- a profession was clicked: show what is useful in it (8 Dec 2026, Andreas)
+        f.tab = "useful"
         FieldkitScroll:SetVerticalScroll(0)
         return true
     end
@@ -3194,6 +3196,8 @@ local function HookOpen()
             hookedOpen[n] = true
             h:HookScript("OnShow", function()
                 if not db then return end
+                -- opening a profession window always starts on "Useful"
+                f.tab = "useful"
                 SelectOpenProf()
                 C_Timer.After(0, function() Dock(false) end)
                 FollowProf()
