@@ -273,12 +273,13 @@ local function OnItem(tooltip)
     if tooltip.fieldkitPrice or not tooltip.GetItem then return end
     local _, link = tooltip:GetItem()
     local id = link and tonumber(link:match("item:(%d+)"))
-    local p, age = Own(id)
+    local p = Own(id)
     if not p then return end
     tooltip.fieldkitPrice = true
-    local when = (age == 0 and (L().AGE_TODAY or "today"))
-        or (age == 1 and (L().AGE_YESTERDAY or "yesterday"))
-        or (L().AGE_DAYS or "%d days ago"):format(age or 0)
+    -- when the price was taken: date and time of the scan (8 Dec 2026, Andreas)
+    local st = Store()
+    local t = st and st.d[id]
+    local when = t and date("%d.%m. %H:%M", t) or "?"
     -- like Blizzard's "Sell price:" line: money with coin icons (8 Dec 2026, Andreas)
     local label = (L().TIP_AH or "Auction (Fieldkit)") .. ":"
     local note = " |cff999999(" .. when .. ")|r"
