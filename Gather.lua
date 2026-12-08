@@ -241,7 +241,7 @@ local function Producers()
 end
 
 local SOURCE_ORDER = { gather = 1, vendor = 2, make = 3, ah = 4 }
-local GATHER_KEYS = { "herbalism", "skinning", "mining" }
+local GATHER_KEYS = { "herbalism", "skinning", "mining", "fishing" }
 G.GATHER_KEYS = GATHER_KEYS
 
 -- Where does a material come from, and a short hint for the line

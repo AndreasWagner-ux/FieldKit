@@ -74,6 +74,34 @@ ns.GATHER = {
     [8169] = { "skinning", 175 },   -- Thick Hide
     [8170] = { "skinning", 225 },   -- Rugged Leather
     [8171] = { "skinning", 225 },   -- Rugged Hide
+    -- Fishing (8 Dec 2026): raw fish and fishing materials. The skill is rough: it depends
+    -- on the water you fish in, not on the fish.
+    [6291] = { "fishing", 1 },    -- Raw Brilliant Smallfish
+    [6303] = { "fishing", 1 },    -- Raw Slitherskin Mackerel
+    [6317] = { "fishing", 1 },    -- Raw Loch Frenzy
+    [6289] = { "fishing", 1 },    -- Raw Longjaw Mud Snapper
+    [6361] = { "fishing", 1 },    -- Raw Rainbow Fin Albacore
+    [6522] = { "fishing", 50 },   -- Deviate Fish
+    [6308] = { "fishing", 55 },   -- Raw Bristle Whisker Catfish
+    [21071] = { "fishing", 55 },  -- Raw Sagefish
+    [6358] = { "fishing", 75 },   -- Oily Blackmouth
+    [6362] = { "fishing", 100 },  -- Raw Rockscale Cod
+    [6359] = { "fishing", 100 },  -- Firefin Snapper
+    [8365] = { "fishing", 130 },  -- Raw Mithril Head Trout
+    [4603] = { "fishing", 130 },  -- Raw Spotted Yellowtail
+    [21153] = { "fishing", 130 }, -- Raw Greater Sagefish
+    [13422] = { "fishing", 175 }, -- Stonescale Eel
+    [13754] = { "fishing", 180 }, -- Raw Glossy Mightfish
+    [13758] = { "fishing", 180 }, -- Raw Redgill
+    [13755] = { "fishing", 180 }, -- Raw Winter Squid
+    [13756] = { "fishing", 180 }, -- Raw Summer Bass
+    [8959] = { "fishing", 205 },  -- Raw Spinefin Halibut
+    [13759] = { "fishing", 205 }, -- Raw Nightfin Snapper
+    [13760] = { "fishing", 205 }, -- Raw Sunscale Salmon
+    [13888] = { "fishing", 205 }, -- Darkclaw Lobster
+    [13889] = { "fishing", 225 }, -- Raw Whitescale Salmon
+    [13893] = { "fishing", 225 }, -- Large Raw Mightfish
+    [13890] = { "fishing", 225 }, -- Raw Plated Armorfish
 }
 
 -- Items vendors sell (Fieldkit also learns more at every vendor visit)

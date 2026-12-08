@@ -2710,7 +2710,7 @@ end
 -- Crafting profession -> the gathering profession that supplies it (Gold tab shows both)
 local GOLD_FEEDS = {
     leatherworking = "skinning", alchemy = "herbalism", inscription = "herbalism",
-    blacksmithing = "mining", engineering = "mining", jewelcrafting = "mining",
+    blacksmithing = "mining", engineering = "mining", jewelcrafting = "mining", cooking = "fishing",
 }
 
 -- Stack size of an item (7 Dec 2026: leather, cloth, herbs, ore are sold in stacks of 20)
