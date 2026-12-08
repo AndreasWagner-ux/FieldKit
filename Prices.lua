@@ -96,7 +96,9 @@ end
 ------------------------------------------------------------
 local scanning, lastAll = false, 0
 local button
-local MODERN = C_AuctionHouse and C_AuctionHouse.ReplicateItems and not QueryAuctionItems
+-- Forever uses the modern auction house (8 Dec 2026: the old event AUCTION_ITEM_LIST_UPDATE
+-- does not exist there), so the modern full scan (ReplicateItems) comes first
+local MODERN = (C_AuctionHouse and C_AuctionHouse.ReplicateItems) and true or false
 
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg)
@@ -199,9 +201,10 @@ local function MakeButton(host)
 end
 
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("AUCTION_HOUSE_SHOW")
-ev:RegisterEvent("AUCTION_ITEM_LIST_UPDATE")
-if MODERN then ev:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE") end
+-- only events this client knows (an unknown event is an error)
+for _, e in ipairs({ "AUCTION_HOUSE_SHOW", MODERN and "REPLICATE_ITEM_LIST_UPDATE" or "AUCTION_ITEM_LIST_UPDATE" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
 ev:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
         local host = _G.AuctionHouseFrame or _G.AuctionFrame
