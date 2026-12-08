@@ -316,7 +316,8 @@ local items = {}    -- { widget, height, show = function() -> bool } in order
 local profChecks = {}
 local noProfs, noGather
 local gatherRows = {} -- per gathering profession: { title, checks }
-local GATHER_KEYS = { "herbalism", "skinning", "mining" }
+-- 8 Dec 2026: fishing too (name, skill and bar; it has no block in the gathering list)
+local GATHER_KEYS = { "herbalism", "skinning", "mining", "fishing" }
 
 -- 8 Dec 2026: card layout (Andreas picked "proposal 2"): two columns of cards, each card
 -- a framed panel with its title and a small status badge, one switch per row so no label
@@ -657,7 +658,7 @@ local function Build()
         noGather:SetText(L.NO_GATHER)
         Add(holder, 22, function()
             local p = C().Char().profs
-            return not (p.herbalism or p.skinning or p.mining)
+            return not (p.herbalism or p.skinning or p.mining or p.fishing)
         end)
     end
     -- minimap tracking switch (Find Herbs / Find Minerals), per character
@@ -694,8 +695,9 @@ local function Build()
         end
         checks[#checks + 1] = title
         Add(title, 32, Has)
+        -- fishing has nothing to switch: only name, skill and bar
         -- 8 Dec 2026: the switch shows the block with what you carry in the gathering list
-        local count = Chk(L.OPT_SHOWINLIST,
+        local count = key ~= "fishing" and Chk(L.OPT_SHOWINLIST,
             function() return not C().Char().gather.off["gather_" .. key] end,
             function(v)
                 C().Char().gather.off["gather_" .. key] = (not v) or nil
@@ -719,7 +721,7 @@ local function Build()
             end)
             Pair(ore, count, 24, Has, Has)
             Pair(TrackChk(key), nil, 24, Has)
-        else
+        elseif count then
             Pair(count, nil, 24, Has)
         end
     end
