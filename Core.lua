@@ -1616,6 +1616,9 @@ local CalcProfit -- set below (Gold tab and the box at the profession window)
 Refresh = function()
     if not char then return end
     f.hidden = 0
+    -- no profession window open (only the spell book's professions tab, or opened on its own):
+    -- every tab shows all professions (8 Dec 2026, Andreas)
+    if f.selected and ns.HasProfHost and not ns.HasProfHost() then f.selected = nil end
     for _, b in ipairs(tabButtons) do
         if b.id == f.tab then b:Disable() else b:Enable() end
     end
@@ -2824,6 +2827,8 @@ local function GetHost()
     end
 end
 
+ns.HasProfHost = function() return GetHost() ~= nil end
+
 -- The professions tab of the spell book (8 Dec 2026, Andreas): Fieldkit opens beside it
 -- with the overview. Names differ between clients, so every known one is tried.
 local BOOK_HOSTS = { "ProfessionsBookFrame", "SpellBookProfessionFrame" }
@@ -3158,6 +3163,10 @@ end
 
 -- Follow the profession that is open in the Blizzard window
 local function SelectOpenProf()
+    if not GetHost() then
+        if f.selected then f.selected = nil; return true end
+        return
+    end
     local key = OpenProfKey()
     if key and key ~= f.selected then
         f.selected = key
