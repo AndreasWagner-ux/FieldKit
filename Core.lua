@@ -1108,7 +1108,8 @@ UpdateFilterBar = function()
     local on = f.tab ~= "overview"
     fbar:SetShown(on)
     if not on then fmenu:Hide() end
-    local leg = db and db.settings.legend ~= false and LegendText()
+    -- 8 Dec 2026 (Andreas): the legend line was not clear, taken out
+    local leg = nil
     legend:SetText(leg or "")
     legend:SetShown(leg and true or false)
     legendLine:SetShown(leg and true or false)
@@ -1782,7 +1783,9 @@ local function UsefulLines()
                 local dat = x.r.recipeID and ns.RecipeData and ns.RecipeData.profs[key] and ns.RecipeData.profs[key][x.r.recipeID]
                 local rank = char.profs[key] and char.profs[key].rank or 0
                 lines[#lines + 1] = {
-                    text = "|cff" .. color .. x.r.name .. "|r",
+                    -- 8 Dec 2026 (Andreas): the number shows the skill-up chance in the skill colours;
+                    -- what makes you stronger gets a green + after the name
+                    text = "|cff" .. color .. x.r.name .. "|r" .. (x.rate.state == "up" and " |cff40ff40+|r" or ""),
                     star = true,
                     bar = dat and dat[5] and { dat[5], dat[6], dat[7], dat[8], rank } or nil,
                     tracked = isTracked,
@@ -1792,7 +1795,7 @@ local function UsefulLines()
                     link = x.r.link,
                     count = x.count,
                     reagentLines = x.reagentLines,
-                    countColor = COUNT_COLOR[x.rate.state] or "ffffff",
+                    countColor = color,
                     rate = x.rate,
                     recipeID = x.r.recipeID,
                     profName = pname,

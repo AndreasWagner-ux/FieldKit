@@ -484,7 +484,7 @@ legend:SetPoint("BOTTOMRIGHT", -18, 4)
 legend:SetJustifyH("LEFT")
 legend:SetWordWrap(false)
 local function UpdateLegend()
-    local on = not (C and C.Char() and Settings().legend == false)
+    local on = false -- 8 Dec 2026: legend taken out again (Andreas)
     legend:SetShown(on)
     if on then
         legend:SetText("|cff40ff40" .. L.SRC_GATHER .. "|r  |cffffd100" .. L.SRC_VENDOR .. "|r  |cff80c0ff"
