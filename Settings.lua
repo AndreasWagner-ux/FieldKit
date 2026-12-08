@@ -133,6 +133,8 @@ local function Check(parent, label, x, y, get, set, tip)
     b:SetScript("OnClick", function()
         set(not b.get())
         b.Update()
+        -- badges on the cards follow the switches
+        if ns.SettingsRefresh then ns.SettingsRefresh() end
     end)
     Tip(b, label, tip)
     checks[#checks + 1] = b
@@ -315,34 +317,81 @@ local noProfs, noGather
 local gatherRows = {} -- per gathering profession: { title, checks }
 local GATHER_KEYS = { "herbalism", "skinning", "mining" }
 
--- 8 Dec 2026: landscape, two columns (left: general, right: gathering)
-local COL_W = 410
+-- 8 Dec 2026: card layout (Andreas picked "proposal 2"): two columns of cards, each card
+-- a framed panel with its title and a small status badge, one switch per row so no label
+-- is cut off. Cards that depend on the character's professions take only the room they need.
+local COL_W = 420           -- width of a column (card width + gap)
+local CARD_W = 404          -- width of a card
+local PAD = 12              -- inner margin of a card
+local INNER = CARD_W - 2 * PAD
 local curCol = 1
 local bottomBar
+local cards = {}
+local curCard
+
 local function Add(widget, height, show, x)
-    items[#items + 1] = { w = widget, h = height, show = show, x = x or 0, col = curCol }
+    local it = { w = widget, h = height, show = show, x = x or 0 }
+    if curCard then curCard.items[#curCard.items + 1] = it end
     return widget
 end
 
--- two widgets on one row
-local function Pair(left, right, height, showLeft, showRight)
+-- one widget per row (the second one, if given, gets its own row below)
+local function Row(widget, height, show)
     local row = CreateFrame("Frame", nil, win)
-    row:SetSize(380, height or 24)
-    left:SetParent(row); left:ClearAllPoints(); left:SetPoint("TOPLEFT", row, "TOPLEFT", 18, 0)
-    if right then right:SetParent(row); right:ClearAllPoints(); right:SetPoint("TOPLEFT", row, "TOPLEFT", 210, 0) end
-    row.Update = function()
-        left:SetShown(not showLeft or showLeft())
-        if right then right:SetShown(not showRight or showRight()) end
-    end
+    row:SetSize(INNER, height or 24)
+    widget:SetParent(row); widget:ClearAllPoints(); widget:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    if widget.SetWidth and widget.text then widget:SetWidth(INNER) end
+    row.Update = function() widget:SetShown(not show or show()) end
     checks[#checks + 1] = row
-    return Add(row, height or 24, function() return (not showLeft or showLeft()) or (right and (not showRight or showRight())) end)
+    return Add(row, height or 24, show)
+end
+local function Pair(left, right, height, showLeft, showRight)
+    Row(left, height, showLeft)
+    if right then Row(right, height, showRight) end
 end
 
-local function Section(text)
-    local f = CreateFrame("Frame", nil, win)
-    f:SetSize(400, 22)
-    Heading(f, text, 0)
-    return Add(f, 26)
+-- a card: framed panel with title (and an optional badge on the right)
+local function Section(text, badge)
+    local c = { col = curCol, items = {}, badge = badge }
+    local f = CreateFrame("Frame", nil, win, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetWidth(CARD_W)
+    f:SetFrameLevel(win:GetFrameLevel() + 1)
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        f:SetBackdropColor(0.09, 0.11, 0.14, 0.95)
+        f:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+    end
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    t:SetPoint("TOPLEFT", PAD, -9)
+    t:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+    t:SetText(text)
+    -- badge: a small rounded label with a status ("Active", "Fieldkit scan", ...)
+    local bg = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    bg:SetHeight(16)
+    bg:SetPoint("TOPRIGHT", -PAD + 2, -8)
+    if bg.SetBackdrop then
+        bg:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        bg:SetBackdropColor(ACCENT[1] * 0.18, ACCENT[2] * 0.18, ACCENT[3] * 0.22, 1)
+        bg:SetBackdropBorderColor(ACCENT[1] * 0.5, ACCENT[2] * 0.5, ACCENT[3] * 0.6, 1)
+    end
+    bg.t = bg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bg.t:SetPoint("CENTER", 0, 0)
+    bg.t:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+    bg:Hide()
+    c.frame, c.badgeFrame = f, bg
+    c.Update = function()
+        local txt = c.badge and c.badge()
+        if txt and txt ~= "" then
+            bg.t:SetText(txt)
+            bg:SetWidth(math.floor(bg.t:GetStringWidth() + 14))
+            bg:Show()
+        else
+            bg:Hide()
+        end
+    end
+    cards[#cards + 1] = c
+    curCard = c
+    return c
 end
 
 local function GMLoaded()
@@ -371,40 +420,55 @@ local function Needs(b, label, has, missing, toggle)
 end
 
 local function Layout()
-    local ys = { -36, -36 }
-    for _, it in ipairs(items) do
-        local show = not it.show or it.show()
-        it.w:ClearAllPoints()
-        if show then
-            local c = it.col or 1
-            it.w:SetPoint("TOPLEFT", win, "TOPLEFT", (c - 1) * COL_W + it.x, ys[c])
-            it.w:Show()
-            ys[c] = ys[c] - it.h
+    local ys = { -38, -38 }
+    for _, c in ipairs(cards) do
+        local col = c.col or 1
+        local x0 = 10 + (col - 1) * COL_W
+        local any = false
+        for _, it in ipairs(c.items) do
+            if not it.show or it.show() then any = true break end
+        end
+        if not any and c.hideEmpty then
+            c.frame:Hide()
+            for _, it in ipairs(c.items) do it.w:Hide() end
         else
-            it.w:Hide()
+            local top = ys[col]
+            local y = top - 30
+            for _, it in ipairs(c.items) do
+                it.w:ClearAllPoints()
+                if not it.show or it.show() then
+                    it.w:SetPoint("TOPLEFT", win, "TOPLEFT", x0 + PAD + (it.x or 0), y)
+                    it.w:SetFrameLevel(c.frame:GetFrameLevel() + 2)
+                    it.w:Show()
+                    y = y - it.h
+                else
+                    it.w:Hide()
+                end
+            end
+            y = y - 6
+            c.frame:ClearAllPoints()
+            c.frame:SetPoint("TOPLEFT", win, "TOPLEFT", x0, top)
+            c.frame:SetHeight(top - y)
+            c.frame:Show()
+            if c.Update then c.Update() end
+            ys[col] = y - 10
         end
     end
-    local y = math.min(ys[1], ys[2]) - 6
+    local y = math.min(ys[1], ys[2])
     if bottomBar then
         bottomBar:ClearAllPoints()
         bottomBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y)
         bottomBar:Show()
-        y = y - 64
+        y = y - 62
     end
-    win:SetHeight(-y + 6)
+    win:SetHeight(-y + 4)
 end
 
 local function Build()
-    win = Window("FieldkitSettings", COL_W * 2 + 10, 600, "Fieldkit [Forever] " .. Version())
-    -- a thin line between the two columns
-    local sep = win:CreateTexture(nil, "ARTWORK")
-    sep:SetPoint("TOPLEFT", win, "TOPLEFT", COL_W + 2, -40)
-    sep:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", COL_W + 2, 70)
-    sep:SetWidth(1)
-    sep:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 0.8)
+    win = Window("FieldkitSettings", COL_W * 2 + 14, 600, "Fieldkit [Forever] " .. Version())
     local function Chk(label, get, set, tip, wide)
         local b = Check(win, label, 0, 0, get, set, tip)
-        if wide then b:SetWidth(360) end
+        b:SetWidth(INNER)
         return b
     end
 
@@ -422,7 +486,10 @@ local function Build()
     end, L.TIP_PROFITBOX, true))
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
-    Section(L.SEC_PRICES)
+    Section(L.SEC_PRICES, function()
+        local v = S().priceSource or "auto"
+        return v == "fieldkit" and L.OPT_SRC_FK or (v == "auctionator" and L.OPT_SRC_AUX or L.BADGE_AUTO)
+    end)
     local src = {}
     local function Src(value, label)
         local b = Chk(label, function() return (S().priceSource or "auto") == value end,
@@ -446,10 +513,10 @@ local function Build()
     Pair(sAux, Chk(L.OPT_AUTOSCAN, function() return S().autoScan == true end, function(v) S().autoScan = v end, L.TIP_AUTOSCAN))
     do
         local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(380, 30)
+        holder:SetSize(INNER, 30)
         local st = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        st:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
-        st:SetWidth(364)
+        st:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
+        st:SetWidth(INNER)
         st:SetJustifyH("LEFT")
         st:SetTextColor(0.6, 0.75, 0.9)
         holder.Update = function()
@@ -465,13 +532,13 @@ local function Build()
     -- Learning
     Section(L.SEC_LEARN)
     Pair(Chk(L.OPT_TRAINER, function() return S().trainerNote end, function(v) S().trainerNote = v end, L.TIP_TRAINER, true))
-    Add(Slider(win, L.OPT_SOON, 18, 0, 364, 5, 50,
+    Add(Slider(win, L.OPT_SOON, 0, 0, INNER, 5, 50,
         function() return S().soon or 25 end,
         function(v) S().soon = v; C().RefreshMain() end,
-        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON), 44, nil, 18)
+        function(v) return L.SKILL_POINTS:format(v) end, L.TIP_SOON), 44, nil, 0)
 
     -- Guide: Fieldkit's arrow, sounds, TomTom, units, size
-    Section(L.SEC_GUIDE)
+    Section(L.SEC_GUIDE, function() return S().arrow ~= false and L.BADGE_ON or L.BADGE_OFF end)
     Pair(Chk(L.OPT_ARROW, function() return S().arrow ~= false end,
             function(v)
                 S().arrow = v
@@ -493,24 +560,24 @@ local function Build()
     meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
     yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
     Pair(meter, yards)
-    Add(Slider(win, L.OPT_ARROWSIZE, 18, 0, 364, 50, 200,
+    Add(Slider(win, L.OPT_ARROWSIZE, 0, 0, INNER, 50, 200,
         function() return S().arrowSize or 100 end,
         function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
-        function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 18)
+        function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 0)
 
     curCol = 2
     -- Gathering list
-    Section(L.SEC_LIST)
+    Section(L.SEC_LIST, function() return S().gatherShow and L.BADGE_ON or L.BADGE_OFF end)
     Pair(Chk(L.OPT_LIST, function() return S().gatherShow end, function(v) ns.Gather.Toggle(v) end, L.TIP_LIST),
         Chk(L.OPT_COMBAT, function() return S().gatherCombat end, function(v) S().gatherCombat = v; ns.Gather.UpdateShown() end, L.TIP_COMBAT))
     Pair(Chk(L.OPT_BANK, function() return S().bank end, function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK),
         Chk(L.OPT_RESOLVE, function() return S().resolve end, function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE))
     Pair(Chk(L.OPT_SUGGEST, function() return S().suggest end, function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST),
         Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP))
-    Add(Slider(win, L.OPT_STACK, 18, 0, 364, 1, 20,
+    Add(Slider(win, L.OPT_STACK, 0, 0, INNER, 1, 20,
         function() return S().stack or 10 end,
         function(v) S().stack = v; ns.Gather.Refresh() end,
-        function(v) return tostring(v) end, L.TIP_STACK), 40, nil, 18)
+        function(v) return tostring(v) end, L.TIP_STACK), 40, nil, 0)
     -- (sliders are placed with an inset of 18)
 
     -- Professions (crafting): one block each in the gathering list
@@ -520,8 +587,8 @@ local function Build()
     noProfs:SetText(L.NO_PROFS)
     do
         local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(380, 20)
-        noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
+        holder:SetSize(INNER, 20)
+        noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
         Add(holder, 22, function() return #ns.Gather.ProfKeys() == 0 end)
     end
     for i = 1, 12, 2 do
@@ -536,9 +603,9 @@ local function Build()
     Section(L.SEC_GATHER)
     do
         local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(380, 20)
+        holder:SetSize(INNER, 20)
         noGather = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        noGather:SetPoint("TOPLEFT", holder, "TOPLEFT", 18, -2)
+        noGather:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
         noGather:SetTextColor(0.6, 0.6, 0.6)
         noGather:SetText(L.NO_GATHER)
         Add(holder, 22, function()
@@ -563,9 +630,9 @@ local function Build()
     for _, key in ipairs(GATHER_KEYS) do
         local function Has() return C().Char().profs[key] ~= nil end
         local title = CreateFrame("Frame", nil, win)
-        title:SetSize(380, 18)
+        title:SetSize(INNER, 18)
         local t = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        t:SetPoint("TOPLEFT", title, "TOPLEFT", 18, -2)
+        t:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -2)
         title.Update = function()
             local pr = C().Char().profs[key]
             if pr then t:SetText(pr.name .. "  " .. (pr.rank or 0) .. " / " .. (pr.max or 0)) end
@@ -623,7 +690,7 @@ local function Build()
     credit:SetPoint("TOPRIGHT", -18, -36)
     credit:SetJustifyH("LEFT")
     credit:SetText(L.CREDIT)
-    bottom:SetWidth(COL_W * 2 + 10)
+    bottom:SetWidth(COL_W * 2 + 14)
     bottomBar = bottom
 
     win:SetScript("OnShow", function()
