@@ -1381,6 +1381,13 @@ local function GetRow(i)
     row.hl = row:CreateTexture(nil, "HIGHLIGHT")
     row.hl:SetAllPoints()
     row.hl:SetColorTexture(1, 1, 1, 0.08)
+    -- gold line under a profession heading (8 Dec 2026)
+    row.uline = row:CreateTexture(nil, "ARTWORK")
+    row.uline:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 1)
+    row.uline:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+    row.uline:SetHeight(1)
+    row.uline:SetColorTexture(1, 0.82, 0, 0.6)
+    row.uline:Hide()
     row.star = CreateFrame("Button", nil, row)
     row.star:SetSize(11, 11)
     row.star:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
@@ -1447,6 +1454,8 @@ local function RenderLines(lines)
             row.cnt:SetWidth(cw)
             -- Useful tab: numbers centred under the heading "possible" (8 Dec 2026)
             row.cnt:SetJustifyH(e.countCenter and "CENTER" or "RIGHT")
+            -- the heading word in the same size as the profession name
+            row.cnt:SetFontObject(e.foldProf and GameFontHighlightSmall or GameFontNormal)
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
             row:SetWidth(RW())
@@ -1528,6 +1537,9 @@ local function RenderLines(lines)
             h = math.max(row.fs:GetStringHeight(), 12)
         end
         h = h + 3
+        local ul = type(e) == "table" and e.foldProf
+        if ul then h = h + 2 end
+        row.uline:SetShown(ul and true or false)
         row:SetHeight(h)
         row:Show()
         y = y + h
@@ -1682,7 +1694,7 @@ local function ProfHeader(lines, key, title, n, column)
         text = (closed and "|cffffd100+ " or "|cffffd100- ") .. title .. "|r"
             .. (closed and n and ("  " .. GREY .. "(" .. n .. ")|r") or ""),
         -- heading of the number column (8 Dec 2026: "how many can I make")
-        count = (not closed and column) or "", countColor = "999999", countWidth = column and 64 or nil,
+        count = (not closed and column) or "", countColor = "ffd100", countWidth = column and 64 or nil,
         countCenter = column and true or nil,
         foldProf = key,
     }
