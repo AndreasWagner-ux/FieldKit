@@ -1244,6 +1244,16 @@ local function RowOnClick(self, button)
         if button == "LeftButton" and Navigate then Navigate(e) end
         return
     end
+    if e.heading then return end
+    if e.ovKey then
+        local def = D.PROFS[e.ovKey]
+        f.tab = (def and def.gather) and "gold" or "useful"
+        if f.selected and f.selected ~= e.ovKey then f.selected = e.ovKey end
+        if char.foldProf then char.foldProf[e.ovKey] = nil end
+        f.jumpTo = "prof:" .. e.ovKey
+        Refresh()
+        return
+    end
     if e.fold then
         f.openOther = f.openOther or {}
         f.openOther[e.fold] = not f.openOther[e.fold] or nil
@@ -1455,7 +1465,7 @@ local function RenderLines(lines)
             -- Useful tab: numbers centred under the heading "possible" (8 Dec 2026)
             row.cnt:SetJustifyH(e.countCenter and "CENTER" or "RIGHT")
             -- the heading word in the same size as the profession name
-            row.cnt:SetFontObject(e.foldProf and GameFontHighlightSmall or GameFontNormal)
+            row.cnt:SetFontObject((e.foldProf or e.heading) and GameFontHighlightSmall or GameFontNormal)
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
             row:SetWidth(RW())
@@ -1481,6 +1491,32 @@ local function RenderLines(lines)
                 h = h + 7
             elseif row.bar then
                 row.bar:Hide()
+            end
+            -- skill bar of a profession (overview), the same as in the settings window
+            if e.progress then
+                if not row.prog then
+                    row.prog = CreateFrame("Frame", nil, row)
+                    row.prog:SetHeight(6)
+                    local bg = row.prog:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints()
+                    bg:SetColorTexture(0, 0, 0, 0.55)
+                    row.prog.fill = row.prog:CreateTexture(nil, "ARTWORK")
+                    row.prog.fill:SetPoint("TOPLEFT"); row.prog.fill:SetPoint("BOTTOMLEFT")
+                end
+                local w = RW() - 6 - cw - indent - 4
+                local rk, mx = e.progress[1] or 0, e.progress[2] or 0
+                local frac = mx > 0 and math.min(1, rk / mx) or 0
+                row.prog:SetWidth(w)
+                row.prog.fill:SetWidth(math.max(1, w * frac))
+                if mx > 0 and rk >= mx then row.prog.fill:SetColorTexture(0.95, 0.75, 0.2, 0.95)
+                else row.prog.fill:SetColorTexture(0.25, 0.75, 0.3, 0.95) end
+                row.prog.fill:SetShown(frac > 0)
+                row.prog:ClearAllPoints()
+                row.prog:SetPoint("TOPLEFT", row, "TOPLEFT", indent, -(h + 3))
+                row.prog:Show()
+                h = h + 9
+            elseif row.prog then
+                row.prog:Hide()
             end
             local n = 0
             if e.chips and #e.chips > 0 then
@@ -1533,11 +1569,12 @@ local function RenderLines(lines)
             row.star:Hide()
             row.side:Hide()
             if row.bar then row.bar:Hide() end
+            if row.prog then row.prog:Hide() end
             for k = 1, #(row.chipPool or {}) do row.chipPool[k]:Hide(); row.chipPool[k].chip = nil end
             h = math.max(row.fs:GetStringHeight(), 12)
         end
         h = h + 3
-        local ul = type(e) == "table" and e.foldProf
+        local ul = type(e) == "table" and (e.foldProf or e.heading)
         if ul then h = h + 2 end
         row.uline:SetShown(ul and true or false)
         row:SetHeight(h)
@@ -1556,27 +1593,54 @@ end
 ------------------------------------------------------------
 local GREY, GOLD = "|cff999999", "|cffffd100"
 
+-- Overview (8 Dec 2026, cleaned up like the other tabs): crafting and gathering professions
+-- under gold headings, skill centred in a column, a skill bar like in the settings window,
+-- one grey info line. A click leads to "Useful" (gathering: "Gold") for that profession.
+local RANK_BY_MAX = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
 local function OverviewLines()
-    local lines = { GOLD .. T("OV_PROFS", "Professions") .. "|r" }
+    local lines = { GREY .. T("OV_HELP", "Your professions with skill and rank. Click a profession: what it is good for.") .. "|r", " " }
     local any = false
-    for _, key in ipairs(D.ORDER) do
-        local pr = char.profs[key]
-        if pr then
-            any = true
+    for _, gather in ipairs({ false, true }) do
+        local headed = false
+        for _, key in ipairs(D.ORDER) do
+            local pr = char.profs[key]
             local p = D.PROFS[key]
-            local txt = pr.name .. "  " .. pr.rank .. " / " .. pr.max
-            if p.gather then txt = txt .. "  |cff80c0ff" .. T("OV_GATHER", "(gather)") .. "|r" end
-            lines[#lines + 1] = txt
-            if pr.max > 0 and pr.rank >= pr.max and pr.max < 300 then
-                lines[#lines + 1] = "   |cffff8040" .. T("OV_CAP", "Skill cap reached, visit your trainer") .. "|r"
-            end
-            if p.opener and key ~= "mining" then
-                local rec = char.recipes[key]
-                if rec and #rec.list > 0 then
-                    lines[#lines + 1] = "   " .. T("OV_KNOWN", "%d recipes known"):format(#rec.list)
-                else
-                    lines[#lines + 1] = "   " .. GREY .. T("OV_NONE_READ", "No recipes known yet") .. "|r"
+            if pr and p and (p.gather and true or false) == gather then
+                any = true
+                if not headed then
+                    headed = true
+                    lines[#lines + 1] = {
+                        text = GOLD .. (gather and T("OV_GATHERING", "Gathering") or T("OV_CRAFTING", "Crafting")) .. "|r",
+                        count = T("OV_COL", "Skill"), countColor = "ffd100", countWidth = 64, countCenter = true,
+                        heading = true, learn = true,
+                    }
                 end
+                local rank, max = pr.rank or 0, pr.max or 0
+                local capped = max > 0 and rank >= max and max < 300
+                local rk = RANK_BY_MAX[max]
+                local rkName = rk and ((ns.L and ns.L.RANKS and ns.L.RANKS[rk]) or rk) or nil
+                local tip = {}
+                local info = {}
+                local st = f.OvStats and f.OvStats(key, pr) or {}
+                if not gather then
+                    info[#info + 1] = T("OV_KNOWN", "%d recipes known"):format(st.known or 0)
+                    if (st.make or 0) > 0 then info[#info + 1] = "|cff40ff40" .. T("OV_MAKE", "%d possible now"):format(st.make) .. "|r" end
+                end
+                if (st.learn or 0) > 0 then info[#info + 1] = "|cffffd100" .. T("OV_LEARN", "%d to learn now"):format(st.learn) .. "|r" end
+                if capped then info[#info + 1] = "|cffff8040" .. T("OV_CAP", "Skill cap reached, visit your trainer") .. "|r" end
+                tip[#tip + 1] = { left = T("OV_COL", "Skill"), right = rank .. " / " .. max }
+                if rkName then tip[#tip + 1] = { left = T("OV_RANK", "Rank"), right = rkName } end
+                tip[#tip + 1] = { gather and T("OV_CLICK_G", "Click: what your gathered goods fetch (Gold).")
+                    or T("OV_CLICK", "Click: the useful recipes of this profession."), 0.5, 0.75, 1, true }
+                lines[#lines + 1] = {
+                    text = "|cffffffff" .. pr.name .. "|r" .. (rkName and ("  " .. GREY .. rkName .. "|r") or ""),
+                    count = rank .. "/" .. max, countColor = capped and "ff8040" or "ffffff", countWidth = 64, countCenter = true,
+                    progress = { rank, max }, ovKey = key, name = pr.name, rate = { lines = tip },
+                }
+                if #info > 0 then
+                    lines[#lines + 1] = "   " .. GREY .. table.concat(info, GREY .. "  \194\183  |r") .. "|r"
+                end
+                lines[#lines + 1] = " "
             end
         end
     end
@@ -1918,7 +1982,9 @@ Refresh = function()
     f.jumpTo, f.restoreScroll = nil, nil
     if target then
         for _, e in ipairs(lines) do
-            if type(e) == "table" and e.expand == target and e.y then y = math.max(0, e.y - 20); break end
+            if type(e) == "table" and e.y and (e.expand == target or (e.foldProf and "prof:" .. e.foldProf == target)) then
+                y = math.max(0, e.y - 4); break
+            end
         end
     end
     if y then
@@ -2091,6 +2157,24 @@ local RDN = ns.RecipeData and ns.RecipeData.npcs or {}
 
 -- items a recipe I can still learn makes: itemID -> { key, spell } (built once, data is fixed)
 local learnMap
+-- numbers for the overview: recipes known, possible now from the bags, trainer recipes to learn now
+f.OvStats = function(key, pr)
+    local st = { known = 0, make = 0, learn = 0 }
+    local rec = char.recipes[key]
+    for _, r in ipairs(rec and rec.list or {}) do
+        st.known = st.known + 1
+        if r.kind ~= "trivial" and Craftable(r) > 0 then st.make = st.make + 1 end
+    end
+    local data = TD and TD.profs[key]
+    local fac = Faction()
+    for _, r in ipairs(data and data.recipes or {}) do
+        if r[2] <= (pr.rank or 0) and #(fac == "H" and r[8] or r[7]) > 0 and not Known(key, r[1]) then
+            st.learn = st.learn + 1
+        end
+    end
+    return st
+end
+
 function ns.LearnableFor(id)
     if not learnMap then
         learnMap = {}
