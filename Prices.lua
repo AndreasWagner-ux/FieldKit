@@ -279,12 +279,23 @@ local function OnItem(tooltip)
     local when = (age == 0 and (L().AGE_TODAY or "today"))
         or (age == 1 and (L().AGE_YESTERDAY or "yesterday"))
         or (L().AGE_DAYS or "%d days ago"):format(age or 0)
-    tooltip:AddDoubleLine((L().TIP_AH or "Auction (Fieldkit)"), CoinText(p), 1, 0.82, 0, 1, 1, 1)
-    tooltip:AddLine("  " .. (L().TIP_AH_NOTE or "Fieldkit scan, %s"):format(when), 0.6, 0.6, 0.6)
+    -- like Blizzard's "Sell price:" line: money with coin icons (8 Dec 2026, Andreas)
+    local label = (L().TIP_AH or "Auction (Fieldkit)") .. ":"
+    local note = " |cff999999(" .. when .. ")|r"
+    local ok = SetTooltipMoney and pcall(SetTooltipMoney, tooltip, p, nil, label, note)
+    if not ok then
+        tooltip:AddLine(label .. " " .. CoinText(p) .. note, 1, 1, 1)
+    end
     tooltip:Show()
 end
 
 do
+    -- right below Blizzard's sell price line (other addons add their lines later)
+    if TooltipDataProcessor and TooltipDataProcessor.AddLinePostCall and Enum and Enum.TooltipDataLineType
+        and Enum.TooltipDataLineType.SellPrice then
+        pcall(TooltipDataProcessor.AddLinePostCall, Enum.TooltipDataLineType.SellPrice, function(tooltip) OnItem(tooltip) end)
+    end
+    -- items without a sell price: at the end
     if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnItem)
     else
