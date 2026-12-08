@@ -2824,6 +2824,20 @@ local function GetHost()
     end
 end
 
+-- The professions tab of the spell book (8 Dec 2026, Andreas): Fieldkit opens beside it
+-- with the overview. Names differ between clients, so every known one is tried.
+local BOOK_HOSTS = { "ProfessionsBookFrame", "SpellBookProfessionFrame" }
+local function GetBook()
+    for _, n in ipairs(BOOK_HOSTS) do
+        local h = _G[n]
+        if h and h:IsVisible() then
+            -- the spell book's professions page sits inside the spell book: dock to the book
+            if n == "SpellBookProfessionFrame" and _G.SpellBookFrame then return _G.SpellBookFrame end
+            return h
+        end
+    end
+end
+
 ------------------------------------------------------------
 -- Green dot in the Blizzard recipe list for recipes on the gathering list (0.4.1)
 -- Works with the old list (TradeSkillSkillN / CraftN buttons) and with scroll boxes.
@@ -3060,9 +3074,16 @@ end
 Dock = function(force)
     if InCombatLockdown() then return end
     local host = GetHost()
-    if not host then return end
-    EnsureToggleButton(host)
-    UpdateToggleButton()
+    if host then
+        EnsureToggleButton(host)
+        UpdateToggleButton()
+    else
+        -- only the professions tab of the spell book is open: overview of all professions
+        host = GetBook()
+        if not host then return end
+        f.selected = nil
+        f.tab = "overview"
+    end
     if not force and not db.settings.autoOpen then return end
     f.docked = true
     f:ClearAllPoints()
@@ -3076,6 +3097,8 @@ end
 local function Undock()
     if InCombatLockdown() then return end
     if f.docked then
+        -- the spell book's professions tab is still open: go back beside it (overview)
+        if GetBook() and not GetHost() and db.settings.autoOpen then Dock(true); return end
         f.docked = false
         f:Hide()
     end
@@ -3143,8 +3166,54 @@ local function SelectOpenProf()
     end
 end
 
+-- the game names the new profession a moment after the switch: look again briefly after
+local function FollowProf()
+    for _, d in ipairs({ 0, 0.15, 0.5 }) do
+        C_Timer.After(d, function()
+            if SelectOpenProf() and f:IsShown() then Refresh() end
+        end)
+    end
+end
+
+-- open right with the profession window and follow every profession switch
+-- (8 Dec 2026, Andreas: before, Fieldkit sometimes came only after a second click)
+local hookedOpen = {}
+local function HookOpen()
+    for _, n in ipairs(HOSTS) do
+        local h = _G[n]
+        if h and h.HookScript and not hookedOpen[n] then
+            hookedOpen[n] = true
+            h:HookScript("OnShow", function()
+                if not db then return end
+                SelectOpenProf()
+                C_Timer.After(0, function() Dock(false) end)
+                FollowProf()
+            end)
+            h:HookScript("OnHide", function()
+                C_Timer.After(0, function() if db and not GetHost() then Undock() end end)
+            end)
+            if n == "ProfessionsFrame" and h.SetProfessionInfo then
+                hooksecurefunc(h, "SetProfessionInfo", function() FollowProf() end)
+            end
+        end
+    end
+    for _, n in ipairs(BOOK_HOSTS) do
+        local h = _G[n]
+        if h and h.HookScript and not hookedOpen[n] then
+            hookedOpen[n] = true
+            h:HookScript("OnShow", function()
+                if db and not GetHost() then C_Timer.After(0, function() Dock(false) end) end
+            end)
+            h:HookScript("OnHide", function()
+                C_Timer.After(0, function() if db and f.docked and not GetHost() and not GetBook() then Undock() end end)
+            end)
+        end
+    end
+end
+
 local function AfterShow(scanFn)
     HookHosts()
+    HookOpen()
     scanFn()
     SelectOpenProf()
     C_Timer.After(0, function() Dock(false) end)
@@ -3154,9 +3223,10 @@ end
 ev:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then InitDB() end
-        if db then HookHosts(); HookProfitBox() end
+        if db then HookHosts(); HookOpen(); HookProfitBox() end
     elseif event == "PLAYER_LOGIN" then
         HookHosts()
+        HookOpen()
         HookProfitBox()
         BuildNameLookup()
         ScanSkills()
@@ -3191,6 +3261,7 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         or event == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
         ScanTrade()
         SelectOpenProf()
+        FollowProf()
         if f:IsShown() then Refresh() end
         if ns.ListMarks then ns.ListMarks.Update() end
     elseif event == "CRAFT_UPDATE" then
