@@ -345,6 +345,32 @@ local function Row(widget, height, show)
     checks[#checks + 1] = row
     return Add(row, height or 24, show)
 end
+-- skill bar of a profession (8 Dec 2026): dark track, fill in the colour of the progress,
+-- "68 / 150" at the right end
+local function SkillBar(parent, width)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(width, 8)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.55)
+    local fill = f:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT"); fill:SetPoint("BOTTOMLEFT")
+    local edge = f:CreateTexture(nil, "OVERLAY")
+    edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 0.6)
+    edge:SetDrawLayer("BACKGROUND", -1)
+    f.Set = function(rank, max)
+        rank, max = rank or 0, max or 0
+        local frac = max > 0 and math.min(1, rank / max) or 0
+        fill:SetWidth(math.max(1, f:GetWidth() * frac))
+        -- full = gold (visit the trainer), else green
+        if max > 0 and rank >= max then fill:SetColorTexture(0.95, 0.75, 0.2, 0.95)
+        else fill:SetColorTexture(0.25, 0.75, 0.3, 0.95) end
+        fill:SetShown(frac > 0)
+    end
+    return f
+end
+
 -- two short switches side by side on one row (e.g. meters / yards)
 local function Side(left, right, height)
     local row = CreateFrame("Frame", nil, win)
@@ -600,12 +626,16 @@ local function Build()
         noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
         Add(holder, 22, function() return #ns.Gather.ProfKeys() == 0 end)
     end
-    for i = 1, 12, 2 do
-        local l = Chk("", function() return false end, function() end, L.TIP_PROF)
-        local r = Chk("", function() return false end, function() end, L.TIP_PROF)
-        profChecks[i], profChecks[i + 1] = l, r
-        Pair(l, r, 24, function() return ns.Gather.ProfKeys()[i] ~= nil end,
-            function() return ns.Gather.ProfKeys()[i + 1] ~= nil end)
+    for i = 1, 12 do
+        local holder = CreateFrame("Frame", nil, win)
+        holder:SetSize(INNER, 34)
+        local b = Chk("", function() return false end, function() end, L.TIP_PROF)
+        b:SetParent(holder); b:ClearAllPoints(); b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+        b:SetWidth(INNER)
+        b.bar = SkillBar(holder, INNER - 36)
+        b.bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 36, -23)
+        profChecks[i] = b
+        Add(holder, 34, function() return ns.Gather.ProfKeys()[i] ~= nil end)
     end
 
     -- Gatherers: herbalism, skinning, mining (only those you know)
@@ -639,15 +669,23 @@ local function Build()
     for _, key in ipairs(GATHER_KEYS) do
         local function Has() return C().Char().profs[key] ~= nil end
         local title = CreateFrame("Frame", nil, win)
-        title:SetSize(INNER, 18)
+        title:SetSize(INNER, 30)
         local t = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         t:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -2)
+        local rk = title:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        rk:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, -2)
+        local bar = SkillBar(title, INNER)
+        bar:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -17)
         title.Update = function()
             local pr = C().Char().profs[key]
-            if pr then t:SetText(pr.name .. "  " .. (pr.rank or 0) .. " / " .. (pr.max or 0)) end
+            if pr then
+                t:SetText(pr.name)
+                rk:SetText((pr.rank or 0) .. " / " .. (pr.max or 0))
+                bar.Set(pr.rank, pr.max)
+            end
         end
         checks[#checks + 1] = title
-        Add(title, 20, Has)
+        Add(title, 32, Has)
         local count = Chk(L.OPT_COUNTGATHER,
             function() local n = C().Char().gather.noGather; return not (n and n[key]) end,
             function(v)
@@ -720,7 +758,9 @@ function ns.SettingsRefresh()
         local key = keys[i]
         if key then
             local pr = ns.Core.Char().profs[key]
-            b.text:SetText(pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
+            b.text:SetText((pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
+                .. (pr and ("  |cffb0b0b0" .. (pr.rank or 0) .. " / " .. (pr.max or 0) .. "|r") or ""))
+            if b.bar then b.bar.Set(pr and pr.rank, pr and pr.max) end
             b.get = function() return not off[key] end
             b:SetScript("OnClick", function()
                 off[key] = (not off[key]) or nil
