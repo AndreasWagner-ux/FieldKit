@@ -653,6 +653,7 @@ for i, t in ipairs(TABS) do
     b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * (tw + 4), -38)
     b:SetScript("OnClick", function()
         f.tab = t.id
+        if f.back then wipe(f.back) end
         FieldkitScroll:SetVerticalScroll(0)
         Refresh()
     end)
@@ -677,7 +678,7 @@ scroll:SetScrollChild(content)
 f.hidden = 0
 local FILTER_DEFAULT = {
     srcT = true, srcV = true, srcD = true, srcQ = true, srcO = true, boe = true, bop = true,
-    goldSort = "profit",
+    goldSort = "profit", goldView = "craft",
 }
 local function FS()
     db.settings.filter = db.settings.filter or {}
@@ -767,7 +768,7 @@ end
 local FILTER_KEYS = {
     useful = { "craftable", "skillup", "upgrade", "starsFirst" },
     learn = { "srcT", "srcV", "srcD", "srcQ", "srcO", "boe", "bop", "newOnly" },
-    gold = { "profitOnly", "goldSort" },
+    gold = { "profitOnly", "goldSort", "goldView" },
 }
 local function ActiveFilters(tab)
     local n = 0
@@ -781,6 +782,9 @@ local function ActiveFilters(tab)
 end
 
 
+-- (the bar's own helpers live in a do-block: Lua allows only 200 locals in a file)
+local search, fmenu, UpdateFilterBar
+do
 -- Search and filter bar under the tabs (8 Dec 2026, Andreas: look of ForeverRecipes)
 local SCROLL_TOP_PLAIN, SCROLL_TOP_BAR = -70, -126
 local fbar = CreateFrame("Frame", nil, f)
@@ -792,7 +796,7 @@ fline:SetPoint("BOTTOMLEFT", 2, 0); fline:SetPoint("BOTTOMRIGHT", -2, 0); fline:
 fline:SetColorTexture(1, 0.82, 0, 0.25)
 
 local searchTimer
-local search = CreateFrame("EditBox", "FieldkitSearchBox", fbar, "SearchBoxTemplate")
+search = CreateFrame("EditBox", "FieldkitSearchBox", fbar, "SearchBoxTemplate")
 search:SetPoint("TOPLEFT", fbar, "TOPLEFT", 6, -4)
 search:SetPoint("RIGHT", fbar, "RIGHT", -104, 0)
 search:SetHeight(22)
@@ -810,6 +814,15 @@ search:HookScript("OnTextChanged", function(self)
     end)
 end)
 search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+
+-- Back after jumping from a material to its recipe (plan item 12)
+local backBtn = CreateFrame("Button", nil, fbar, "UIPanelButtonTemplate")
+backBtn:SetSize(70, 22)
+backBtn:SetPoint("TOPLEFT", fbar, "TOPLEFT", 2, -4)
+backBtn:SetText(T("BACK", "Back"))
+backBtn:SetScript("OnClick", function() if f.GoBack then f.GoBack() end end)
+backBtn:Hide()
+f.back = {}
 
 local fbtn = CreateFrame("Button", nil, fbar, "UIPanelButtonTemplate")
 fbtn:SetSize(94, 22)
@@ -865,7 +878,7 @@ hiddenFs:SetPoint("RIGHT", fbar, "TOPRIGHT", -6, -46)
 hiddenFs:SetJustifyH("RIGHT")
 
 -- Filter menu: own panel (no Blizzard menu code, no taint)
-local fmenu = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+fmenu = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 fmenu:SetFrameStrata("DIALOG")
 fmenu:SetPoint("TOPLEFT", fbtn, "TOPRIGHT", 6, 4)
 fmenu:SetBackdrop({
@@ -901,6 +914,9 @@ local FILTER_MENU = {
         { id = "newOnly", l = "FLT_NEW", d = "Only new in Forever" },
     },
     gold = {
+        { head = "FLT_VIEW", d = "View" },
+        { radio = "goldView", v = "craft", l = "FLT_V_CRAFT", d = "Profit per craft" },
+        { radio = "goldView", v = "skill", l = "FLT_V_SKILL", d = "Cost per skill point" },
         { head = "FLT_SHOW", d = "Show only" },
         { id = "profitOnly", l = "FLT_PROFIT", d = "Only with profit" },
         { head = "FLT_SORTBY", d = "Sort by" },
@@ -910,7 +926,6 @@ local FILTER_MENU = {
     },
 }
 
-local UpdateFilterBar -- below
 local function MenuItem(i)
     local it = fmenu.items[i]
     if it then return it end
@@ -996,6 +1011,12 @@ UpdateFilterBar = function()
     scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 16, on and SCROLL_TOP_BAR or SCROLL_TOP_PLAIN)
     scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 16)
     if not on then return end
+    local hasBack = #f.back > 0
+    backBtn:SetShown(hasBack)
+    search:ClearAllPoints()
+    search:SetPoint("TOPLEFT", fbar, "TOPLEFT", hasBack and 82 or 6, -4)
+    search:SetPoint("RIGHT", fbar, "RIGHT", -104, 0)
+    search:SetHeight(22)
     local n = ActiveFilters(f.tab)
     fbtn:SetText(n > 0 and (T("FLT_BUTTON", "Filter") .. " (" .. n .. ")") or T("FLT_BUTTON", "Filter"))
     if fbtn:GetFontString() then
@@ -1013,6 +1034,7 @@ UpdateFilterBar = function()
     local hid = f.hidden or 0
     hiddenFs:SetText(hid > 0 and T("FLT_HIDDEN", "%d hidden by filter"):format(hid) or "")
 end
+end -- filter bar
 
 -- Rows: plain text lines, or recipe rows with a count on the right and a tooltip
 local rowPool = {}
@@ -1100,9 +1122,22 @@ local function OpenRecipeInBlizzard(e)
     return false
 end
 
+local Navigate -- set below: a material was clicked (jump to the recipe that makes it)
+
 local function RowOnClick(self, button)
     local e = self.entry
     if not e then return end
+    -- profession headers fold and unfold (8 Dec 2026)
+    if e.foldProf then
+        char.foldProf = char.foldProf or {}
+        char.foldProf[e.foldProf] = not char.foldProf[e.foldProf] or nil
+        Refresh()
+        return
+    end
+    if e.mat then
+        if button == "LeftButton" and Navigate then Navigate(e) end
+        return
+    end
     if e.fold then
         f.openOther = f.openOther or {}
         f.openOther[e.fold] = not f.openOther[e.fold] or nil
@@ -1129,8 +1164,13 @@ local function RowOnClick(self, button)
         SetWaypoint(e.way)
         return
     end
+    -- Useful tab: a click opens the materials below the recipe (and selects it in Blizzard's window)
+    if e.expand then
+        f.expanded = (f.expanded ~= e.expand) and e.expand or nil
+        Refresh()
+    end
     if InCombatLockdown() or e.learn then return end
-    if not OpenRecipeInBlizzard(e) then
+    if not OpenRecipeInBlizzard(e) and not e.expand then
         Print(T("OPEN_PROF", "Open the %s window to make %s."):format(e.profName or "?", e.name or "?"))
     end
 end
@@ -1295,6 +1335,7 @@ local function RenderLines(lines)
         local h
         if type(e) == "table" then
             row.entry = e
+            e.y = y
             local cw = e.countWidth or 34 -- wider for money (Gold tab)
             local left = e.star and 14 or 0
             row.cnt:SetWidth(cw)
@@ -1526,6 +1567,64 @@ local function IsPinned(key, name)
     return p and p[name] and true or false
 end
 
+-- Profession heading that folds with a click (8 Dec 2026, plan item 11). Returns true when open.
+local function ProfHeader(lines, key, title, n)
+    local closed = char.foldProf and char.foldProf[key]
+    lines[#lines + 1] = {
+        text = (closed and "|cffffd100+ " or "|cffffd100- ") .. title .. "|r"
+            .. (closed and n and ("  " .. GREY .. "(" .. n .. ")|r") or ""),
+        count = "", foldProf = key,
+    }
+    return not closed
+end
+
+-- items made by my own recipes: itemID -> { key, r } (material navigation, plan item 12)
+local function MyProducts()
+    local map = {}
+    for key, rec in pairs(char.recipes or {}) do
+        for _, r in ipairs(rec.list or {}) do
+            local id = LinkID(r.link)
+            if id and not map[id] then map[id] = { key = key, r = r } end
+        end
+    end
+    return map
+end
+
+-- one material line under an opened recipe
+local function MaterialLines(lines, x, key, products)
+    local Source = ns.Gather and ns.Gather.Source
+    for _, rg in ipairs(x.r.reagents or {}) do
+        local id = rg.ids and rg.ids[1]
+        if id then
+            local name = ItemName(id) or rg.name or ("item " .. id)
+            local have = BagCount(id)
+            local ok = have >= rg.need
+            local mine = products[id]
+            local learnable = not mine and ns.LearnableFor and ns.LearnableFor(id)
+            local kind = Source and Source(id) or "ah"
+            local hint
+            if mine then hint = "|cff80c0ff" .. T("MAT_MINE", "your recipe") .. " >|r"
+            elseif learnable then hint = "|cffc080ff" .. T("MAT_LEARN", "recipe to learn") .. " >|r"
+            elseif kind == "gather" then hint = "|cff40ff40" .. T("GOLD_OWN", "own") .. "|r"
+            elseif kind == "vendor" then hint = "|cffffd100" .. T("GOLD_VENDOR", "vendor") .. "|r"
+            else hint = "|cffff8040AH|r" end
+            local tip = {}
+            if mine then
+                tip[#tip + 1] = { T("MAT_TIP_MINE", "Click: jump to your recipe %s."):format(mine.r.name), 0.5, 0.75, 1, true }
+            elseif learnable then
+                tip[#tip + 1] = { T("MAT_TIP_LEARN", "Click: show where you learn the recipe for it."), 0.5, 0.75, 1, true }
+            end
+            lines[#lines + 1] = {
+                text = "        |cffd0d0d0" .. name .. "|r  " .. hint,
+                count = have .. "/" .. rg.need, countColor = ok and "40ff40" or "ff6060", countWidth = 50,
+                link = "item:" .. id, name = name, learn = true, mat = id,
+                matKey = mine and mine.key, matRecipe = mine and mine.r.name, matLearn = learnable,
+                rate = { lines = tip },
+            }
+        end
+    end
+end
+
 local function UsefulLines()
     local lines = {
         GREY .. T("USEFUL_HELP", "Number = how many you can make from your bags.") .. "|r",
@@ -1534,6 +1633,7 @@ local function UsefulLines()
     f.loading = false
     local any = false
     local tracked = TrackedSet()
+    local products = MyProducts()
     for _, key in ipairs(D.ORDER) do
         local list = (not f.selected or f.selected == key) and RatedList(key)
         if list then
@@ -1567,8 +1667,8 @@ local function UsefulLines()
                 return a.r.name < b.r.name
             end)
             local pname = char.profs[key] and char.profs[key].name or key
-            if #list > 0 then lines[#lines + 1] = GOLD .. pname .. "|r" end
-            for _, x in ipairs(list) do
+            local open = #list > 0 and ProfHeader(lines, key, pname, #list)
+            for _, x in ipairs(open and list or {}) do
                 local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
                 -- green check in front: on the gathering list (Blizzard box or pinned)
                 local isTracked = x.r.recipeID and tracked[x.r.recipeID] or false
@@ -1591,7 +1691,13 @@ local function UsefulLines()
                     rate = x.rate,
                     recipeID = x.r.recipeID,
                     profName = pname,
+                    expand = key .. "\n" .. x.r.name,
                 }
+                -- opened with a click: its materials, each one leads on (plan item 12)
+                if f.expanded == key .. "\n" .. x.r.name then
+                    lines[#lines].text = lines[#lines].text .. "  |cff808080(-)|r"
+                    MaterialLines(lines, x, key, products)
+                end
             end
             if #list > 0 then lines[#lines + 1] = " " end
         end
@@ -1613,6 +1719,54 @@ local LearnLines -- set below
 local GoldLines  -- set below
 local CalcProfit -- set below (Gold tab and the box at the profession window)
 
+local function PushState()
+    local st = { tab = f.tab, selected = f.selected, expanded = f.expanded, search = f.search,
+        scroll = FieldkitScroll:GetVerticalScroll() }
+    f.back[#f.back + 1] = st
+    if #f.back > 10 then table.remove(f.back, 1) end
+end
+
+local function SetSearch(text)
+    f.search = (text and text ~= "") and text:lower() or nil
+    search:SetText(text or "")
+end
+
+Navigate = function(e)
+    if e.matKey then
+        PushState()
+        f.tab = "useful"
+        if f.selected then f.selected = e.matKey end
+        f.expanded = e.matKey .. "\n" .. e.matRecipe
+        f.jumpTo = f.expanded
+        SetSearch(nil)
+        -- same profession open in Blizzard's window: select it there too
+        if not InCombatLockdown() and (not f.selected or f.selected == e.matKey) then
+            OpenRecipeInBlizzard({ name = e.matRecipe, recipeID = (function()
+                for _, r in ipairs(char.recipes[e.matKey] and char.recipes[e.matKey].list or {}) do
+                    if r.name == e.matRecipe then return r.recipeID end
+                end
+            end)() })
+        end
+        Refresh()
+    elseif e.matLearn then
+        PushState()
+        f.tab = "learn"
+        if f.selected then f.selected = e.matLearn.key end
+        SetSearch(e.name)
+        FieldkitScroll:SetVerticalScroll(0)
+        Refresh()
+    end
+end
+
+f.GoBack = function()
+    local st = table.remove(f.back)
+    if not st then return end
+    f.tab, f.selected, f.expanded = st.tab, st.selected, st.expanded
+    SetSearch(st.search)
+    f.restoreScroll = st.scroll
+    Refresh()
+end
+
 Refresh = function()
     if not char then return end
     f.hidden = 0
@@ -1622,14 +1776,29 @@ Refresh = function()
     for _, b in ipairs(tabButtons) do
         if b.id == f.tab then b:Disable() else b:Enable() end
     end
+    local lines
     if f.tab == "useful" then
-        RenderLines(UsefulLines())
+        lines = UsefulLines()
     elseif f.tab == "learn" then
-        RenderLines(LearnLines())
+        lines = LearnLines()
     elseif f.tab == "gold" then
-        RenderLines(GoldLines())
+        lines = GoldLines()
     else
-        RenderLines(OverviewLines())
+        lines = OverviewLines()
+    end
+    RenderLines(lines)
+    -- after a jump to a recipe: scroll it into view; after "Back": the old position
+    local target, y = f.jumpTo, f.restoreScroll
+    f.jumpTo, f.restoreScroll = nil, nil
+    if target then
+        for _, e in ipairs(lines) do
+            if type(e) == "table" and e.expand == target and e.y then y = math.max(0, e.y - 20); break end
+        end
+    end
+    if y then
+        C_Timer.After(0, function()
+            FieldkitScroll:SetVerticalScroll(math.min(y, FieldkitScroll:GetVerticalScrollRange() or 0))
+        end)
     end
     if UpdateFilterBar then UpdateFilterBar() end
     if fmenu:IsShown() and fmenu.tab ~= f.tab then fmenu.Build() end
@@ -1793,6 +1962,27 @@ end
 ------------------------------------------------------------
 local RDP = ns.RecipeData and ns.RecipeData.profs or {}
 local RDN = ns.RecipeData and ns.RecipeData.npcs or {}
+
+-- items a recipe I can still learn makes: itemID -> { key, spell } (built once, data is fixed)
+local learnMap
+function ns.LearnableFor(id)
+    if not learnMap then
+        learnMap = {}
+        for key, list in pairs(RDP) do
+            for spell, e in pairs(list) do
+                local pid = e[2]
+                if pid and pid > 0 then
+                    learnMap[pid] = learnMap[pid] or {}
+                    learnMap[pid][#learnMap[pid] + 1] = { key = key, spell = spell }
+                end
+            end
+        end
+    end
+    for _, c in ipairs(learnMap[id] or {}) do
+        if char.profs[c.key] and not Known(c.key, c.spell) then return c end
+    end
+end
+
 local RDC = ns.RecipeData and ns.RecipeData.creatures or {}
 local CONT_MAP = { [0] = 1415, [1] = 1414 } -- Eastern Kingdoms, Kalimdor
 
@@ -2124,7 +2314,7 @@ LearnLines = function()
             any = true
             local pname = pr.name or key
             local rank, max = pr.rank or 0, pr.max or 0
-            lines[#lines + 1] = GOLD .. pname .. "  " .. rank .. " / " .. max .. "|r"
+            if ProfHeader(lines, key, pname .. "  " .. rank .. " / " .. max) then
             if data then RankLines(lines, key, pr) end
             local now, soon, later = {}, {}, {}
             local function sort(e)
@@ -2203,6 +2393,43 @@ LearnLines = function()
             if #now + #soon + #later + #others == 0 then
                 lines[#lines + 1] = "   " .. GREY .. T("LEARN_NOTHING", "Nothing new in the next %d skill points."):format(Soon()) .. "|r"
             end
+            -- already learned (plan item 11): its own section, closed by default
+            local known = {}
+            local rec = char.recipes[key]
+            for _, r in ipairs(rec and rec.list or {}) do
+                local d = r.recipeID and RDP[key] and RDP[key][r.recipeID]
+                if Keep(r.name, r.reagents and MatHay(r.reagents), ProdLevel(r.link, d), d and d[9]) then
+                    known[#known + 1] = { r = r, d = d }
+                end
+            end
+            if #known > 0 then
+                local fk = "known:" .. key
+                f.openOther = f.openOther or {}
+                local kopen = f.openOther[fk] or f.search ~= nil
+                lines[#lines + 1] = {
+                    text = (kopen and "|cff80c0ff- " or "|cff80c0ff+ ") .. T("LEARN_KNOWN", "Already learned: %d"):format(#known)
+                        .. "|r  " .. GREY .. (kopen and T("FOLD_CLOSE", "(click to close)") or T("FOLD_OPEN", "(click to open)")) .. "|r",
+                    count = "", fold = fk,
+                }
+                if kopen then
+                    table.sort(known, function(a, b)
+                        local sa, sb = a.d and a.d[9] or 0, b.d and b.d[9] or 0
+                        if sa ~= sb then return sa < sb end
+                        return a.r.name < b.r.name
+                    end)
+                    for _, k in ipairs(known) do
+                        local color = D.DIFF_COLOR[k.r.kind] or "ffffff"
+                        lines[#lines + 1] = {
+                            text = "   |cff" .. color .. k.r.name .. "|r",
+                            count = k.d and k.d[9] or "", countColor = "999999",
+                            name = k.r.name, link = k.r.link, recipeID = k.r.recipeID, profName = pname,
+                            bar = k.d and k.d[5] and { k.d[5], k.d[6], k.d[7], k.d[8], rank } or nil,
+                            rate = { lines = { { T("LEARN_KNOWN_TIP", "You know this recipe. Click: open it in the profession window."), 0.5, 0.75, 1, true } } },
+                        }
+                    end
+                end
+            end
+            end -- profession open
             lines[#lines + 1] = " "
         end
     end
@@ -2341,6 +2568,86 @@ function CalcProfit(r, pid, sell)
         tip = tip, age = AuctionAge(pid) }
 end
 
+-- Chance for a skill point from one craft at this skill (Classic rule): orange always,
+-- yellow to grey falls off evenly, grey never. Without data the colour of the scan decides.
+local KIND_CHANCE = { optimal = 1, medium = 0.75, easy = 0.25, trivial = 0 }
+local function SkillChance(d, rank, kind)
+    if d and d[6] and d[8] then
+        local y, g = d[6], d[8]
+        if rank < y then return 1 end
+        if rank >= g then return 0 end
+        return (g - rank) / math.max(1, g - y)
+    end
+    return KIND_CHANCE[kind] or 0
+end
+
+-- Gold tab, view "per skill point" (plan item 13): what one skill point costs with each recipe,
+-- cheapest first. Materials you gather yourself cost nothing, so they win.
+local function SkillLines(lines)
+    local L = ns.L or {}
+    lines[#lines + 1] = GREY .. T("GOLD_SKILL_HEAD", "Cost of one skill point: materials divided by the chance. Own gathered materials cost nothing.") .. "|r"
+    local goldTracked = TrackedSet()
+    for _, key in ipairs(D.ORDER) do
+        local rec, pr = char.recipes[key], char.profs[key]
+        if rec and rec.list and #rec.list > 0 and pr and (not f.selected or f.selected == key) then
+            local rank = pr.rank or 0
+            local rows = {}
+            for _, r in ipairs(rec.list) do
+                local d = r.recipeID and RDP[key] and RDP[key][r.recipeID]
+                if r.reagents and #r.reagents > 0 then
+                    if not Keep(r.name, MatHay(r.reagents), ProdLevel(r.link, d), d and d[9]) then
+                        f.hidden = f.hidden + 1
+                    else
+                        local chance = SkillChance(d, rank, r.kind)
+                        if chance > 0 then
+                            local x = CalcProfit(r, LinkID(r.link), 0)
+                            if x then
+                                x.chance = chance
+                                x.perPoint = x.cost / chance
+                                x.d = d
+                                rows[#rows + 1] = x
+                            end
+                        end
+                    end
+                end
+            end
+            if #rows > 0 then
+                table.sort(rows, function(a, b)
+                    if a.perPoint ~= b.perPoint then return a.perPoint < b.perPoint end
+                    return a.chance > b.chance
+                end)
+                lines[#lines + 1] = " "
+                local open = ProfHeader(lines, key, pr.name .. "  " .. rank .. " / " .. (pr.max or 0), #rows)
+                for _, x in ipairs(open and rows or {}) do
+                    local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
+                    local pct = math.floor(x.chance * 100 + 0.5)
+                    local t = {
+                        { left = T("TT_CHANCE", "Chance for a skill point"), right = pct .. " %" },
+                        { left = T("TT_MATCOST", "Materials per craft"), right = x.cost > 0 and GoldMoney(x.cost):sub(2) or (L.GOLD_FREE or "free") },
+                        { left = T("TT_PERPOINT", "Per skill point"), right = "|cffffd100" .. (x.perPoint > 0 and GoldMoney(x.perPoint):sub(2) or (L.GOLD_FREE or "free")) .. "|r" },
+                        { " ", 1, 1, 1 },
+                        { T("TT_MATS", "Materials"), 1, 0.82, 0 },
+                    }
+                    for _, l in ipairs(x.tip) do t[#t + 1] = l end
+                    if x.unknown then t[#t + 1] = { L.GOLD_UNKNOWN or "Some materials have no price: profit too high.", 1, 0.5, 0.2, true } end
+                    t[#t + 1] = { L.GOLD_CLICK or "Click: open the recipe. Shift + right-click: gathering list.", 0.5, 0.75, 1, true }
+                    lines[#lines + 1] = {
+                        text = "   |cff" .. color .. x.r.name .. "|r  " .. GREY .. pct .. " %|r",
+                        count = x.perPoint > 0 and Tight(x.perPoint) or (L.GOLD_FREE or "free"),
+                        countColor = x.unknown and "ff8040" or "ffd100", countWidth = 72,
+                        link = x.r.link, recipeID = x.r.recipeID, name = x.r.name, key = key,
+                        profName = pr.name, rate = { lines = t },
+                        star = true, pinned = IsPinned(key, x.r.name),
+                        tracked = x.r.recipeID and goldTracked[x.r.recipeID] or false,
+                        bar = x.d and x.d[5] and { x.d[5], x.d[6], x.d[7], x.d[8], rank } or nil,
+                    }
+                end
+            end
+        end
+    end
+    return lines
+end
+
 GoldLines = function()
     local L = ns.L or {}
     local lines = {}
@@ -2348,6 +2655,7 @@ GoldLines = function()
         lines[#lines + 1] = GREY .. (L.GOLD_NO_AUCTIONATOR or "No prices yet: scan once at the auction house.") .. "|r"
         return lines
     end
+    if Flt("goldView") == "skill" then return SkillLines(lines) end
     lines[#lines + 1] = GREY .. (L.GOLD_HEAD or "Profit at the auction house. Own gathered materials cost nothing.") .. "|r"
     local Source = ns.Gather and ns.Gather.Source
     local goldTracked = TrackedSet()
@@ -2392,9 +2700,9 @@ GoldLines = function()
                     return a.profit > b.profit
                 end)
                 lines[#lines + 1] = " "
-                lines[#lines + 1] = "|cffffd100" .. pr.name .. "|r"
+                local open = ProfHeader(lines, key, pr.name, #rows + #noPrice)
                 headed[key] = true
-                for _, x in ipairs(rows) do
+                for _, x in ipairs(open and rows or {}) do
                     local old = x.age and x.age > OLD_DAYS
                     local color = old and "808080" or (x.profit > 0 and "40ff40" or "ff4040")
                     local t = {
@@ -2426,7 +2734,7 @@ GoldLines = function()
             end
             -- Recipes whose product has no AH price: listed after the others, in grey
             table.sort(noPrice, function(a, b) return (a.name or "") < (b.name or "") end)
-            for _, r in ipairs(noPrice) do
+            for _, r in ipairs((char.foldProf and char.foldProf[key]) and {} or noPrice) do
                 local none = L.GOLD_NO_AH or "no AH price"
                 lines[#lines + 1] = {
                     text = "   |cffb0b0b0" .. r.name .. "|r\n      |cff8a8a8a" .. none .. "|r",
@@ -2466,8 +2774,8 @@ GoldLines = function()
                     return a.id < b.id
                 end)
                 lines[#lines + 1] = " "
-                lines[#lines + 1] = "|cffffd100" .. pr.name .. "|r  " .. GREY .. (L.GOLD_GATHERED or "gathered goods, per piece") .. "|r"
-                for _, it in ipairs(items) do
+                local open = ProfHeader(lines, key, pr.name .. "|r  " .. GREY .. (L.GOLD_GATHERED or "gathered goods, per piece"), #items)
+                for _, it in ipairs(open and items or {}) do
                     local name = ItemName(it.id) or ("item " .. it.id)
                     local can = it.skill <= rank
                     local old = it.age and it.age > OLD_DAYS
@@ -2512,8 +2820,8 @@ GoldLines = function()
     -- Cloth (7 Dec 2026): what cloth fetches, per piece and per stack
     if not f.selected or CLOTH_FOR[f.selected] then
         lines[#lines + 1] = " "
-        lines[#lines + 1] = "|cffffd100" .. (L.GOLD_CLOTH or "Cloth") .. "|r  " .. GREY .. (L.GOLD_CLOTH_SUB or "loot from humanoids, per piece") .. "|r"
-        for _, id in ipairs(CLOTH) do
+        local open = ProfHeader(lines, "cloth", (L.GOLD_CLOTH or "Cloth") .. "|r  " .. GREY .. (L.GOLD_CLOTH_SUB or "loot from humanoids, per piece"), #CLOTH)
+        for _, id in ipairs(open and CLOTH or {}) do
           if not Keep(ItemName(id) or "", nil, nil, nil) then
             f.hidden = f.hidden + 1
           else
@@ -3173,11 +3481,16 @@ end
 -- Follow the profession that is open in the Blizzard window
 local function SelectOpenProf()
     if not ProfPageOpen() then
+        f.blizzKey = nil
         if f.selected then f.selected = nil; return true end
         return
     end
     local key = OpenProfKey()
-    if key and key ~= f.selected then
+    -- compared with the profession last seen in Blizzard's window, not with Fieldkit's own
+    -- choice: a jump from a material to another profession's recipe stays put
+    if key and key ~= f.blizzKey then
+        f.blizzKey = key
+        if f.back then wipe(f.back) end
         f.selected = key
         -- a profession was clicked: show what is useful in it (8 Dec 2026, Andreas)
         f.tab = "useful"
@@ -3205,6 +3518,7 @@ local function HookOpen()
             hookedOpen[n] = true
             h:HookScript("OnShow", function()
                 if not db then return end
+                f.blizzKey = nil
                 -- opening a profession window starts on "Useful", the "Berufe" tab on the overview
                 f.tab = ProfPageOpen() and "useful" or "overview"
                 SelectOpenProf()
@@ -3223,6 +3537,7 @@ local function HookOpen()
                 page:HookScript("OnShow", function()
                     if not db then return end
                     f.tab = "useful"
+                    f.blizzKey = nil
                     SelectOpenProf()
                     FollowProf()
                     if f:IsShown() then Refresh() end

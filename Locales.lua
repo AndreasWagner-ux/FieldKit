@@ -415,7 +415,7 @@ local W = {
     OV_PROFS = "Professions", OV_GATHER = "(gather)", OV_CAP = "Skill cap reached, visit your trainer",
     OV_KNOWN = "%d recipes known", OV_NONE_READ = "No recipes known yet",
     NO_PROFS_FOUND = "No professions found. Learn one at a trainer.",
-    USEFUL_HELP = "Number = how many you can make from your bags. |cff40ff40Green|r: makes you stronger now. |cffffd100Yellow|r: usable, but you can make something better. |cffff4040Red|r: no bonus right now. The bar shows the skill colours, the white line is your skill. Star: on the gathering list.",
+    USEFUL_HELP = "Number = how many you can make from your bags. |cff40ff40Green|r: makes you stronger now. |cffffd100Yellow|r: usable, but you can make something better. |cffff4040Red|r: no bonus right now. The bar shows the skill colours, the white line is your skill. Star: on the gathering list. Click a recipe: its materials.",
     USEFUL_NONE_PROF = "This profession has no recipes to make.",
     USEFUL_NONE = "No recipes known yet.",
     MAKE_NOW = "You can make %d now. In your bags:",
@@ -490,7 +490,7 @@ local WDE = {
     OV_PROFS = "Berufe", OV_GATHER = "(Sammeln)", OV_CAP = "Skill-Grenze erreicht, ab zum Lehrer",
     OV_KNOWN = "%d Rezepte bekannt", OV_NONE_READ = "Noch keine Rezepte bekannt",
     NO_PROFS_FOUND = "Keine Berufe gefunden. Lern einen bei einem Lehrer.",
-    USEFUL_HELP = "Zahl = wie viele du aus deinen Taschen herstellen kannst. |cff40ff40Grün|r: macht dich jetzt stärker. |cffffd100Gelb|r: brauchbar, aber du kannst Besseres herstellen. |cffff4040Rot|r: gerade kein Vorteil. Der Balken zeigt die Skill-Farben, der weiße Strich ist dein Skill. Stern: auf der Sammelliste.",
+    USEFUL_HELP = "Zahl = wie viele du aus deinen Taschen herstellen kannst. |cff40ff40Grün|r: macht dich jetzt stärker. |cffffd100Gelb|r: brauchbar, aber du kannst Besseres herstellen. |cffff4040Rot|r: gerade kein Vorteil. Der Balken zeigt die Skill-Farben, der weiße Strich ist dein Skill. Stern: auf der Sammelliste. Klick auf ein Rezept: seine Materialien.",
     USEFUL_NONE_PROF = "Dieser Beruf hat nichts zum Herstellen.",
     USEFUL_NONE = "Noch keine Rezepte bekannt.",
     MAKE_NOW = "Du kannst jetzt %d herstellen. In deinen Taschen:",
@@ -550,6 +550,13 @@ local FW = {
     FLT_STARS = "Gathering list first", FLT_BOE = "Tradeable (BoE)", FLT_BOP = "Bind on pickup (BoP)",
     FLT_NEW = "Only new in Forever", FLT_PROFIT = "Only with profit",
     FLT_S_PROFIT = "Profit", FLT_S_PCT = "Profit in %", FLT_S_SELL = "Sale price",
+    FLT_VIEW = "View", FLT_V_CRAFT = "Profit per craft", FLT_V_SKILL = "Cost per skill point",
+    BACK = "Back",
+    MAT_MINE = "your recipe", MAT_LEARN = "recipe to learn",
+    MAT_TIP_MINE = "Click: jump to your recipe %s.", MAT_TIP_LEARN = "Click: show where you learn the recipe for it.",
+    LEARN_KNOWN = "Already learned: %d", LEARN_KNOWN_TIP = "You know this recipe. Click: open it in the profession window.",
+    GOLD_SKILL_HEAD = "Cost of one skill point: materials divided by the chance. Own gathered materials cost nothing.",
+    TT_CHANCE = "Chance for a skill point", TT_MATCOST = "Materials per craft", TT_PERPOINT = "Per skill point",
 }
 local FWDE = {
     SEARCH_HINT = "Rezepte und Materialien suchen", FLT_BUTTON = "Filter", FLT_RESET = "Zurücksetzen",
@@ -560,6 +567,13 @@ local FWDE = {
     FLT_STARS = "Sammelliste zuerst", FLT_BOE = "Handelbar (BoE)", FLT_BOP = "Beim Aufheben gebunden (BoP)",
     FLT_NEW = "Nur neu in Forever", FLT_PROFIT = "Nur mit Gewinn",
     FLT_S_PROFIT = "Gewinn", FLT_S_PCT = "Gewinn in %", FLT_S_SELL = "Verkaufspreis",
+    FLT_VIEW = "Ansicht", FLT_V_CRAFT = "Gewinn pro Herstellung", FLT_V_SKILL = "Kosten pro Skill-Punkt",
+    BACK = "Zurück",
+    MAT_MINE = "dein Rezept", MAT_LEARN = "Rezept zum Lernen",
+    MAT_TIP_MINE = "Klick: springt zu deinem Rezept %s.", MAT_TIP_LEARN = "Klick: zeigt, wo du das Rezept dafür lernst.",
+    LEARN_KNOWN = "Schon gelernt: %d", LEARN_KNOWN_TIP = "Dieses Rezept kannst du. Klick: im Berufefenster öffnen.",
+    GOLD_SKILL_HEAD = "Kosten für einen Skill-Punkt: Material geteilt durch die Chance. Selbst Gesammeltes kostet nichts.",
+    TT_CHANCE = "Chance auf einen Skill-Punkt", TT_MATCOST = "Material pro Herstellung", TT_PERPOINT = "Pro Skill-Punkt",
 }
 for k, v in pairs(FW) do L[k] = v end
 if GetLocale() == "deDE" then
