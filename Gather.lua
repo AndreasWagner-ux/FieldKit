@@ -476,6 +476,22 @@ grip:SetScript("OnLeave", GameTooltip_Hide)
 local scroll = CreateFrame("ScrollFrame", nil, win)
 scroll:SetPoint("TOPLEFT", 6, -24)
 scroll:SetPoint("BOTTOMRIGHT", -6, 14)
+
+-- colour legend at the bottom (plan item 16, switch in the settings)
+local legend = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+legend:SetPoint("BOTTOMLEFT", 8, 4)
+legend:SetPoint("BOTTOMRIGHT", -18, 4)
+legend:SetJustifyH("LEFT")
+legend:SetWordWrap(false)
+local function UpdateLegend()
+    local on = not (C and C.Char() and Settings().legend == false)
+    legend:SetShown(on)
+    if on then
+        legend:SetText("|cff40ff40" .. L.SRC_GATHER .. "|r  |cffffd100" .. L.SRC_VENDOR .. "|r  |cff80c0ff"
+            .. L.SRC_MAKE .. "|r  |cffff8040" .. L.SRC_AH .. "|r   |cff999999" .. (L.LEG_LIST or "have / need") .. "|r")
+    end
+    scroll:SetPoint("BOTTOMRIGHT", -6, on and 20 or 14)
+end
 local content = CreateFrame("Frame", nil, scroll)
 content:SetSize(300, 10)
 scroll:SetScrollChild(content)
@@ -618,15 +634,20 @@ local function RowClick(self, button)
     end
 end
 
+-- planned amount of a target recipe (mouse wheel, or the - and + buttons: plan item 17)
+local function ChangeAmount(e, delta)
+    local t = e.target
+    local d = Data()
+    local k = RecipeKey(e.block.key, t.r.name)
+    local step = IsShiftKeyDown() and 5 or 1
+    d.amount[k] = math.max(1, math.min(200, (t.amount or 1) + delta * step))
+    G.Refresh()
+end
+
 local function RowWheel(self, delta)
     local e = self.e
     if e and e.type == "target" then
-        local t = e.target
-        local d = Data()
-        local k = RecipeKey(e.block.key, t.r.name)
-        local step = IsShiftKeyDown() and 5 or 1
-        d.amount[k] = math.max(1, math.min(200, (t.amount or 1) + delta * step))
-        G.Refresh()
+        ChangeAmount(e, delta)
         if GameTooltip:IsOwned(self) then RowEnter(self) end
     else
         scroll:GetScript("OnMouseWheel")(scroll, delta)
@@ -679,6 +700,27 @@ local function GetRow(i)
     row.cnt:SetJustifyH("RIGHT")
     row.cnt:SetWidth(52)
     row.cnt:SetPoint("RIGHT", -2, 0)
+    -- - and + for the amount of a target recipe
+    local function Step(label, delta)
+        local b = CreateFrame("Button", nil, row)
+        b:SetSize(12, ROW_H)
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.text:SetPoint("CENTER")
+        b.text:SetText(label)
+        b.text:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+        b:SetScript("OnClick", function(self) local e = self:GetParent().e; if e and e.type == "target" then ChangeAmount(e, delta) end end)
+        b:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(1, 1, 1)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(L.AMOUNT_TIP or "Amount to make. Shift + click: 5 at a time.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.text:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3]); GameTooltip:Hide() end)
+        b:Hide()
+        return b
+    end
+    row.minus = Step("-", -1)
+    row.plus = Step("+", 1)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", RowClick)
     row:SetScript("OnEnter", RowEnter)
@@ -698,6 +740,7 @@ local blocksCache = {}
 
 Render = function()
     if not C or not C.Char() then return end
+    UpdateLegend()
     local width = math.max(180, scroll:GetWidth())
     content:SetWidth(width)
     local showHint = width >= 290
@@ -747,6 +790,8 @@ Render = function()
         row.tag:SetText("")
         row.hint:SetText("")
         row.cnt:SetText("")
+        row.minus:Hide(); row.plus:Hide()
+        row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", -2, 0); row.cnt:SetWidth(52)
         if e.type == "header" then
             local b = e.block
             row.bg:Show()
@@ -774,7 +819,10 @@ Render = function()
             local mark = t.kind == "pin" and " |cff80c0ff*|r" or ""
             -- right side: how many the bags make now, then the planned amount
             local can = t.canMake or 0
-            row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+            row.plus:ClearAllPoints(); row.plus:SetPoint("RIGHT", -2, 0); row.plus:Show()
+            row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", row.plus, "LEFT", 0, 0); row.cnt:SetWidth(30)
+            row.minus:ClearAllPoints(); row.minus:SetPoint("RIGHT", row.cnt, "LEFT", 0, 0); row.minus:Show()
+            row.hint:SetPoint("RIGHT", row.minus, "LEFT", -4, 0)
             row.hint:SetWidth(76)
             row.hint:SetText("|cff" .. (can > 0 and "40ff40" or "999999") .. L.CAN_MAKE:format(can) .. "|r")
             row.name:ClearAllPoints()
@@ -840,6 +888,7 @@ Render = function()
         row:SetWidth(width)
         row.check:Hide()
         row.bg:Hide()
+        row.minus:Hide(); row.plus:Hide()
         row.tag:SetText("")
         row.hint:SetText("")
         row.cnt:SetText("")

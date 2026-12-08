@@ -245,6 +245,7 @@ local function ToggleInfo()
     end
     info:SetShown(not info:IsShown())
 end
+ns.ToggleInfo = ToggleInfo
 
 ------------------------------------------------------------
 -- Minimap button
@@ -519,6 +520,11 @@ local function Build()
         local b = _G.FieldkitProfitBox
         if b and not v then b:Hide() end
     end, L.TIP_PROFITBOX, true))
+    Pair(Chk(L.OPT_LEGEND or "Colour legend at the bottom", function() return S().legend ~= false end, function(v)
+        S().legend = v
+        C().RefreshMain()
+        ns.Gather.Refresh()
+    end, L.TIP_LEGEND, true))
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
     Section(L.SEC_PRICES, function()

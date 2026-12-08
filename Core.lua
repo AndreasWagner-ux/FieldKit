@@ -198,7 +198,7 @@ local function InitDB()
         autoOpen = true, showFK = true, minimap = true,
         gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
         trainerNote = true, matTip = true, soon = 25, tomtom = true, arrow = true, arrowSound = true,
-        profitBox = true, priceSource = "auto", autoScan = false,
+        profitBox = true, priceSource = "auto", autoScan = false, legend = true,
     }
     for key, v in pairs(DEFAULTS) do
         if db.settings[key] == nil then db.settings[key] = v end
@@ -658,6 +658,14 @@ for i, t in ipairs(TABS) do
         Refresh()
     end)
     b.id = t.id
+    b:SetMotionScriptsWhileDisabled(true)
+    b:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(t.label, 1, 1, 1)
+        GameTooltip:AddLine(T("TIP_TAB_" .. t.id, ""), 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", GameTooltip_Hide)
     tabButtons[i] = b
 end
 
@@ -832,6 +840,20 @@ fbtn.arrow:SetSize(12, 12)
 fbtn.arrow:SetPoint("RIGHT", -8, 0)
 fbtn.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
 
+-- tooltips (plan item 18)
+local function Tip(w, title, text)
+    w:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(title, 1, 1, 1)
+        GameTooltip:AddLine(text, 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    w:HookScript("OnLeave", GameTooltip_Hide)
+end
+Tip(search, T("FLT_SEARCH", "Search"), T("TIP_SEARCH", "Finds recipes by name and by material, in this tab."))
+Tip(fbtn, T("FLT_BUTTON", "Filter"), T("TIP_FILTER", "What this tab shows and in which order. The number counts the active filters."))
+Tip(backBtn, T("BACK", "Back"), T("TIP_BACK", "Back to where you were before the jump to a recipe."))
+
 -- number boxes for the ranges; empty = no limit
 local function RangeBox(key, hint, x, anchor)
     local e = CreateFrame("EditBox", nil, fbar, "InputBoxTemplate")
@@ -871,6 +893,58 @@ local skDash = fbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 skDash:SetPoint("LEFT", skMin, "RIGHT", 4, 0); skDash:SetText("-")
 local skMax = RangeBox("skMax", "300", 10, skDash)
 local rangeBoxes = { lvMin, lvMax, skMin, skMax }
+for _, e in ipairs({ lvMin, lvMax }) do Tip(e, T("FLT_LEVEL", "Level"), T("TIP_LEVEL", "Level needed to use the item made. Empty = no limit.")) end
+for _, e in ipairs({ skMin, skMax }) do Tip(e, T("FLT_SKILL", "Skill"), T("TIP_SKILL", "Skill at which you learn the recipe. Empty = no limit.")) end
+
+-- Welcome page on the first start (plan item 14)
+local welcome = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+welcome:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -66)
+welcome:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 10)
+welcome:SetFrameLevel(f:GetFrameLevel() + 20)
+welcome:EnableMouse(true)
+local wbg = welcome:CreateTexture(nil, "BACKGROUND")
+wbg:SetAllPoints()
+wbg:SetColorTexture(0.06, 0.06, 0.06, 1)
+welcome:Hide()
+local wTitle = welcome:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+wTitle:SetPoint("TOP", 0, -24)
+wTitle:SetText(T("WELCOME_TITLE", "Welcome to Fieldkit"))
+local wText = welcome:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+wText:SetPoint("TOPLEFT", 26, -64)
+wText:SetPoint("TOPRIGHT", -26, -64)
+wText:SetJustifyH("LEFT")
+wText:SetSpacing(4)
+local wOk = CreateFrame("Button", nil, welcome, "UIPanelButtonTemplate")
+wOk:SetSize(150, 26)
+wOk:SetPoint("BOTTOM", welcome, "BOTTOM", -80, 30)
+wOk:SetText(T("WELCOME_GO", "Let's go"))
+wOk:SetScript("OnClick", function()
+    db.settings.welcomed = true
+    welcome:Hide()
+    Refresh()
+end)
+local wInfo = CreateFrame("Button", nil, welcome, "UIPanelButtonTemplate")
+wInfo:SetSize(150, 26)
+wInfo:SetPoint("BOTTOM", welcome, "BOTTOM", 80, 30)
+wInfo:SetText(T("BTN_INFO", "Info"))
+wInfo:SetScript("OnClick", function() if ns.ToggleInfo then ns.ToggleInfo() end end)
+f.ShowWelcome = function(on)
+    if on == false then welcome:Hide(); return end
+    wText:SetText(T("WELCOME_TEXT", "Fieldkit tells you what your professions are good for right now."))
+    welcome:Show()
+end
+
+-- "?" in the title bar: the welcome page again, and the info window (plan item 17)
+local help = CreateFrame("Button", nil, f)
+help:SetSize(18, 18)
+help:SetPoint("RIGHT", gear, "LEFT", -4, 0)
+help.text = help:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+help.text:SetPoint("CENTER")
+help.text:SetText("?")
+help:SetScript("OnClick", function()
+    if welcome:IsShown() then welcome:Hide() else f.ShowWelcome(true) end
+end)
+Tip(help, T("HELP", "Help"), T("TIP_HELP", "Shows the welcome page with the three steps again."))
 
 -- "x hidden by filters" on the right of the range row
 local hiddenFs = fbar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -1003,13 +1077,44 @@ fbtn:SetScript("OnClick", function()
 end)
 fbar:SetScript("OnHide", function() fmenu:Hide() end)
 
+-- Colour legend at the bottom (plan item 16), one line per tab
+local legend = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+legend:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 14)
+legend:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 14)
+legend:SetJustifyH("LEFT")
+local legendLine = f:CreateTexture(nil, "ARTWORK")
+legendLine:SetPoint("BOTTOMLEFT", legend, "TOPLEFT", -2, 4)
+legendLine:SetPoint("BOTTOMRIGHT", legend, "TOPRIGHT", 2, 4)
+legendLine:SetHeight(1)
+legendLine:SetColorTexture(1, 0.82, 0, 0.25)
+local function LegendText()
+    local t = f.tab
+    if t == "useful" then
+        return T("LEG_USEFUL", "|cff40ff40stronger|r  |cffffd100usable|r  |cffff4040no gain|r     Bar: |cffff8040orange|r |cffffff00yellow|r |cff40c040green|r |cff808080grey|r")
+    elseif t == "learn" then
+        local c = "  |cffffd100" .. T("CHIP_TRAINER", "Trainer") .. "|r |cff40c0ff" .. T("CHIP_VENDOR", "Vendor")
+            .. "|r |cffff8040" .. T("CHIP_DROP", "Drop") .. "|r |cffc080ff" .. T("CHIP_QUEST", "Quest")
+            .. "|r |cffc0a060" .. T("CHIP_OBJECT", "Chest") .. "|r"
+        return T("LEG_LEARN", "|cff40ff40learn now|r  |cffffd100soon|r  |cffff8040next rank|r   ") .. c
+    elseif t == "gold" then
+        if Flt("goldView") == "skill" then
+            return T("LEG_SKILL", "|cffffd100cost per skill point|r  |cffff8040a material has no price|r  % = chance")
+        end
+        return T("LEG_GOLD", "|cff40ff40profit|r  |cffff4040loss|r  |cff808080old price|r     |cff40ff40piece|r/|cffffd100stack|r")
+    end
+end
+
 UpdateFilterBar = function()
     local on = f.tab ~= "overview"
     fbar:SetShown(on)
     if not on then fmenu:Hide() end
+    local leg = db and db.settings.legend ~= false and LegendText()
+    legend:SetText(leg or "")
+    legend:SetShown(leg and true or false)
+    legendLine:SetShown(leg and true or false)
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 16, on and SCROLL_TOP_BAR or SCROLL_TOP_PLAIN)
-    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 16)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, leg and 34 or 16)
     if not on then return end
     local hasBack = #f.back > 0
     backBtn:SetShown(hasBack)
@@ -1770,6 +1875,7 @@ end
 Refresh = function()
     if not char then return end
     f.hidden = 0
+    if f.ShowWelcome and db and not db.settings.welcomed then f.ShowWelcome(true) end
     -- no profession window open (only the spell book's professions tab, or opened on its own):
     -- every tab shows all professions (8 Dec 2026, Andreas)
     if f.selected and ns.HasProfHost and not ns.HasProfHost() then f.selected = nil end
