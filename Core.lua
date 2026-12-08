@@ -578,7 +578,9 @@ end
 -- Main window
 ------------------------------------------------------------
 local f = CreateFrame("Frame", "FieldkitFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-f:SetSize(300, 430)
+-- 8 Dec 2026 (Andreas): roomier, as tall as the profession window when docked
+local FK_W, FK_H = 440, 600
+f:SetSize(FK_W, FK_H)
 f:SetBackdrop({
     bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -644,9 +646,11 @@ local Refresh -- forward
 
 for i, t in ipairs(TABS) do
     local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    b:SetSize(t.id == "gold" and 50 or 74, 22)
+    -- four equal tabs over the full width
+    local tw = math.floor((FK_W - 24 - 3 * 4) / 4)
+    b:SetSize(tw, 24)
     b:SetText(t.label)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * 76, -38)
+    b:SetPoint("TOPLEFT", f, "TOPLEFT", 12 + (i - 1) * (tw + 4), -38)
     b:SetScript("OnClick", function()
         f.tab = t.id
         FieldkitScroll:SetVerticalScroll(0)
@@ -661,7 +665,9 @@ local scroll = CreateFrame("ScrollFrame", "FieldkitScroll", f, "UIPanelScrollFra
 scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -70)
 scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 16)
 local content = CreateFrame("Frame", nil, scroll)
-content:SetSize(246, 10)
+content:SetSize(FK_W - 54, 10)
+-- width of a row: follows the window
+local function RW() return math.max(200, content:GetWidth()) end
 scroll:SetScrollChild(content)
 
 -- Rows: plain text lines, or recipe rows with a count on the right and a tooltip
@@ -874,7 +880,7 @@ local function GetRow(i)
     local row = rowPool[i]
     if row then return row end
     row = CreateFrame("Button", nil, content)
-    row:SetWidth(246)
+    row:SetWidth(RW())
     row.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.fs:SetJustifyH("LEFT")
     row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
@@ -950,7 +956,8 @@ local function RenderLines(lines)
             row.cnt:SetWidth(cw)
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", left, 0)
-            row.fs:SetWidth(240 - cw - left)
+            row:SetWidth(RW())
+            row.fs:SetWidth(RW() - 6 - cw - left)
             row.fs:SetText(e.text)
             row.cnt:SetText("|cff" .. (e.countColor or "ffffff") .. (e.count or 0) .. "|r")
             row:EnableMouse(true)
@@ -966,7 +973,7 @@ local function RenderLines(lines)
             h = math.max(row.fs:GetStringHeight(), 12)
             local indent = left + 10
             if e.bar then
-                LayoutBar(row, e.bar, 240 - cw - indent - 4)
+                LayoutBar(row, e.bar, RW() - 6 - cw - indent - 4)
                 row.bar:ClearAllPoints()
                 row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", indent, -(h + 2))
                 h = h + 7
@@ -976,7 +983,7 @@ local function RenderLines(lines)
             local n = 0
             if e.chips and #e.chips > 0 then
                 local x = indent
-                local maxX = 240 - 4
+                local maxX = RW() - 10
                 for k, c in ipairs(e.chips) do
                     local b = GetChip(row, k)
                     b.chip = c
@@ -1016,7 +1023,8 @@ local function RenderLines(lines)
             row.entry = nil
             row.fs:ClearAllPoints()
             row.fs:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-            row.fs:SetWidth(246)
+            row:SetWidth(RW())
+            row.fs:SetWidth(RW())
             row.fs:SetText(e)
             row.cnt:SetText("")
             row:EnableMouse(false)
@@ -2645,6 +2653,9 @@ Dock = function(force)
     f.docked = true
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", host, "TOPRIGHT", DockOffsetX(host), 0)
+    -- as tall as the profession window (8 Dec 2026)
+    local hh = host:GetHeight()
+    f:SetHeight((hh and hh > 300) and hh or FK_H)
     if f:IsShown() then Refresh() else f:Show() end
 end
 
@@ -2660,6 +2671,7 @@ local function ShowStandalone()
     if InCombatLockdown() then return end
     f.docked = false
     f:ClearAllPoints()
+    f:SetHeight(FK_H)
     local pos = db.settings.pos
     if pos then
         f:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3])
