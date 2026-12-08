@@ -637,7 +637,7 @@ local function Build()
         rk:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -2)
         local bar = SkillBar(holder, INNER)
         bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -17)
-        local b = Chk(L.OPT_PROF_BLOCK, function() return false end, function() end, L.TIP_PROF)
+        local b = Chk(L.OPT_SHOWINLIST, function() return false end, function() end, L.TIP_PROF)
         b:SetParent(holder); b:ClearAllPoints(); b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -30)
         b:SetWidth(INNER)
         b.title, b.rank, b.bar = t, rk, bar
@@ -693,14 +693,13 @@ local function Build()
         end
         checks[#checks + 1] = title
         Add(title, 32, Has)
-        local count = Chk(L.OPT_COUNTGATHER,
-            function() local n = C().Char().gather.noGather; return not (n and n[key]) end,
+        -- 8 Dec 2026: the switch shows the block with what you carry in the gathering list
+        local count = Chk(L.OPT_SHOWINLIST,
+            function() return not C().Char().gather.off["gather_" .. key] end,
             function(v)
-                local g = C().Char().gather
-                g.noGather = g.noGather or {}
-                g.noGather[key] = (not v) or nil
+                C().Char().gather.off["gather_" .. key] = (not v) or nil
                 ns.Gather.Refresh()
-            end, L.TIP_COUNTGATHER)
+            end, L.TIP_SHOWINLIST_GATHER)
         if key == "herbalism" then
             local herb = Chk(L.OPT_HERBARROW, function() return C().Char().herbArrow == true end,
                 function(v) if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end end, L.TIP_HERBARROW)

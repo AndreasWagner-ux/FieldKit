@@ -208,6 +208,8 @@ local function InitDB()
     for _, t in ipairs({ "pins", "amount", "off", "collapsed" }) do
         char.gather[t] = char.gather[t] or {}
     end
+    -- 8 Dec 2026: "count as gather" is gone (gathered materials always count as gathered)
+    char.gather.noGather = nil
 end
 
 ------------------------------------------------------------

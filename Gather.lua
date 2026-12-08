@@ -241,6 +241,8 @@ local function Producers()
 end
 
 local SOURCE_ORDER = { gather = 1, vendor = 2, make = 3, ah = 4 }
+local GATHER_KEYS = { "herbalism", "skinning", "mining" }
+G.GATHER_KEYS = GATHER_KEYS
 
 -- Where does a material come from, and a short hint for the line
 local function Source(id, producer)
@@ -251,10 +253,6 @@ local function Source(id, producer)
     if g then
         local pr = C.Char().profs[g[1]]
         local pname = ProfName(g[1])
-        local noG = C.Char().gather.noGather
-        if pr and noG and noG[g[1]] then
-            return "ah", L.GATHER_OFF:format(pname), g
-        end
         if pr and pr.rank >= g[2] then
             return "gather", L.SKILL_OK:format(pname), g
         elseif pr then
@@ -353,6 +351,29 @@ local function Build()
                     done = #targets > 0 and #lines == 0, collapsed = data.collapsed[key],
                 }
             end
+        end
+    end
+    -- gathering professions (8 Dec 2026, Andreas): always a block with what you carry,
+    -- as long as it is switched on in the settings ("gather_<key>" in data.off)
+    for _, key in ipairs(GATHER_KEYS) do
+        local bk = "gather_" .. key
+        if C.Char().profs[key] and not data.off[bk] then
+            local list = {}
+            for id, g in pairs(ns.GATHER) do
+                if g[1] == key then
+                    local n = Count(id)
+                    if n > 0 then list[#list + 1] = { id = id, have = n } end
+                end
+            end
+            table.sort(list, function(a, b)
+                local na, nb = GetInfo(a.id) or "", GetInfo(b.id) or ""
+                if na ~= nb then return na < nb end
+                return a.id < b.id
+            end)
+            blocks[#blocks + 1] = {
+                key = bk, name = ProfName(key), bag = list, targets = {}, lines = {},
+                collapsed = data.collapsed[bk],
+            }
         end
     end
     return blocks
@@ -476,7 +497,17 @@ local function RowEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     if e.type == "header" then
         GameTooltip:AddLine(e.block.name, 1, 1, 1)
-        GameTooltip:AddLine(L.HEADER_TIP, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(e.block.bag and (L.BAG_TIP or "") or L.HEADER_TIP, 0.8, 0.8, 0.8, true)
+    elseif e.type == "bag" then
+        pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. e.mat.id)
+        local p = ns.Prices and ns.Prices.Get(e.mat.id)
+        if p then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddDoubleLine((L.BAG_WORTH or "%d in your bags, after AH cut"):format(e.mat.have),
+                Money(math.floor(p * 0.95 * e.mat.have)), 1, 0.82, 0, 1, 1, 1)
+        end
+    elseif e.type == "bagempty" then
+        GameTooltip:AddLine(L.BAG_EMPTY or "", 0.8, 0.8, 0.8, true)
     elseif e.type == "target" then
         local t = e.target
         if t.r.link and t.r.link:find("item:", 1, true) then
@@ -686,6 +717,10 @@ Render = function()
             for _, m in ipairs(b.lines) do
                 entries[#entries + 1] = { type = "mat", block = b, mat = m }
             end
+            if b.bag then
+                for _, m in ipairs(b.bag) do entries[#entries + 1] = { type = "bag", block = b, mat = m } end
+                if #b.bag == 0 then entries[#entries + 1] = { type = "bagempty", block = b } end
+            end
         end
     end
     local message
@@ -720,7 +755,9 @@ Render = function()
             row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             local arrow = b.collapsed and "+ " or "- "
             local text = "|cffffd100" .. arrow .. b.name .. "|r"
-            if b.done then
+            if b.bag then
+                text = text .. "  |cff999999" .. (L.IN_BAGS or "in your bags") .. (b.collapsed and (" (" .. #b.bag .. ")") or "") .. "|r"
+            elseif b.done then
                 text = text .. "  |cff40ff40" .. L.ALL_THERE .. "|r"
             elseif b.collapsed then
                 text = text .. "  |cff999999(" .. #b.lines .. ")|r"
@@ -745,6 +782,25 @@ Render = function()
             row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
             row.name:SetText("|cff" .. color .. "» " .. t.r.name .. "|r" .. mark)
             row.cnt:SetText("|cff" .. color .. "x" .. t.amount .. "|r")
+        elseif e.type == "bag" then
+            -- gathered goods in your bags: count, and what they are worth at the AH
+            local m = e.mat
+            row.name:SetPoint("LEFT", 12, 0)
+            local p = ns.Prices and ns.Prices.Get(m.id)
+            if showHint and p then
+                row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+                row.hint:SetWidth(math.min(110, width * 0.3))
+                row.hint:SetText("|cff999999" .. Money(math.floor(p * 0.95 * m.have)) .. "|r")
+                row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
+            else
+                row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+            end
+            row.name:SetText(ItemText(m.id))
+            row.cnt:SetText("|cffffd100" .. m.have .. "|r")
+        elseif e.type == "bagempty" then
+            row.name:SetPoint("LEFT", 12, 0)
+            row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+            row.name:SetText("|cff999999" .. (L.BAG_EMPTY or "nothing in your bags yet") .. "|r")
         elseif e.type == "suggest" then
             local t = e.block.suggest
             row.name:SetPoint("LEFT", 12, 0)
