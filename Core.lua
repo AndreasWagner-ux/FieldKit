@@ -670,6 +670,350 @@ content:SetSize(FK_W - 54, 10)
 local function RW() return math.max(200, content:GetWidth()) end
 scroll:SetScrollChild(content)
 
+------------------------------------------------------------
+-- Search and filters (8 Dec 2026, Andreas, look of ForeverRecipes). The search text lives only
+-- in the window (f.search), the filter switches and ranges in db.settings.filter.
+------------------------------------------------------------
+f.hidden = 0
+local FILTER_DEFAULT = {
+    srcT = true, srcV = true, srcD = true, srcQ = true, srcO = true, boe = true, bop = true,
+    goldSort = "profit",
+}
+local function FS()
+    db.settings.filter = db.settings.filter or {}
+    return db.settings.filter
+end
+local function Flt(id)
+    local v = FS()[id]
+    if v == nil then return FILTER_DEFAULT[id] end
+    return v
+end
+
+-- material names of a recipe: { { ids = {..}, name } } (scanned) or { id, count, ... } (data)
+local function FItemName(id)
+    if C_Item and C_Item.GetItemInfo then return (C_Item.GetItemInfo(id)) end
+    return GetItemInfo and (GetItemInfo(id)) or nil
+end
+local function MatHay(reagents, flat)
+    local t = {}
+    if flat then
+        for i = 1, #reagents, 2 do t[#t + 1] = FItemName(reagents[i]) or "" end
+    else
+        for _, rg in ipairs(reagents) do
+            t[#t + 1] = (rg.ids and rg.ids[1] and FItemName(rg.ids[1])) or rg.name or ""
+        end
+    end
+    return table.concat(t, "\n")
+end
+
+-- required level of the product (item info, else the data)
+local function ProdLevel(link, dat)
+    if link then
+        local lv
+        if C_Item and C_Item.GetItemInfo then lv = select(5, C_Item.GetItemInfo(link)) else lv = select(5, GetItemInfo(link)) end
+        if type(lv) == "number" then return math.max(lv, 1) end
+    end
+    if dat and dat[10] then return math.max(dat[10], 1) end
+end
+
+local function InRange(v, lo, hi)
+    if v == nil then return true end
+    if lo and v < lo then return false end
+    if hi and v > hi then return false end
+    return true
+end
+
+-- the common part: search text (name and materials), level and skill range
+local function Keep(name, mats, lvl, skill)
+    local s = f.search
+    if s and s ~= "" then
+        local hay = ((name or "") .. "\n" .. (mats or "")):lower()
+        if not hay:find(s, 1, true) then return false end
+    end
+    local F = FS()
+    if not InRange(lvl, F.lvlMin, F.lvlMax) then return false end
+    if not InRange(skill, F.skMin, F.skMax) then return false end
+    return true
+end
+
+-- Learn tab: source letters ("TVDQO"), binding of the recipe item, new in Forever
+local function LearnKeep(ways, d)
+    local any = false
+    for c in ways:gmatch(".") do
+        if Flt("src" .. c) then any = true; break end
+    end
+    if not any then return false end
+    local bind = d and d[13]
+    if bind == 1 and not Flt("bop") then return false end
+    if bind == 2 and not Flt("boe") then return false end
+    if Flt("newOnly") and not (d and d[22]) then return false end
+    return true
+end
+local function WaysOf(d, trainer)
+    local w = trainer and "T" or ""
+    if d then
+        local dw = (d[14] or ""):gsub("A", "")
+        w = w .. dw
+        if d[18] then w = w .. "O" end
+        if d[15] and not w:find("V", 1, true) then w = w .. "V" end
+        if (d[16] or d[17]) and not w:find("D", 1, true) then w = w .. "D" end
+        if d[19] and not w:find("Q", 1, true) then w = w .. "Q" end
+    end
+    if w == "" then w = "T" end
+    return w
+end
+
+-- how many filter settings differ from the default (number on the Filter button)
+local FILTER_KEYS = {
+    useful = { "craftable", "skillup", "upgrade", "starsFirst" },
+    learn = { "srcT", "srcV", "srcD", "srcQ", "srcO", "boe", "bop", "newOnly" },
+    gold = { "profitOnly", "goldSort" },
+}
+local function ActiveFilters(tab)
+    local n = 0
+    for _, k in ipairs(FILTER_KEYS[tab] or {}) do
+        if Flt(k) ~= FILTER_DEFAULT[k] and not (FILTER_DEFAULT[k] == nil and Flt(k) == false) then n = n + 1 end
+    end
+    local F = FS()
+    if F.lvlMin or F.lvlMax then n = n + 1 end
+    if F.skMin or F.skMax then n = n + 1 end
+    return n
+end
+
+
+-- Search and filter bar under the tabs (8 Dec 2026, Andreas: look of ForeverRecipes)
+local SCROLL_TOP_PLAIN, SCROLL_TOP_BAR = -70, -126
+local fbar = CreateFrame("Frame", nil, f)
+fbar:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -66)
+fbar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -66)
+fbar:SetHeight(56)
+local fline = fbar:CreateTexture(nil, "ARTWORK")
+fline:SetPoint("BOTTOMLEFT", 2, 0); fline:SetPoint("BOTTOMRIGHT", -2, 0); fline:SetHeight(1)
+fline:SetColorTexture(1, 0.82, 0, 0.25)
+
+local searchTimer
+local search = CreateFrame("EditBox", "FieldkitSearchBox", fbar, "SearchBoxTemplate")
+search:SetPoint("TOPLEFT", fbar, "TOPLEFT", 6, -4)
+search:SetPoint("RIGHT", fbar, "RIGHT", -104, 0)
+search:SetHeight(22)
+search:SetAutoFocus(false)
+if search.Instructions then search.Instructions:SetText(T("SEARCH_HINT", "Search recipes and materials")) end
+search:HookScript("OnTextChanged", function(self)
+    local t = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if t == f.search or (t == "" and not f.search) then return end
+    f.search = t ~= "" and t or nil
+    if searchTimer then searchTimer:Cancel() end
+    searchTimer = C_Timer.NewTimer(0.25, function()
+        searchTimer = nil
+        FieldkitScroll:SetVerticalScroll(0)
+        if Refresh then Refresh() end
+    end)
+end)
+search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+
+local fbtn = CreateFrame("Button", nil, fbar, "UIPanelButtonTemplate")
+fbtn:SetSize(94, 22)
+fbtn:SetPoint("TOPRIGHT", fbar, "TOPRIGHT", -2, -4)
+fbtn.arrow = fbtn:CreateTexture(nil, "OVERLAY")
+fbtn.arrow:SetSize(12, 12)
+fbtn.arrow:SetPoint("RIGHT", -8, 0)
+fbtn.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+
+-- number boxes for the ranges; empty = no limit
+local function RangeBox(key, hint, x, anchor)
+    local e = CreateFrame("EditBox", nil, fbar, "InputBoxTemplate")
+    e:SetSize(34, 20)
+    e:SetAutoFocus(false)
+    e:SetNumeric(true)
+    e:SetMaxLetters(3)
+    e:SetJustifyH("CENTER")
+    e:SetPoint("LEFT", anchor, "RIGHT", x, 0)
+    e.hint = e:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    e.hint:SetPoint("CENTER")
+    e.hint:SetText(hint)
+    e.key = key
+    e:SetScript("OnTextChanged", function(self, user)
+        local n = tonumber(self:GetText() or "")
+        self.hint:SetShown(not n)
+        if not user then return end
+        FS()[key] = n
+        if Refresh then Refresh() end
+    end)
+    e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    return e
+end
+local lvLabel = fbar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+lvLabel:SetPoint("TOPLEFT", fbar, "TOPLEFT", 8, -36)
+lvLabel:SetText(T("FLT_LEVEL", "Level"))
+local lvMin = RangeBox("lvlMin", "1", 10, lvLabel)
+local lvDash = fbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+lvDash:SetPoint("LEFT", lvMin, "RIGHT", 4, 0); lvDash:SetText("-")
+local lvMax = RangeBox("lvlMax", "60", 10, lvDash)
+local skLabel = fbar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+skLabel:SetPoint("LEFT", lvMax, "RIGHT", 22, 0)
+skLabel:SetText(T("FLT_SKILL", "Skill"))
+local skMin = RangeBox("skMin", "1", 10, skLabel)
+local skDash = fbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+skDash:SetPoint("LEFT", skMin, "RIGHT", 4, 0); skDash:SetText("-")
+local skMax = RangeBox("skMax", "300", 10, skDash)
+local rangeBoxes = { lvMin, lvMax, skMin, skMax }
+
+-- "x hidden by filters" on the right of the range row
+local hiddenFs = fbar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+hiddenFs:SetPoint("RIGHT", fbar, "TOPRIGHT", -6, -46)
+hiddenFs:SetJustifyH("RIGHT")
+
+-- Filter menu: own panel (no Blizzard menu code, no taint)
+local fmenu = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+fmenu:SetFrameStrata("DIALOG")
+fmenu:SetPoint("TOPLEFT", fbtn, "TOPRIGHT", 6, 4)
+fmenu:SetBackdrop({
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
+})
+if fmenu.SetBackdropColor then fmenu:SetBackdropColor(0.05, 0.05, 0.05, 0.97) end
+fmenu:EnableMouse(true)
+fmenu:Hide()
+fmenu.items = {}
+
+local FILTER_MENU = {
+    useful = {
+        { head = "FLT_SHOW", d = "Show only" },
+        { id = "craftable", l = "FLT_CRAFTABLE", d = "Can make it now" },
+        { id = "skillup", l = "FLT_SKILLUP", d = "Gives skill points" },
+        { id = "upgrade", l = "FLT_UPGRADE", d = "Makes me stronger (+)" },
+        { head = "FLT_ORDER", d = "Order" },
+        { id = "starsFirst", l = "FLT_STARS", d = "Gathering list first" },
+    },
+    learn = {
+        { head = "FLT_SOURCE", d = "Source" },
+        { id = "srcT", l = "CHIP_TRAINER", d = "Trainer" },
+        { id = "srcV", l = "CHIP_VENDOR", d = "Vendor" },
+        { id = "srcD", l = "CHIP_DROP", d = "Drop" },
+        { id = "srcQ", l = "CHIP_QUEST", d = "Quest" },
+        { id = "srcO", l = "CHIP_OBJECT", d = "Chest" },
+        { head = "FLT_RECIPE", d = "Recipe item" },
+        { id = "boe", l = "FLT_BOE", d = "Tradeable (BoE)" },
+        { id = "bop", l = "FLT_BOP", d = "Bind on pickup (BoP)" },
+        { id = "newOnly", l = "FLT_NEW", d = "Only new in Forever" },
+    },
+    gold = {
+        { head = "FLT_SHOW", d = "Show only" },
+        { id = "profitOnly", l = "FLT_PROFIT", d = "Only with profit" },
+        { head = "FLT_SORTBY", d = "Sort by" },
+        { radio = "goldSort", v = "profit", l = "FLT_S_PROFIT", d = "Profit" },
+        { radio = "goldSort", v = "pct", l = "FLT_S_PCT", d = "Profit in %" },
+        { radio = "goldSort", v = "sell", l = "FLT_S_SELL", d = "Sale price" },
+    },
+}
+
+local UpdateFilterBar -- below
+local function MenuItem(i)
+    local it = fmenu.items[i]
+    if it then return it end
+    it = CreateFrame("CheckButton", nil, fmenu, "UICheckButtonTemplate")
+    it:SetSize(22, 22)
+    it.label = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    it.label:SetPoint("LEFT", it, "RIGHT", 2, 0)
+    it.head = fmenu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    it:SetScript("OnClick", function(self)
+        local d = self.def
+        if d.radio then
+            FS()[d.radio] = d.v
+        else
+            FS()[d.id] = self:GetChecked() and true or false
+        end
+        fmenu.Build()
+        FieldkitScroll:SetVerticalScroll(0)
+        if Refresh then Refresh() end
+    end)
+    fmenu.items[i] = it
+    return it
+end
+
+local reset = CreateFrame("Button", nil, fmenu, "UIPanelButtonTemplate")
+reset:SetSize(120, 20)
+reset:SetText(T("FLT_RESET", "Reset"))
+reset:SetScript("OnClick", function()
+    local F = FS()
+    for _, k in ipairs(FILTER_KEYS[f.tab] or {}) do F[k] = nil end
+    F.lvlMin, F.lvlMax, F.skMin, F.skMax = nil, nil, nil, nil
+    search:SetText("")
+    f.search = nil
+    fmenu.Build()
+    if Refresh then Refresh() end
+end)
+
+function fmenu.Build()
+    fmenu.tab = f.tab
+    local defs = FILTER_MENU[f.tab] or {}
+    local y, w = -10, 150
+    for i, d in ipairs(defs) do
+        local it = MenuItem(i)
+        it.def = d
+        it.head:Hide(); it:Hide()
+        if d.head then
+            if i > 1 then y = y - 4 end
+            it.head:ClearAllPoints()
+            it.head:SetPoint("TOPLEFT", fmenu, "TOPLEFT", 12, y - 2)
+            it.head:SetText(T(d.head, d.d))
+            it.head:Show()
+            y = y - 18
+        else
+            it:ClearAllPoints()
+            it:SetPoint("TOPLEFT", fmenu, "TOPLEFT", 10, y)
+            it.label:SetText(T(d.l, d.d))
+            if d.radio then
+                it:SetChecked(Flt(d.radio) == d.v)
+            else
+                it:SetChecked(Flt(d.id) and true or false)
+            end
+            it:Show()
+            w = math.max(w, it.label:GetStringWidth() + 48)
+            y = y - 22
+        end
+    end
+    for i = #defs + 1, #fmenu.items do fmenu.items[i]:Hide(); fmenu.items[i].head:Hide() end
+    reset:ClearAllPoints()
+    reset:SetPoint("TOPLEFT", fmenu, "TOPLEFT", 12, y - 6)
+    fmenu:SetSize(w, -y + 36)
+    if UpdateFilterBar then UpdateFilterBar() end
+end
+
+fbtn:SetScript("OnClick", function()
+    if fmenu:IsShown() then fmenu:Hide() else fmenu.Build(); fmenu:Show() end
+end)
+fbar:SetScript("OnHide", function() fmenu:Hide() end)
+
+UpdateFilterBar = function()
+    local on = f.tab ~= "overview"
+    fbar:SetShown(on)
+    if not on then fmenu:Hide() end
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 16, on and SCROLL_TOP_BAR or SCROLL_TOP_PLAIN)
+    scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -34, 16)
+    if not on then return end
+    local n = ActiveFilters(f.tab)
+    fbtn:SetText(n > 0 and (T("FLT_BUTTON", "Filter") .. " (" .. n .. ")") or T("FLT_BUTTON", "Filter"))
+    if fbtn:GetFontString() then
+        fbtn:GetFontString():ClearAllPoints()
+        fbtn:GetFontString():SetPoint("CENTER", -6, 0)
+    end
+    local F = FS()
+    for _, e in ipairs(rangeBoxes) do
+        if not e:HasFocus() then
+            local v = F[e.key]
+            e:SetText(v and tostring(v) or "")
+            e.hint:SetShown(not v)
+        end
+    end
+    local hid = f.hidden or 0
+    hiddenFs:SetText(hid > 0 and T("FLT_HIDDEN", "%d hidden by filter"):format(hid) or "")
+end
+
 -- Rows: plain text lines, or recipe rows with a count on the right and a tooltip
 local rowPool = {}
 
@@ -1194,7 +1538,27 @@ local function UsefulLines()
         local list = (not f.selected or f.selected == key) and RatedList(key)
         if list then
             any = true
+            -- search and filters (8 Dec 2026)
+            local pdat = ns.RecipeData and ns.RecipeData.profs[key]
+            local kept = {}
+            for _, x in ipairs(list) do
+                local dat = x.r.recipeID and pdat and pdat[x.r.recipeID]
+                local ok = Keep(x.r.name, x.r.reagents and MatHay(x.r.reagents), ProdLevel(x.r.link, dat), dat and dat[9])
+                    and (not Flt("craftable") or x.count > 0)
+                    and (not Flt("skillup") or (x.r.kind and x.r.kind ~= "trivial"))
+                    and (not Flt("upgrade") or x.rate.state == "up")
+                if ok then kept[#kept + 1] = x else f.hidden = f.hidden + 1 end
+            end
+            list = kept
+            local starFirst = Flt("starsFirst")
+            local starSet = starFirst and {} or nil
+            if starFirst then
+                for _, x in ipairs(list) do
+                    starSet[x] = IsPinned(key, x.r.name) or (x.r.recipeID and tracked[x.r.recipeID]) or false
+                end
+            end
             table.sort(list, function(a, b)
+                if starFirst and starSet[a] ~= starSet[b] then return starSet[a] end
                 local sa, sb = STATE_ORDER[a.rate.state] or 9, STATE_ORDER[b.rate.state] or 9
                 if sa ~= sb then return sa < sb end
                 if (a.count > 0) ~= (b.count > 0) then return a.count > 0 end
@@ -1203,7 +1567,7 @@ local function UsefulLines()
                 return a.r.name < b.r.name
             end)
             local pname = char.profs[key] and char.profs[key].name or key
-            lines[#lines + 1] = GOLD .. pname .. "|r"
+            if #list > 0 then lines[#lines + 1] = GOLD .. pname .. "|r" end
             for _, x in ipairs(list) do
                 local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
                 -- green check in front: on the gathering list (Blizzard box or pinned)
@@ -1229,8 +1593,11 @@ local function UsefulLines()
                     profName = pname,
                 }
             end
-            lines[#lines + 1] = " "
+            if #list > 0 then lines[#lines + 1] = " " end
         end
+    end
+    if any and #lines <= 2 then
+        lines[#lines + 1] = GREY .. T("FLT_NOTHING", "Nothing matches the search or filter.") .. "|r"
     end
     if not any then
         if f.selected then
@@ -1248,6 +1615,7 @@ local CalcProfit -- set below (Gold tab and the box at the profession window)
 
 Refresh = function()
     if not char then return end
+    f.hidden = 0
     for _, b in ipairs(tabButtons) do
         if b.id == f.tab then b:Disable() else b:Enable() end
     end
@@ -1260,6 +1628,8 @@ Refresh = function()
     else
         RenderLines(OverviewLines())
     end
+    if UpdateFilterBar then UpdateFilterBar() end
+    if fmenu:IsShown() and fmenu.tab ~= f.tab then fmenu.Build() end
 end
 f:SetScript("OnShow", function() Refresh() end)
 
@@ -1635,7 +2005,7 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
         name = name, link = link, count = (est and "~" or "") .. learnAt, sortSkill = learnAt, countColor = color,
         rate = { lines = lines }, learn = true, profName = pname,
         way = chips[1] and chips[1].way or nil,
-        bar = BarFor(data, rank), chips = chips, side = OnlySide(sides),
+        bar = BarFor(data, rank), chips = chips, side = OnlySide(sides), dat = data,
     }, mine or (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
 end
 
@@ -1764,7 +2134,15 @@ LearnLines = function()
                 fromTrainer[r[1]] = true
                 if r[2] <= rank + Soon() and not Known(key, r[1]) then
                     local e, forMe = RecipeEntry(key, r, pname, rank, max, fac)
-                    if forMe then sort(e) end
+                    if forMe then
+                        local d = e.dat
+                        if Keep(e.name, d and d[11] and MatHay(d[11], true), ProdLevel(e.link, d), e.sortSkill)
+                            and LearnKeep(WaysOf(d, true), d) then
+                            sort(e)
+                        else
+                            f.hidden = f.hidden + 1
+                        end
+                    end
                 end
             end
             -- vendors, drops and quests (0.6.0): many recipes, so in their own section that
@@ -1776,7 +2154,13 @@ LearnLines = function()
                 if not fromTrainer[spell] and (e[9] or 1) <= rank + Soon() and (not e[6] or e[6] > rank)
                     and not e[14]:find("A", 1, true) and not e[14]:find("T", 1, true)
                     and MineCheap(e, fac) and not Known(key, spell) then
-                    others[#others + 1] = spell
+                    local link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil
+                    if Keep(SpellName(spell) or e[1], e[11] and MatHay(e[11], true), ProdLevel(link, e), e[9] or 1)
+                        and LearnKeep(WaysOf(e, false), e) then
+                        others[#others + 1] = spell
+                    else
+                        f.hidden = f.hidden + 1
+                    end
                 end
             end
             local function add(title, list)
@@ -1793,7 +2177,8 @@ LearnLines = function()
             add("|cffff8040" .. T("LEARN_LATER", "After the next rank") .. "|r", later)
             if #others > 0 then
                 f.openOther = f.openOther or {}
-                local open = f.openOther[key]
+                -- while searching the section opens by itself
+                local open = f.openOther[key] or f.search ~= nil
                 lines[#lines + 1] = {
                     text = (open and "|cff80c0ff- " or "|cff80c0ff+ ") .. T("LEARN_OTHER", "From vendors, drops and quests: %d"):format(#others)
                         .. "|r  " .. GREY .. (open and T("FOLD_CLOSE", "(click to close)") or T("FOLD_OPEN", "(click to open)")) .. "|r",
@@ -1969,19 +2354,40 @@ GoldLines = function()
         local pr = char.profs[key]
         if rec and rec.list and #rec.list > 0 and pr and (not f.selected or f.selected == key) then
             local rows, noPrice = {}, {}
+            local pdat = ns.RecipeData and ns.RecipeData.profs[key]
+            local profitOnly = Flt("profitOnly")
             for _, r in ipairs(rec.list) do
                 local pid = LinkID(r.link)
                 local sell = pid and AuctionPrice(pid)
+                local dat = r.recipeID and pdat and pdat[r.recipeID]
                 if not r.reagents or #r.reagents == 0 then
                     -- nothing to calculate (no materials known)
+                elseif not Keep(r.name, MatHay(r.reagents), ProdLevel(r.link, dat), dat and dat[9]) then
+                    f.hidden = f.hidden + 1
                 elseif not sell then
-                    noPrice[#noPrice + 1] = r
+                    if profitOnly then f.hidden = f.hidden + 1 else noPrice[#noPrice + 1] = r end
                 else
-                    rows[#rows + 1] = CalcProfit(r, pid, sell)
+                    local x = CalcProfit(r, pid, sell)
+                    if x and profitOnly and x.profit <= 0 then
+                        f.hidden = f.hidden + 1
+                    elseif x then
+                        rows[#rows + 1] = x
+                    end
                 end
             end
             if #rows > 0 or #noPrice > 0 then
-                table.sort(rows, function(a, b) return a.profit > b.profit end)
+                -- sorting from the filter menu: profit, profit in %, sale price
+                local mode = Flt("goldSort")
+                local function pct(x) return x.profit / math.max(x.cost, 1) end
+                table.sort(rows, function(a, b)
+                    if mode == "pct" then
+                        local pa, pb = pct(a), pct(b)
+                        if pa ~= pb then return pa > pb end
+                    elseif mode == "sell" then
+                        if a.sell ~= b.sell then return a.sell > b.sell end
+                    end
+                    return a.profit > b.profit
+                end)
                 lines[#lines + 1] = " "
                 lines[#lines + 1] = "|cffffd100" .. pr.name .. "|r"
                 headed[key] = true
@@ -2039,7 +2445,11 @@ GoldLines = function()
             local items = {}
             for id, g in pairs(ns.GATHER) do
                 if g[1] == key then
-                    items[#items + 1] = { id = id, skill = g[2], ah = AuctionPrice(id), vend = VendorPrice(id), age = AuctionAge(id) }
+                    if Keep(ItemName(id) or "", nil, nil, g[2]) then
+                        items[#items + 1] = { id = id, skill = g[2], ah = AuctionPrice(id), vend = VendorPrice(id), age = AuctionAge(id) }
+                    else
+                        f.hidden = f.hidden + 1
+                    end
                 end
             end
             if #items > 0 then
@@ -2101,6 +2511,9 @@ GoldLines = function()
         lines[#lines + 1] = " "
         lines[#lines + 1] = "|cffffd100" .. (L.GOLD_CLOTH or "Cloth") .. "|r  " .. GREY .. (L.GOLD_CLOTH_SUB or "loot from humanoids, per piece") .. "|r"
         for _, id in ipairs(CLOTH) do
+          if not Keep(ItemName(id) or "", nil, nil, nil) then
+            f.hidden = f.hidden + 1
+          else
             local ah, age = AuctionPrice(id), AuctionAge(id)
             local name = ItemName(id) or ("item " .. id)
             local old = age and age > OLD_DAYS
@@ -2120,6 +2533,7 @@ GoldLines = function()
                 count = ah and PieceStack(ah * AH_CUT, stack, old) or "", countColor = old and "808080" or "40ff40", countWidth = 100,
                 link = "item:" .. id, name = name, learn = true, rate = { lines = t },
             }
+          end
         end
     end
     return lines

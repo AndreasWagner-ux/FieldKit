@@ -539,3 +539,29 @@ for k, v in pairs(W) do L[k] = v end
 if GetLocale() == "deDE" then
     for k, v in pairs(WDE) do L[k] = v end
 end
+
+-- search and filters (8 Dec 2026)
+local FW = {
+    SEARCH_HINT = "Search recipes and materials", FLT_BUTTON = "Filter", FLT_RESET = "Reset filters",
+    FLT_LEVEL = "Level", FLT_SKILL = "Skill", FLT_HIDDEN = "%d hidden by filter",
+    FLT_NOTHING = "Nothing matches the search or filter.",
+    FLT_SHOW = "Show only", FLT_ORDER = "Order", FLT_SOURCE = "Source", FLT_RECIPE = "Recipe item", FLT_SORTBY = "Sort by",
+    FLT_CRAFTABLE = "Can make it now", FLT_SKILLUP = "Gives skill points", FLT_UPGRADE = "Makes me stronger (+)",
+    FLT_STARS = "Gathering list first", FLT_BOE = "Tradeable (BoE)", FLT_BOP = "Bind on pickup (BoP)",
+    FLT_NEW = "Only new in Forever", FLT_PROFIT = "Only with profit",
+    FLT_S_PROFIT = "Profit", FLT_S_PCT = "Profit in %", FLT_S_SELL = "Sale price",
+}
+local FWDE = {
+    SEARCH_HINT = "Rezepte und Materialien suchen", FLT_BUTTON = "Filter", FLT_RESET = "Zurücksetzen",
+    FLT_LEVEL = "Stufe", FLT_SKILL = "Skill", FLT_HIDDEN = "%d durch Filter ausgeblendet",
+    FLT_NOTHING = "Nichts passt zur Suche oder zum Filter.",
+    FLT_SHOW = "Nur zeigen", FLT_ORDER = "Reihenfolge", FLT_SOURCE = "Quelle", FLT_RECIPE = "Rezept", FLT_SORTBY = "Sortieren nach",
+    FLT_CRAFTABLE = "Kann ich jetzt herstellen", FLT_SKILLUP = "Gibt Skill-Punkte", FLT_UPGRADE = "Macht mich stärker (+)",
+    FLT_STARS = "Sammelliste zuerst", FLT_BOE = "Handelbar (BoE)", FLT_BOP = "Beim Aufheben gebunden (BoP)",
+    FLT_NEW = "Nur neu in Forever", FLT_PROFIT = "Nur mit Gewinn",
+    FLT_S_PROFIT = "Gewinn", FLT_S_PCT = "Gewinn in %", FLT_S_SELL = "Verkaufspreis",
+}
+for k, v in pairs(FW) do L[k] = v end
+if GetLocale() == "deDE" then
+    for k, v in pairs(FWDE) do L[k] = v end
+end
