@@ -169,9 +169,8 @@ end
 
 local waitList = false
 function P.Scan(quiet)
-    if scanning then return end
+    if scanning or waitList then return end
     if MODERN then
-        scanning = true
         waitList = true
         SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
         C_AuctionHouse.ReplicateItems()
@@ -221,10 +220,19 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "AUCTION_HOUSE_SHOW", MODERN and "REPLICATE_ITEM_LIST_UPDATE" or "AUCTION_ITEM_LIST_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
+-- 8 Dec 2026 (Andreas: the scan started over at 100 %): the client sends
+-- REPLICATE_ITEM_LIST_UPDATE more than once for one full scan. Read only once per request:
+-- a request is Fieldkit's own scan or any other addon calling ReplicateItems (Auctionator).
+local requested = false
+if MODERN and hooksecurefunc then
+    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function() requested = true end)
+end
+
 ev:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
         local host = _G.AuctionHouseFrame or _G.AuctionFrame
         if host then MakeButton(host) end
+        if not scanning then waitList = false end
         if not scanning then SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices") end
         -- by itself when the AH opens (setting), at most every 2 hours
         local s = Store()
@@ -235,8 +243,9 @@ ev:SetScript("OnEvent", function(_, event)
         waitList = false
         local num = GetNumAuctionItems("list")
         Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
-    elseif event == "REPLICATE_ITEM_LIST_UPDATE"
-        and (waitList or (not scanning and (S().priceSource or "auto") ~= "auctionator")) then
+    elseif event == "REPLICATE_ITEM_LIST_UPDATE" and requested and not scanning
+        and (waitList or (S().priceSource or "auto") ~= "auctionator") then
+        requested = false
         -- reading along only when Fieldkit's prices are used at all (not with "Auctionator")
         -- 8 Dec 2026: also when another addon (Auctionator's full scan) asked for it: then
         -- both read the same auctions at the same time and show the same prices
