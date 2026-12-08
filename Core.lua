@@ -1674,12 +1674,14 @@ local function IsPinned(key, name)
 end
 
 -- Profession heading that folds with a click (8 Dec 2026, plan item 11). Returns true when open.
-local function ProfHeader(lines, key, title, n)
+local function ProfHeader(lines, key, title, n, column)
     local closed = char.foldProf and char.foldProf[key]
     lines[#lines + 1] = {
         text = (closed and "|cffffd100+ " or "|cffffd100- ") .. title .. "|r"
             .. (closed and n and ("  " .. GREY .. "(" .. n .. ")|r") or ""),
-        count = "", foldProf = key,
+        -- heading of the number column (8 Dec 2026: "how many can I make")
+        count = (not closed and column) or "", countColor = "999999", countWidth = column and 80 or nil,
+        foldProf = key,
     }
     return not closed
 end
@@ -1773,7 +1775,7 @@ local function UsefulLines()
                 return a.r.name < b.r.name
             end)
             local pname = char.profs[key] and char.profs[key].name or key
-            local open = #list > 0 and ProfHeader(lines, key, pname, #list)
+            local open = #list > 0 and ProfHeader(lines, key, pname, #list, T("COL_CANMAKE", "can make"))
             for _, x in ipairs(open and list or {}) do
                 local color = D.DIFF_COLOR[x.r.kind] or "ffffff"
                 -- green check in front: on the gathering list (Blizzard box or pinned)
