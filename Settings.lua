@@ -345,6 +345,15 @@ local function Row(widget, height, show)
     checks[#checks + 1] = row
     return Add(row, height or 24, show)
 end
+-- two short switches side by side on one row (e.g. meters / yards)
+local function Side(left, right, height)
+    local row = CreateFrame("Frame", nil, win)
+    row:SetSize(INNER, height or 24)
+    local half = math.floor(INNER / 2)
+    left:SetParent(row); left:ClearAllPoints(); left:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0); left:SetWidth(half - 6)
+    right:SetParent(row); right:ClearAllPoints(); right:SetPoint("TOPLEFT", row, "TOPLEFT", half, 0); right:SetWidth(half)
+    return Add(row, height or 24)
+end
 local function Pair(left, right, height, showLeft, showRight)
     Row(left, height, showLeft)
     if right then Row(right, height, showRight) end
@@ -559,7 +568,7 @@ local function Build()
         function() S().units = "yd" end, L.TIP_UNITS)
     meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
     yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
-    Pair(meter, yards)
+    Side(meter, yards)
     Add(Slider(win, L.OPT_ARROWSIZE, 0, 0, INNER, 50, 200,
         function() return S().arrowSize or 100 end,
         function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,

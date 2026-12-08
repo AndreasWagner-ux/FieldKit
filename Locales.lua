@@ -69,7 +69,7 @@ local L = {
 
     -- settings window
     SETTINGS = "Settings",
-    SEC_WINDOW = "Window",
+    SEC_WINDOW = "General",
     SEC_LIST = "Gathering list",
     SEC_PROFS = "Professions (crafting): blocks in the gathering list",
     SEC_HINTS = "Hints",
@@ -256,7 +256,7 @@ if GetLocale() == "deDE" then
     L.MM_SHIFT = "Umschalt + Klick: Einstellungen"
     L.MM_DRAG = "Ziehen: Button verschieben"
     L.SETTINGS = "Einstellungen"
-    L.SEC_WINDOW = "Fenster"
+    L.SEC_WINDOW = "Allgemein"
     L.SEC_LIST = "Sammelliste"
     L.SEC_PROFS = "Berufe (Herstellen): Blöcke in der Sammelliste"
     L.SEC_HINTS = "Hinweise"
