@@ -2,7 +2,7 @@
 ## Title: |cff8fbf5aFieldkit|r [Forever]
 ## Notes: Your professions, the recipes that matter to your character, what to learn next and what to gather.
 ## Author: Andreaswagner-ux
-## Version: 0.6.1
+## Version: 0.6.2
 ## SavedVariables: FieldkitDB
 ## OptionalDeps: GatherMate2, TomTom, SkyborneLeyLineConvergenceMarker, SquaredAway
 ## X-License: GPL-3.0-or-later

@@ -512,6 +512,9 @@ function ns.Arrow.SetMovable(on)
     Update()
 end
 
+-- is GatherMate2 there? (the herb and ore spots come from it)
+function ns.Arrow.GatherMateOn() return GM() ~= nil end
+
 function ns.Arrow.Refresh()
     if frame then Place() end
 end

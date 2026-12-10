@@ -150,6 +150,8 @@ local L = {
     OPT_OREARROW = "Ore arrow",
     OPT_CITIES = "Herb and ore arrow also in cities",
     TIP_CITIES = "Where your zone has no herbs or ore (a city, for example), the arrow points to the nearest one in another zone of the continent.\n\nOff: no herb or ore arrow there.",
+    AUTO_ARROW_ON = "%s learned: the arrow to the nearest spot is on (settings or /fk %s).",
+    AUTO_ARROW_NOGM = "%s learned: for the arrow to the nearest spot, install GatherMate2.",
     TIP_OREARROW = "The Fieldkit arrow points to the nearest ore vein you can mine with your skill. With the herb arrow on as well, it takes whichever is nearer. A trainer or vendor you click comes first.\n\nSpots from GatherMate2 and its data package. GatherMate2 must be installed and enabled.\n\nRight-click on the arrow skips a vein. Also: /fk erz",
     GM_MISSING = "needs GatherMate2, enabled",
     TIP_HERBARROW = "The Fieldkit arrow points to the nearest herb you can gather with your skill. A trainer or vendor you click comes first.\n\nSpots from GatherMate2 and its data package. GatherMate2 must be installed and enabled; Fieldkit loads its data package GatherMate2_Data itself.\n\nRight-click on the arrow skips a herb. Also: /fk kraut",
@@ -339,6 +341,8 @@ if GetLocale() == "deDE" then
     L.OPT_OREARROW = "Erz-Arrow"
     L.OPT_CITIES = "Kräuter- und Erz-Arrow auch in Städten"
     L.TIP_CITIES = "Wo deine Zone keine Kräuter oder Erze hat (zum Beispiel in einer Stadt), zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: dort kein Kräuter- oder Erz-Arrow."
+    L.AUTO_ARROW_ON = "%s gelernt: Der Arrow zum nächsten Fundort ist an (Einstellungen oder /fk %s)."
+    L.AUTO_ARROW_NOGM = "%s gelernt: Für den Arrow zum nächsten Fundort installiere GatherMate2."
     L.TIP_OREARROW = "Der Fieldkit-Arrow zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst. Ist auch der Kräuter-Arrow an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein.\n\nRechtsklick auf den Arrow überspringt ein Vorkommen. Auch: /fk erz"
     L.GM_MISSING = "braucht GatherMate2, aktiviert"
     L.TIP_HERBARROW = "Der Fieldkit-Arrow zeigt zum nächsten Kraut, das du mit deinem Skill sammeln kannst. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein, das Datenpaket GatherMate2_Data lädt Fieldkit selbst.\n\nRechtsklick auf den Arrow überspringt ein Kraut. Auch: /fk kraut"

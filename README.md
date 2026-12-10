@@ -29,6 +29,10 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.2
+
+- New: learning Mining or Herbalism switches on the ore or herb arrow by itself (once, with a line in the chat). Without GatherMate2 the line says to install it.
+
 ## Version 0.6.1
 
 - New: **recipe book.** Every recipe of every profession with materials and prices, also for characters without the profession (a bank character shopping for others). Search all recipes and materials, one tab per profession or all. Click a recipe for its materials and where to learn it; + puts it on a **shopping list** with the amount to make, what you have, what you need and the total to buy. Shift + click posts a recipe in the general, party or guild chat. Button in the settings, or `/fk book`.

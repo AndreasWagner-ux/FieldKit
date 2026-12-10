@@ -253,6 +253,23 @@ local function ScanSkills()
             end
         end
     end
+    -- 10 Dec 2026 (Andreas): a gathering profession just learned switches its arrow on,
+    -- once (Mining: ore arrow, Herbalism: herb arrow). Only when it is new for this
+    -- character, so an arrow switched off on purpose stays off.
+    if char.profs then
+        local L = ns.L or {}
+        for key, setting in pairs({ mining = "oreArrow", herbalism = "herbArrow" }) do
+            if profs[key] and not old[key] then
+                if ns.Arrow and ns.Arrow.GatherMateOn and ns.Arrow.GatherMateOn() then
+                    ns.Arrow.HerbMode(true, setting)
+                    Print((L.AUTO_ARROW_ON or "%s learned: the arrow to the nearest spot is on (settings or /fk %s)."):format(
+                        profs[key].name, key == "mining" and "erz" or "kraut"))
+                else
+                    Print((L.AUTO_ARROW_NOGM or "%s learned: for the arrow to the nearest spot, install GatherMate2."):format(profs[key].name))
+                end
+            end
+        end
+    end
     char.profs = profs
 end
 
