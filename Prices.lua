@@ -203,7 +203,10 @@ local function MakeButton(host)
     button:SetText(L().SCAN_BUTTON or "Fieldkit: scan prices")
     button:SetScript("OnClick", function() P.Scan(false) end)
     button:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        -- 10 Dec 2026 (Andreas: the tooltip covered the button): the button sits above the AH
+        -- window, near the top of the screen, so ANCHOR_TOP got pushed down over the button.
+        -- Fill the tooltip first, then place it above the button if it fits, otherwise below.
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
         GameTooltip:SetText("Fieldkit")
         GameTooltip:AddLine(L().SCAN_TIP or "Reads every auction once and keeps the cheapest price per item, for all your characters on this realm and faction.", 1, 1, 1, true)
         local t, n = P.Status()
@@ -211,6 +214,15 @@ local function MakeButton(host)
             GameTooltip:AddLine((L().SCAN_LAST or "Last scan: %s, %d prices"):format(date("%d.%m. %H:%M", t), n), 0.6, 0.8, 1)
         end
         GameTooltip:Show()
+        GameTooltip:ClearAllPoints()
+        local top = (self:GetTop() or 0) * self:GetEffectiveScale()
+        local need = (GameTooltip:GetHeight() or 0) * GameTooltip:GetEffectiveScale()
+        local screenTop = (UIParent:GetTop() or 0) * UIParent:GetEffectiveScale()
+        if top + need + 4 <= screenTop then
+            GameTooltip:SetPoint("BOTTOMRIGHT", self, "TOPRIGHT", 0, 2)
+        else
+            GameTooltip:SetPoint("TOPRIGHT", self, "BOTTOMRIGHT", 0, -2)
+        end
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
 end
@@ -289,14 +301,12 @@ local function OnItem(tooltip)
     local st = Store()
     local t = st and st.d[id]
     local when = t and date("%d.%m. %H:%M", t) or "?"
-    -- like Blizzard's "Sell price:" line: money with coin icons (8 Dec 2026, Andreas)
+    -- money with coin icons, as plain text: Blizzard's money frame (SetTooltipMoney) and
+    -- tooltip:Show() from here taint the tooltip and break the loot window's sell price
+    -- line ("secret number value", 8 Dec 2026). Blizzard sizes the tooltip by itself.
     local label = (L().TIP_AH or "Auction (Fieldkit)") .. ":"
     local note = " |cff999999(" .. when .. ")|r"
-    local ok = SetTooltipMoney and pcall(SetTooltipMoney, tooltip, p, nil, label, note)
-    if not ok then
-        tooltip:AddLine(label .. " " .. CoinText(p) .. note, 1, 1, 1)
-    end
-    tooltip:Show()
+    pcall(tooltip.AddLine, tooltip, label .. " " .. CoinText(p) .. note, 1, 1, 1)
 end
 
 do

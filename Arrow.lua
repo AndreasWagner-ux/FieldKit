@@ -527,7 +527,15 @@ do
     local NAMES = {
         herbalism = { "find herbs", "kräutersuche", "kräuter finden" },
         mining = { "find minerals", "mineraliensuche", "mineralien finden" },
+        -- 8 Dec 2026 (Andreas): the class trainer, for every class, always ticked
+        trainer = { "class trainer", "klassenlehrer", "lehrer für eine klasse" },
+        -- and the profession trainer ("Berufsausbilder" in Forever)
+        proftrainer = { "profession trainer", "berufsausbilder", "berufslehrer" },
     }
+    -- words that must all be in the name (Forever: "Lehrer für eine Klasse"); the
+    -- profession trainer has "Lehrer" but not "Klasse", so it is never hit
+    local WORDS = { trainer = { { "lehrer", "klasse" }, { "trainer", "class" } } }
+    local KEYS = { "herbalism", "mining", "trainer", "proftrainer" }
     local warned = false
 
     local function Info(i)
@@ -560,15 +568,24 @@ do
         for i = 1, Count() do
             local name, active, spellID = Info(i)
             local low = type(name) == "string" and name:lower() or ""
-            local hit = spellID == spell
+            local hit = spell ~= nil and spellID == spell
             if not hit then for _, n in ipairs(names) do if low == n then hit = true end end end
+            if not hit and WORDS[key] then
+                for _, set in ipairs(WORDS[key]) do
+                    local all = true
+                    for _, w in ipairs(set) do if not low:find(w, 1, true) then all = false end end
+                    if all then hit = true end
+                end
+            end
             if hit then return i, active end
         end
     end
 
     local function Wanted(key)
         local C = ns.Core and ns.Core.Char and ns.Core.Char()
-        if not C or not C.profs or not C.profs[key] then return false end
+        if not C then return false end
+        -- the class trainer needs no profession
+        if key ~= "trainer" and key ~= "proftrainer" and (not C.profs or not C.profs[key]) then return false end
         return not (C.track and C.track[key] == false)
     end
 
@@ -602,7 +619,7 @@ do
     -- at login and when a profession is learned: switch on what is wanted
     function ns.Track.Apply()
         C_Timer.After(1, function() ready = true end)
-        for _, k in ipairs({ "herbalism", "mining" }) do
+        for _, k in ipairs(KEYS) do
             local i, active = Find(k)
             if i and Wanted(k) and not active then
                 busy = true
@@ -626,7 +643,7 @@ do
     local function Sync()
         -- dying switches the search off: that is not the player's choice (6 Dec 2026)
         if busy or not ready or UnitIsDeadOrGhost("player") then return end
-        for _, k in ipairs({ "herbalism", "mining" }) do
+        for _, k in ipairs(KEYS) do
             local on = ns.Track.IsOn(k)
             if on ~= nil then Remember(k, on) end
         end

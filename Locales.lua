@@ -78,7 +78,7 @@ local L = {
     SEC_LEARN = "Learning",
     NO_GATHER = "No gathering profession learned.",
     OPT_COUNTGATHER = "Count as \"gather\"",
-    TIP_COUNTGATHER = "On: the gathering list marks what this profession can gather as \"gather\" (green). Off: it is listed as \"auction house\", for a character that should not gather it itself.",
+    TIP_COUNTGATHER = "On: the gathering list marks what this profession can gather as \"gather\" (green).\n\nOff: it is listed as \"auction house\", for a character that should not gather it itself.",
     GATHER_OFF = "%s switched off",
     OPT_METERS = "Distance in meters",
     OPT_YARDS = "Distance in yards",
@@ -88,9 +88,9 @@ local L = {
     OPT_AUTO = "Open with the profession window",
     TIP_AUTO = "The Fieldkit window opens by itself next to the profession window and closes with it.",
     OPT_FK = "FieldKit button at the profession window",
-    TIP_FK = "The small FieldKit button above the profession window. Left-click shows or hides Fieldkit, right-click opens these settings.",
+    TIP_FK = "The small FieldKit button above the profession window.\n\nLeft-click shows or hides Fieldkit, right-click opens these settings.",
     OPT_MM = "Minimap button",
-    TIP_MM = "The round button at the minimap. Left-click shows or hides the Fieldkit window, right-click the gathering list, shift + click opens these settings, drag moves it.",
+    TIP_MM = "The round button at the minimap.\n\nLeft-click shows or hides the Fieldkit window, right-click the gathering list, shift + click opens these settings, drag moves it.",
     OPT_LIST = "Show the gathering list",
     TIP_LIST = "A small list that stays on screen and shows what you still need for your target recipes: what you can gather yourself, what a vendor sells and what you have to buy at the auction house.",
     OPT_COMBAT = "Also in combat",
@@ -108,7 +108,7 @@ local L = {
     OPT_MATTIP = "Note in item tooltips",
     OPT_TOMTOM = "TomTom waypoints",
     OPT_ARROW = "Fieldkit arrow",
-    TIP_ARROW = "A click on a trainer or vendor shows Fieldkit's own arrow: the icon of the target with an arrow around it, the yards and the name. Drag it while this window is open. Right-click on it removes it.",
+    TIP_ARROW = "A click on a trainer or vendor shows Fieldkit's own arrow: the icon of the target with an arrow around it, the yards and the name. Drag it while this window is open.\n\nRight-click on it removes it.",
     OPT_ARROWSOUND = "Sounds on the way",
     TIP_ARROWSOUND = "A short sound when you turn away from the target (higher: turn right, lower: turn left), a click when you are back on course, a chime on arrival.",
     ARROW_DRAG = "Drag to move",
@@ -135,7 +135,7 @@ local L = {
     GOLD_NOPRICE = "%d recipes without an AH price",
     GOLD_NO_AH = "no AH price",
     OPT_TRACK = "Show on the minimap",
-    TIP_TRACK = "Switches on the search in the minimap tracking menu by itself (Find Herbs or Find Minerals), so the nodes show as dots on the minimap. Off: Fieldkit switches it off and leaves it alone.",
+    TIP_TRACK = "Switches on the search in the minimap tracking menu by itself (Find Herbs or Find Minerals), so the nodes show as dots on the minimap.\n\nOff: Fieldkit switches it off and leaves it alone.",
     TRACK_ONE = "The game shows only one search on the minimap at a time (herbs or minerals). Change it in the tracking menu at the minimap.",
     GOLD_GATHERED = "gathered goods: per piece / per stack",
     GOLD_STACK_N = "Stack of %d: %s",
@@ -149,10 +149,10 @@ local L = {
     OPT_HERBARROW = "Herb arrow",
     OPT_OREARROW = "Ore arrow",
     OPT_CITIES = "Herb and ore arrow also in cities",
-    TIP_CITIES = "Where your zone has no herbs or ore (a city, for example), the arrow points to the nearest one in another zone of the continent. Off: no herb or ore arrow there.",
-    TIP_OREARROW = "The Fieldkit arrow points to the nearest ore vein you can mine with your skill (spots from GatherMate2 and its data package; GatherMate2 must be installed and enabled). With the herb arrow on as well, it takes whichever is nearer. A trainer or vendor you click comes first. Right-click on the arrow skips a vein. Also: /fk erz",
+    TIP_CITIES = "Where your zone has no herbs or ore (a city, for example), the arrow points to the nearest one in another zone of the continent.\n\nOff: no herb or ore arrow there.",
+    TIP_OREARROW = "The Fieldkit arrow points to the nearest ore vein you can mine with your skill. With the herb arrow on as well, it takes whichever is nearer. A trainer or vendor you click comes first.\n\nSpots from GatherMate2 and its data package. GatherMate2 must be installed and enabled.\n\nRight-click on the arrow skips a vein. Also: /fk erz",
     GM_MISSING = "needs GatherMate2, enabled",
-    TIP_HERBARROW = "The Fieldkit arrow points to the nearest herb you can gather with your skill (spawn places from GatherMate2 and its data package; GatherMate2 must be installed and enabled; its data package GatherMate2_Data is loaded by Fieldkit itself). A trainer or vendor you click comes first. Right-click on the arrow skips a herb. Also: /fk kraut",
+    TIP_HERBARROW = "The Fieldkit arrow points to the nearest herb you can gather with your skill. A trainer or vendor you click comes first.\n\nSpots from GatherMate2 and its data package. GatherMate2 must be installed and enabled; Fieldkit loads its data package GatherMate2_Data itself.\n\nRight-click on the arrow skips a herb. Also: /fk kraut",
     TIP_TOMTOM = "A click on a trainer or vendor also sets a TomTom waypoint with name and title, for TomTom's pins on the world map and minimap. With the Fieldkit arrow on, TomTom shows no second arrow; with it off, TomTom's arrow points the way. Only works when the TomTom addon is installed.",
     TOMTOM_MISSING = "TomTom not installed",
     TIP_MATTIP = "Item tooltips show how many of that item the gathering list still needs.",
@@ -176,6 +176,7 @@ local L = {
         "Opens beside the profession window. Clicking a profession shows \"Useful\" for it, the \"Professions\" tab at the top shows the overview.",
         "|cffffd100Overview|r: your professions and skill.  |cffffd100Useful|r: your recipes, best first; a click opens the materials.",
         "|cffffd100Learn|r: what to learn next and where; the chips (Trainer, Vendor, Drop, Quest, Chest) start the arrow.",
+        "|cffffd100Skill up|r: what to make now for skill points, cheapest point first, with what you still have to buy.",
         "|cffffd100Gold|r: profit at the auction house, or (filter, view) the cheapest way to skill.",
         "Search and filter sit below the tabs. A material marked \"your recipe >\" jumps to the recipe that makes it, \"Back\" returns.",
         "Click a profession heading to fold it. The star puts a recipe on the gathering list.",
@@ -265,7 +266,7 @@ if GetLocale() == "deDE" then
     L.SEC_LEARN = "Lernen"
     L.NO_GATHER = "Kein Sammelberuf gelernt."
     L.OPT_COUNTGATHER = "Als \"Sammeln\" zählen"
-    L.TIP_COUNTGATHER = "An: Die Sammelliste zeigt, was dieser Beruf sammeln kann, als \"Sammeln\" (grün). Aus: Es steht als \"AH\" in der Liste, für einen Charakter, der es nicht selbst sammeln soll."
+    L.TIP_COUNTGATHER = "An: Die Sammelliste zeigt, was dieser Beruf sammeln kann, als \"Sammeln\" (grün).\n\nAus: Es steht als \"AH\" in der Liste, für einen Charakter, der es nicht selbst sammeln soll."
     L.GATHER_OFF = "%s ausgeschaltet"
     L.OPT_METERS = "Entfernung in Metern"
     L.OPT_YARDS = "Entfernung in Yards"
@@ -275,9 +276,9 @@ if GetLocale() == "deDE" then
     L.OPT_AUTO = "Mit dem Berufsfenster öffnen"
     L.TIP_AUTO = "Das Fieldkit-Fenster geht von selbst neben dem Berufsfenster auf und mit ihm wieder zu."
     L.OPT_FK = "FieldKit-Button am Berufsfenster"
-    L.TIP_FK = "Der kleine FieldKit-Button über dem Berufsfenster. Linksklick zeigt oder versteckt Fieldkit, Rechtsklick öffnet diese Einstellungen."
+    L.TIP_FK = "Der kleine FieldKit-Button über dem Berufsfenster.\n\nLinksklick zeigt oder versteckt Fieldkit, Rechtsklick öffnet diese Einstellungen."
     L.OPT_MM = "Minimap-Button"
-    L.TIP_MM = "Der runde Button an der Minimap. Linksklick zeigt oder versteckt das Fieldkit-Fenster, Rechtsklick die Sammelliste, Umschalt + Klick öffnet diese Einstellungen, Ziehen verschiebt ihn."
+    L.TIP_MM = "Der runde Button an der Minimap.\n\nLinksklick zeigt oder versteckt das Fieldkit-Fenster, Rechtsklick die Sammelliste, Umschalt + Klick öffnet diese Einstellungen, Ziehen verschiebt ihn."
     L.OPT_LIST = "Sammelliste zeigen"
     L.TIP_LIST = "Eine kleine Liste, die am Bildschirm bleibt und zeigt, was dir für deine Ziel-Rezepte noch fehlt: was du selbst sammeln kannst, was es beim Händler gibt und was du im Auktionshaus kaufen musst."
     L.OPT_COMBAT = "Auch im Kampf"
@@ -296,7 +297,7 @@ if GetLocale() == "deDE" then
     L.TIP_MATTIP = "Gegenstands-Tooltips zeigen, wie viel davon die Sammelliste noch braucht."
     L.OPT_TOMTOM = "TomTom-Wegpunkte"
     L.OPT_ARROW = "Fieldkit-Arrow"
-    L.TIP_ARROW = "Ein Klick auf einen Lehrer oder Händler zeigt Fieldkits eigenen Arrow: das Icon des Ziels mit einem Arrow darum, die Entfernung und den Namen. Verschieben, solange dieses Fenster offen ist. Rechtsklick darauf entfernt ihn."
+    L.TIP_ARROW = "Ein Klick auf einen Lehrer oder Händler zeigt Fieldkits eigenen Arrow: das Icon des Ziels mit einem Arrow darum, die Entfernung und den Namen. Verschieben, solange dieses Fenster offen ist.\n\nRechtsklick darauf entfernt ihn."
     L.OPT_ARROWSOUND = "Töne unterwegs"
     L.TIP_ARROWSOUND = "Ein kurzer Ton, wenn du vom Ziel wegdrehst (höher: nach rechts drehen, tiefer: nach links drehen), ein Klick, wenn du wieder richtig gehst, ein Klang bei der Ankunft."
     L.ARROW_DRAG = "Zum Verschieben ziehen"
@@ -323,7 +324,7 @@ if GetLocale() == "deDE" then
     L.GOLD_NOPRICE = "%d Rezepte ohne AH-Preis"
     L.GOLD_NO_AH = "kein AH-Preis"
     L.OPT_TRACK = "Auf der Minimap zeigen"
-    L.TIP_TRACK = "Schaltet die Suche im Tracking-Menü der Minimap von selbst ein (Kräutersuche oder Mineraliensuche), damit die Vorkommen als Punkte auf der Minimap erscheinen. Aus: Fieldkit schaltet sie aus und lässt sie dann in Ruhe."
+    L.TIP_TRACK = "Schaltet die Suche im Tracking-Menü der Minimap von selbst ein (Kräutersuche oder Mineraliensuche), damit die Vorkommen als Punkte auf der Minimap erscheinen.\n\nAus: Fieldkit schaltet sie aus und lässt sie dann in Ruhe."
     L.TRACK_ONE = "Das Spiel zeigt immer nur eine Suche auf der Minimap (Kräuter oder Mineralien). Umschalten kannst du im Tracking-Menü an der Minimap."
     L.GOLD_GATHERED = "Gesammeltes: pro Stück / pro Stapel"
     L.GOLD_STACK_N = "%der-Stapel: %s"
@@ -337,10 +338,10 @@ if GetLocale() == "deDE" then
     L.OPT_HERBARROW = "Kräuter-Arrow"
     L.OPT_OREARROW = "Erz-Arrow"
     L.OPT_CITIES = "Kräuter- und Erz-Arrow auch in Städten"
-    L.TIP_CITIES = "Wo deine Zone keine Kräuter oder Erze hat (zum Beispiel in einer Stadt), zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents. Aus: dort kein Kräuter- oder Erz-Arrow."
-    L.TIP_OREARROW = "Der Fieldkit-Arrow zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst (Fundorte aus GatherMate2 und seinem Datenpaket; GatherMate2 muss installiert und aktiviert sein). Ist auch der Kräuter-Arrow an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang. Rechtsklick auf den Arrow überspringt ein Vorkommen. Auch: /fk erz"
+    L.TIP_CITIES = "Wo deine Zone keine Kräuter oder Erze hat (zum Beispiel in einer Stadt), zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: dort kein Kräuter- oder Erz-Arrow."
+    L.TIP_OREARROW = "Der Fieldkit-Arrow zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst. Ist auch der Kräuter-Arrow an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein.\n\nRechtsklick auf den Arrow überspringt ein Vorkommen. Auch: /fk erz"
     L.GM_MISSING = "braucht GatherMate2, aktiviert"
-    L.TIP_HERBARROW = "Der Fieldkit-Arrow zeigt zum nächsten Kraut, das du mit deinem Skill sammeln kannst (Fundorte aus GatherMate2 und seinem Datenpaket; GatherMate2 muss installiert und aktiviert sein; sein Datenpaket GatherMate2_Data lädt Fieldkit selbst). Ein angeklickter Lehrer oder Händler hat Vorrang. Rechtsklick auf den Arrow überspringt ein Kraut. Auch: /fk kraut"
+    L.TIP_HERBARROW = "Der Fieldkit-Arrow zeigt zum nächsten Kraut, das du mit deinem Skill sammeln kannst. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein, das Datenpaket GatherMate2_Data lädt Fieldkit selbst.\n\nRechtsklick auf den Arrow überspringt ein Kraut. Auch: /fk kraut"
     L.TIP_TOMTOM = "Ein Klick auf einen Lehrer oder Händler setzt zusätzlich einen TomTom-Wegpunkt mit Name und Titel, für TomToms Markierungen auf Weltkarte und Minimap. Mit eingeschaltetem Fieldkit-Arrow zeigt TomTom keinen zweiten Arrow; ist er aus, zeigt TomToms Arrow den Weg. Geht nur, wenn das Addon TomTom installiert ist."
     L.TOMTOM_MISSING = "TomTom nicht installiert"
     L.OPT_SOON = "\"Bald\" schaut voraus"
@@ -361,6 +362,7 @@ if GetLocale() == "deDE" then
         "Öffnet sich neben dem Berufefenster. Klick auf einen Beruf zeigt \"Nützlich\" dafür, der Berufe-Tab oben die Übersicht.",
         "|cffffd100Übersicht|r: deine Berufe und dein Skill.  |cffffd100Nützlich|r: deine Rezepte, das Beste oben; ein Klick klappt die Materialien auf.",
         "|cffffd100Lernen|r: was du als Nächstes lernst und wo; die Chips (Lehrer, Händler, Drop, Quest, Truhe) starten den Arrow.",
+        "|cffffd100Skillen|r: was du jetzt für Skill-Punkte herstellst, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
         "|cffffd100Gold|r: Gewinn im Auktionshaus, oder (Filter, Ansicht) der billigste Weg zum Skillen.",
         "Suche und Filter sitzen unter den Reitern. Ein Material mit \"dein Rezept >\" springt zum Rezept, das es herstellt, \"Zurück\" wieder zurück.",
         "Klick auf eine Berufs-Überschrift klappt sie zu. Der Stern setzt ein Rezept auf die Sammelliste.",
@@ -411,7 +413,7 @@ local W = {
     IN_BAGS = "in your bags", BAG_EMPTY = "nothing in your bags yet",
     BAG_TIP = "What you carry of this gathering profession. Switch the block off in the settings, or with the box here.",
     BAG_WORTH = "%d in your bags, after AH cut",
-    TAB_OVERVIEW = "Overview", TAB_USEFUL = "Useful now", TAB_LEARN = "Learn next", TAB_GOLD = "Gold",
+    TAB_OVERVIEW = "Overview", TAB_USEFUL = "Useful now", TAB_LEARN = "Learn next", TAB_GOLD = "Gold", TAB_SKILL = "Skill up",
     OV_PROFS = "Professions", OV_GATHER = "(gather)", OV_CAP = "Skill cap reached, visit your trainer",
     OV_KNOWN = "%d recipes known", OV_NONE_READ = "No recipes known yet",
     NO_PROFS_FOUND = "No professions found. Learn one at a trainer.",
@@ -459,7 +461,7 @@ local W = {
     STAR_TIP_ON = "On the gathering list. Click: take it off.",
     OPT_PROFITBOX = "Profit drawer at the profession window",
     BOX_SELL = "Sells", BOX_MATS = "Materials", BOX_NOPRICE = "No auction house price for this yet.",
-    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials. Needs prices from a scan (Fieldkit or Auctionator).",
+    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials.\n\nNeeds prices from a scan (Fieldkit or Auctionator).",
     STAR_TIP_OFF = "Click: put it on the gathering list.",
 }
 local WDE = {
@@ -486,7 +488,7 @@ local WDE = {
     IN_BAGS = "in deinen Taschen", BAG_EMPTY = "noch nichts in den Taschen",
     BAG_TIP = "Was du von diesem Sammelberuf dabeihast. Abschalten in den Einstellungen oder mit dem Kästchen hier.",
     BAG_WORTH = "%d in deinen Taschen, nach AH-Gebühr",
-    TAB_OVERVIEW = "Übersicht", TAB_USEFUL = "Nützlich", TAB_LEARN = "Lernen", TAB_GOLD = "Gold",
+    TAB_OVERVIEW = "Übersicht", TAB_USEFUL = "Nützlich", TAB_LEARN = "Lernen", TAB_GOLD = "Gold", TAB_SKILL = "Skillen",
     OV_PROFS = "Berufe", OV_GATHER = "(Sammeln)", OV_CAP = "Skill-Grenze erreicht, ab zum Lehrer",
     OV_KNOWN = "%d Rezepte bekannt", OV_NONE_READ = "Noch keine Rezepte bekannt",
     NO_PROFS_FOUND = "Keine Berufe gefunden. Lern einen bei einem Lehrer.",
@@ -532,7 +534,7 @@ local WDE = {
     STAR_TIP_ON = "Auf der Sammelliste. Klick: herunternehmen.",
     OPT_PROFITBOX = "Gewinn-Schublade am Berufsfenster",
     BOX_SELL = "Verkauf", BOX_MATS = "Material", BOX_NOPRICE = "Noch kein Auktionshaus-Preis dafür.",
-    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien. Braucht Preise aus einem Scan (Fieldkit oder Auctionator).",
+    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien.\n\nBraucht Preise aus einem Scan (Fieldkit oder Auctionator).",
     STAR_TIP_OFF = "Klick: auf die Sammelliste setzen.",
 }
 for k, v in pairs(W) do L[k] = v end
@@ -572,6 +574,36 @@ local FW = {
     WELCOME_TITLE = "Welcome to Fieldkit", WELCOME_GO = "Let's go",
     WELCOME_TEXT = "Fieldkit shows what your professions are good for right now.\n\n|cffffd1001.|r  Open a profession: Fieldkit opens beside it and shows the recipes that are |cff40ff40useful|r to you now. \"Learn\" shows what comes next and where to get it.\n\n|cffffd1002.|r  Click the |cffffd100star|r of a recipe: it goes on the gathering list, which shows what materials you still lack and where they come from.\n\n|cffffd1003.|r  Open the auction house once and click |cffffd100\"Fieldkit: scan prices\"|r: then the \"Gold\" tab knows what pays off. All your characters see the prices.\n\nThe |cffffd100?|r at the top brings this page back, \"Info\" explains everything else.",
     BACK = "Back", COL_CANMAKE = "Possible",
+    OPT_CLASSTRAINER = "Class trainer on the minimap",
+    OPT_JUNK = "Sell junk at vendors", OPT_REPAIR = "Repair at vendors",
+    BOOK_TITLE = "Fieldkit: recipe book", BOOK_SEARCH = "Search all recipes and materials", BOOK_CLEAR = "Clear list",
+    TIP_BOOK = "Every recipe of every profession with materials and prices, also without the profession. Tick recipes for one shopping list. Also /fk book.",
+    BOOK_TIP_ROW = "Click: materials and where to learn it. +: on the shopping list.",
+    BOOK_ADD = "Put on the shopping list", BOOK_REMOVE = "Take off the shopping list", BOOK_KNOWN = "learned", BOOK_SKILL = "Skill",
+    BOOK_MAKES = "makes %d", BOOK_MATS = "Materials", BOOK_SELLS = "sells for", BOOK_CART = "Shopping list",
+    BOOK_CART_EMPTY = "Empty. Click + in front of a recipe on the left.", BOOK_TOBUY = "Materials", BOOK_HAVE_NEED = "have / need",
+    BOOK_COST = "to buy", BOOK_TOTAL = "Total to buy:", BOOK_ALL = "All", BOOK_ALL_TIP = "Every profession",
+    CHIP_CLICK = "Click: the arrow shows the way.",
+    BOOK_SHARE = "Post in chat:", BOOK_CH_GENERAL = "General chat", BOOK_CH_PARTY = "Party", BOOK_CH_GUILD = "Guild", BOOK_TIP_SHARE = "Shift + click: post it in the chat.",
+    BOOK_QTY = "Make", BOOK_ONLIST = "on the shopping list", BOOK_QTY_HINT = "+ puts it on the shopping list", BOOK_BUY_N = "buy %d", BOOK_TOBUY_SUM = "To buy",
+    TIP_JUNK = "Sells every grey item in your bags by itself when you open a vendor.\n\nA line in the chat says what it brought.",
+    TIP_REPAIR = "Repairs all your gear by itself at a vendor who can repair, if you have the gold.\n\nA line in the chat says what it cost.",
+    VEND_SA = "SquaredAway does this", VEND_REPAIRED = "Gear repaired for %s.", VEND_NOGOLD = "Not enough gold to repair (%s).", VEND_SOLD = "Junk sold for %s.",
+    OPT_PROFTRAINER = "Profession trainers on the minimap",
+    TIP_PROFTRAINER = "Ticks \"Profession Trainer\" in the minimap tracking menu by itself, at login and after death.\n\nOff: Fieldkit unticks it and then leaves it alone.",
+    TIP_CLASSTRAINER = "Ticks \"Class Trainer\" in the minimap tracking menu by itself, at login and after death.\n\nOff: Fieldkit unticks it and then leaves it alone.",
+    SK_HELP = "Recipes that give skill points now, the cheapest point first. Cost = the materials you still lack, at vendor or AH price; what is in your bags is free. Click a recipe: its materials.",
+    SK_NOPRICES = "No auction prices yet: scan once at the auction house (\"Fieldkit: scan prices\").",
+    SK_COL = "Per point", SK_TT_BUY = "To buy per craft", SK_INBAGS = "all in your bags", SK_FREE = "free",
+    SK_TT_UNKNOWN = "A material has no price yet: the cost is too low.", SK_HAVE = "in your bags", SK_NOPRICE = "no price",
+    SK_NONE = "No recipe gives skill points right now: learn new recipes (\"Learn\" tab).",
+    FLT_SKHAVE = "Materials all in my bags", FLT_SKPRICE = "Only with known prices",
+    FLT_SK_BUY = "Buy everything (fast)", FLT_SK_GATHER = "Gather what I can myself",
+    SK_HELP_GATHER = "View: what you can gather yourself (herbs, ore, leather, fish with your skill) counts as free.",
+    SK_GATHER = "gather it yourself", SK_TT_ALLBUY = "Buying everything",
+    SK_PIECES = "%d pcs", SK_TT_FREE = "Free from your bags",
+    BOX_NOSKILL = "No more skill points", BOX_SKILL = "Skill point", BOX_PERPOINT_G = "Per point (gathered)",
+    TIP_TAB_skill = "What to make now to raise your skill, the cheapest point first, with what you still have to buy.",
     OV_HELP = "Your professions with skill and rank. Click a profession: what it is good for.",
     OV_CRAFTING = "Crafting", OV_GATHERING = "Gathering", OV_COL = "Skill", OV_RANK = "Rank",
     OV_MAKE = "%d possible now", OV_LEARN = "%d to learn now",
@@ -581,6 +613,10 @@ local FW = {
     LEARN_KNOWN = "Already learned: %d", LEARN_KNOWN_TIP = "You know this recipe. Click: open it in the profession window.",
     GOLD_SKILL_HEAD = "Cost of one skill point: materials divided by the chance. Own gathered materials cost nothing.",
     TT_CHANCE = "Chance for a skill point", TT_MATCOST = "Materials per craft", TT_PERPOINT = "Per skill point",
+    SEC_SKY = "Skyborne", OPT_LEY = "Leyline / convergence arrow",
+    TIP_LEY = "Round arrow with your racial's icon to the nearest leyline (High Order) or elemental convergence (Windshaper), recently seen ones first.\n\nNeeds the addon Skyborne Leyline & Convergence Marker, enabled for this character.\n\nStays out of the way while your long buff has more than 10 minutes left.\n\nShift + drag moves it.\n\nWhile it is on in Squared Away it stays off here.",
+    LEY_MISSING = "leyline addon missing", IN_SA = "on in Squared Away",
+    MSG_IN_SA = "This is on in Squared Away. Switch it off there to use it in Fieldkit.",
 }
 local FWDE = {
     SEARCH_HINT = "Rezepte und Materialien suchen", FLT_BUTTON = "Filter", FLT_RESET = "Zurücksetzen",
@@ -613,6 +649,36 @@ local FWDE = {
     WELCOME_TITLE = "Willkommen bei Fieldkit", WELCOME_GO = "Los geht's",
     WELCOME_TEXT = "Fieldkit zeigt dir, wofür deine Berufe gerade gut sind.\n\n|cffffd1001.|r  Öffne einen Beruf: Fieldkit geht daneben auf und zeigt die Rezepte, die dir jetzt |cff40ff40nützen|r. \"Lernen\" zeigt, was als Nächstes kommt und wo du es bekommst.\n\n|cffffd1002.|r  Klick auf den |cffffd100Stern|r eines Rezepts: es kommt auf die Sammelliste. Die zeigt, welches Material dir noch fehlt und woher es kommt.\n\n|cffffd1003.|r  Öffne einmal das Auktionshaus und klick auf |cffffd100\"Fieldkit: Preise scannen\"|r: dann weiß der Reiter \"Gold\", was sich lohnt. Alle deine Charaktere sehen die Preise.\n\nDas |cffffd100?|r oben holt diese Seite zurück, \"Info\" erklärt den Rest.",
     BACK = "Zurück", COL_CANMAKE = "Möglich",
+    OPT_CLASSTRAINER = "Klassenlehrer auf der Minimap",
+    OPT_JUNK = "Plunder beim Händler verkaufen", OPT_REPAIR = "Beim Händler reparieren",
+    BOOK_TITLE = "Fieldkit: Rezeptbuch", BOOK_SEARCH = "Alle Rezepte und Materialien suchen", BOOK_CLEAR = "Liste leeren",
+    TIP_BOOK = "Alle Rezepte aller Berufe mit Material und Preisen, auch ohne den Beruf. Rezepte ankreuzen ergibt eine Einkaufsliste. Auch /fk buch.",
+    BOOK_TIP_ROW = "Klick: Material und wo man es lernt. +: auf die Einkaufsliste.",
+    BOOK_ADD = "Auf die Einkaufsliste", BOOK_REMOVE = "Von der Einkaufsliste nehmen", BOOK_KNOWN = "gelernt", BOOK_SKILL = "Skill",
+    BOOK_MAKES = "ergibt %d", BOOK_MATS = "Material", BOOK_SELLS = "Verkauf", BOOK_CART = "Einkaufsliste",
+    BOOK_CART_EMPTY = "Leer. Klick links auf + vor einem Rezept.", BOOK_TOBUY = "Material", BOOK_HAVE_NEED = "hast / brauchst",
+    BOOK_COST = "zu kaufen", BOOK_TOTAL = "Gesamt zu kaufen:", BOOK_ALL = "Alle", BOOK_ALL_TIP = "Alle Berufe",
+    CHIP_CLICK = "Klick: der Arrow zeigt den Weg.",
+    BOOK_SHARE = "Im Chat posten:", BOOK_CH_GENERAL = "Allgemeiner Chat", BOOK_CH_PARTY = "Gruppe", BOOK_CH_GUILD = "Gilde", BOOK_TIP_SHARE = "Umschalt + Klick: im Chat posten.",
+    BOOK_QTY = "Herstellen", BOOK_ONLIST = "auf der Einkaufsliste", BOOK_QTY_HINT = "+ setzt es auf die Einkaufsliste", BOOK_BUY_N = "%d kaufen", BOOK_TOBUY_SUM = "Zu kaufen",
+    TIP_JUNK = "Verkauft beim Händler von selbst alle grauen Gegenstände aus deinen Taschen.\n\nEine Zeile im Chat sagt, was es gebracht hat.",
+    TIP_REPAIR = "Repariert bei einem Händler, der reparieren kann, von selbst deine ganze Ausrüstung, wenn du das Gold hast.\n\nEine Zeile im Chat sagt, was es gekostet hat.",
+    VEND_SA = "macht SquaredAway", VEND_REPAIRED = "Ausrüstung repariert für %s.", VEND_NOGOLD = "Zu wenig Gold zum Reparieren (%s).", VEND_SOLD = "Plunder verkauft für %s.",
+    OPT_PROFTRAINER = "Berufsausbilder auf der Minimap",
+    TIP_PROFTRAINER = "Hakt \"Berufsausbilder\" im Tracking-Menü der Minimap von selbst an, beim Einloggen und nach dem Tod.\n\nAus: Fieldkit nimmt den Haken weg und lässt ihn dann in Ruhe.",
+    TIP_CLASSTRAINER = "Hakt \"Klassenlehrer\" im Tracking-Menü der Minimap von selbst an, beim Einloggen und nach dem Tod.\n\nAus: Fieldkit nimmt den Haken weg und lässt ihn dann in Ruhe.",
+    SK_HELP = "Rezepte, die jetzt Skill-Punkte geben, der billigste Punkt zuerst. Kosten = das Material, das dir noch fehlt, zum Händler- oder AH-Preis; was in den Taschen ist, kostet nichts. Klick auf ein Rezept: seine Materialien.",
+    SK_NOPRICES = "Noch keine AH-Preise: einmal im Auktionshaus scannen (\"Fieldkit: Preise scannen\").",
+    SK_COL = "Pro Punkt", SK_TT_BUY = "Zu kaufen pro Herstellung", SK_INBAGS = "alles in den Taschen", SK_FREE = "gratis",
+    SK_TT_UNKNOWN = "Für ein Material gibt es noch keinen Preis: die Kosten sind zu niedrig.", SK_HAVE = "in den Taschen", SK_NOPRICE = "kein Preis",
+    SK_NONE = "Kein Rezept gibt gerade Skill-Punkte: lern neue Rezepte (Reiter \"Lernen\").",
+    FLT_SKHAVE = "Material komplett in den Taschen", FLT_SKPRICE = "Nur mit bekannten Preisen",
+    FLT_SK_BUY = "Alles kaufen (schnell)", FLT_SK_GATHER = "Selbst sammeln, was ich kann",
+    SK_HELP_GATHER = "Ansicht: was du selbst sammeln kannst (Kräuter, Erz, Leder, Fisch mit deinem Skill), kostet nichts.",
+    SK_GATHER = "selbst sammeln", SK_TT_ALLBUY = "Alles gekauft",
+    SK_PIECES = "%d Stück", SK_TT_FREE = "Gratis aus den Taschen",
+    BOX_NOSKILL = "Keine Skill-Punkte mehr", BOX_SKILL = "Skill-Punkt", BOX_PERPOINT_G = "Pro Punkt (selbst gesammelt)",
+    TIP_TAB_skill = "Was du jetzt herstellst, um deinen Skill zu steigern, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
     OV_HELP = "Deine Berufe mit Skill und Rang. Klick auf einen Beruf: wofür er dir gerade gut ist.",
     OV_CRAFTING = "Herstellen", OV_GATHERING = "Sammeln", OV_COL = "Skill", OV_RANK = "Rang",
     OV_MAKE = "%d jetzt möglich", OV_LEARN = "%d jetzt lernbar",
@@ -622,6 +688,10 @@ local FWDE = {
     LEARN_KNOWN = "Schon gelernt: %d", LEARN_KNOWN_TIP = "Dieses Rezept kannst du. Klick: im Berufefenster öffnen.",
     GOLD_SKILL_HEAD = "Kosten für einen Skill-Punkt: Material geteilt durch die Chance. Selbst Gesammeltes kostet nichts.",
     TT_CHANCE = "Chance auf einen Skill-Punkt", TT_MATCOST = "Material pro Herstellung", TT_PERPOINT = "Pro Skill-Punkt",
+    SEC_SKY = "Skyborne", OPT_LEY = "Leylinien-/Konvergenz-Pfeil",
+    TIP_LEY = "Runder Pfeil mit dem Icon deiner Volksfähigkeit zur nächsten Leylinie (Hohe Ordnung) oder Elementar-Konvergenz (Windshaper), kürzlich gesehene zuerst.\n\nBraucht das Addon Skyborne Leyline & Convergence Marker, für diesen Charakter aktiv.\n\nSolange dein langer Buff noch mehr als 10 Minuten läuft, ist er ausgeblendet.\n\nUmschalt + Ziehen verschiebt ihn.\n\nIst er in Squared Away eingeschaltet, bleibt er hier aus.",
+    LEY_MISSING = "Leyline-Addon fehlt", IN_SA = "in Squared Away an",
+    MSG_IN_SA = "Das ist in Squared Away eingeschaltet. Schalte es dort aus, um es in Fieldkit zu nutzen.",
 }
 for k, v in pairs(FW) do L[k] = v end
 if GetLocale() == "deDE" then

@@ -11,12 +11,16 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
 - **Auctionator**: optional second price source (settings: automatic, Fieldkit scan or Auctionator).
+- **Skyborne Leyline & Convergence Marker** (Skyborne only): needed for the leyline / convergence arrow. Fieldkit uses its locations and adds only the arrow.
+- **Squared Away**: also sells junk, repairs and has the leyline arrow. While one of these is on in Squared Away, Fieldkit keeps its own switch off, so nothing runs twice.
 
 ## Commands
 
 - `/fk` or `/fieldkit` show or hide the window
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
+- `/fk book` (or `/fk buch`) show or hide the recipe book
+- `/fk ley reset` bring back all skipped leyline spots
 - `/fk kraut` herb arrow on or off (needs GatherMate2)
 - `/fk erz` ore arrow on or off (needs GatherMate2)
 - `/fk punkt -20` move the green dot in the Blizzard recipe list
@@ -24,6 +28,19 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.1
+
+- New: **recipe book.** Every recipe of every profession with materials and prices, also for characters without the profession (a bank character shopping for others). Search all recipes and materials, one tab per profession or all. Click a recipe for its materials and where to learn it; + puts it on a **shopping list** with the amount to make, what you have, what you need and the total to buy. Shift + click posts a recipe in the general, party or guild chat. Button in the settings, or `/fk book`.
+- New: **"Skill up" tab** (fifth tab): what to make right now for skill points, cheapest point first. Cost = the materials you still lack, at vendor or auction price; what is in your bags is free. Views "Buy everything (fast)" or "Gather what I can myself", filters for "materials all in my bags" and "only with known prices". The profit drawer at the profession window got a second row with the skill-up chance, cost per point and free crafts from your bags.
+- New: **at a vendor** Fieldkit sells your grey junk and repairs your gear by itself (two switches, a line in the chat says what it brought or cost).
+- New: **class trainer and profession trainer** ticked in the minimap tracking menu by itself, at login and after death (two switches).
+- New for **Skyborne**: round **leyline / convergence arrow** with your racial's icon to the nearest leyline (High Order) or elemental convergence (Windshaper), recently seen ones first. Hidden while your long buff has more than 10 minutes left. Needs the addon Skyborne Leyline & Convergence Marker.
+- Changed: junk selling, repair and the leyline arrow also exist in Squared Away. While one of them is on there, its switch in Fieldkit is grey with a note, and a click says to switch it off in Squared Away first.
+- Fix: the tooltip of the "Fieldkit: scan prices" button no longer covers the button. It opens above it, or below when there is no room above.
+- Fix: price lines in item tooltips use Blizzard's coin display again.
+- Better: longer tooltips in the settings have paragraphs.
+- New files (Book.lua, Ley.lua): restart the game once (a /reload is not enough).
 
 ## Version 0.6.0
 

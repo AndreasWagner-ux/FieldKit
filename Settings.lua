@@ -456,6 +456,20 @@ local function Needs(b, label, has, missing, toggle)
     end)
 end
 
+-- off while Squared Away has the same switch on (10 Dec 2026, Andreas): greyed with a note,
+-- a click says to switch it off there
+local function SAMsg()
+    DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. L.MSG_IN_SA)
+end
+local function NotInSA(b, label, key, toggle)
+    Needs(b, label, function() return not ns.SAOn(key) end, L.IN_SA, toggle)
+    b:SetScript("OnClick", function()
+        if ns.SAOn(key) then SAMsg(); return end
+        toggle()
+        b.Update()
+    end)
+end
+
 local function Layout()
     local ys = { -38, -38 }
     for _, c in ipairs(cards) do
@@ -521,6 +535,13 @@ local function Build()
         local b = _G.FieldkitProfitBox
         if b and not v then b:Hide() end
     end, L.TIP_PROFITBOX, true))
+    -- at a vendor: sell junk and repair (8 Dec 2026, also in SquaredAway). 10 Dec 2026: while
+    -- Squared Away has one of them on, it is greyed here and a click says why
+    local junk = Chk(L.OPT_JUNK, function() return S().autoJunk ~= false end, function(v) S().autoJunk = v end, L.TIP_JUNK)
+    NotInSA(junk, L.OPT_JUNK, "junk", function() S().autoJunk = not (S().autoJunk ~= false) end)
+    local repair = Chk(L.OPT_REPAIR, function() return S().autoRepair ~= false end, function(v) S().autoRepair = v end, L.TIP_REPAIR)
+    NotInSA(repair, L.OPT_REPAIR, "repair", function() S().autoRepair = not (S().autoRepair ~= false) end)
+    Pair(junk, repair)
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
     Section(L.SEC_PRICES, function()
@@ -589,6 +610,23 @@ local function Build()
     Pair(tt)
     Pair(Chk(L.OPT_CITIES, function() return S().gatherCities == true end,
         function(v) S().gatherCities = v end, L.TIP_CITIES, true))
+    -- 8 Dec 2026: class trainer in the minimap tracking menu, per character
+    Pair(Chk(L.OPT_CLASSTRAINER or "Class trainer on the minimap", function()
+            if ns.Track then
+                local on = ns.Track.IsOn("trainer")
+                if on ~= nil then return on end
+            end
+            local t = C().Char().track; return not (t and t.trainer == false)
+        end,
+        function(v) if ns.Track then ns.Track.Set("trainer", v) end end, L.TIP_CLASSTRAINER, true))
+    Pair(Chk(L.OPT_PROFTRAINER or "Profession trainers on the minimap", function()
+            if ns.Track then
+                local on = ns.Track.IsOn("proftrainer")
+                if on ~= nil then return on end
+            end
+            local t = C().Char().track; return not (t and t.proftrainer == false)
+        end,
+        function(v) if ns.Track then ns.Track.Set("proftrainer", v) end end, L.TIP_PROFTRAINER, true))
     -- units: two checks that act like radio buttons
     local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
         function() S().units = "m" end, L.TIP_UNITS)
@@ -601,6 +639,32 @@ local function Build()
         function() return S().arrowSize or 100 end,
         function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
         function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 0)
+
+    -- Skyborne: leyline arrow (10 Dec 2026, the same as Squared Away's), only for characters
+    -- with the racial; needs Skyborne Leyline & Convergence Marker; off while on in Squared Away
+    local sky = Section(L.SEC_SKY)
+    sky.hideEmpty = true
+    do
+        local function Known() return ns.Ley and ns.Ley.Known() end
+        local ley = Chk(L.OPT_LEY, function() return ns.Ley and ns.Ley.IsOn() end,
+            function(v) if ns.Ley then ns.Ley.Set(v) end end, L.TIP_LEY)
+        local base = ley.Update
+        ley.Update = function()
+            local marker = ns.Ley and ns.Ley.MarkerOn()
+            local inSA = ns.Ley and ns.Ley.InSA()
+            local note = (not marker and L.LEY_MISSING) or (inSA and L.IN_SA) or nil
+            ley.text:SetText(note and (L.OPT_LEY .. " |cff999999(" .. note .. ")|r") or L.OPT_LEY)
+            ley:SetAlpha(note and 0.45 or 1)
+            if note then ley.fill:Hide() else base() end
+        end
+        ley:SetScript("OnClick", function()
+            if not ns.Ley then return end
+            if ns.Ley.InSA() then SAMsg(); return end
+            ns.Ley.Set(not ns.Ley.IsOn())
+            ley.Update()
+        end)
+        Pair(ley, nil, 24, Known)
+    end
 
     curCol = 2
     -- Gathering list
