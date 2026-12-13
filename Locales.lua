@@ -13,7 +13,7 @@ local L = {
     SRC_MAKE = "Make",
     ALL_THERE = "all there",
     SKILL_TAG = "(skill)",
-    NO_TARGETS = "Nothing to gather yet. Star a recipe in the Fieldkit window, or tick \"Track recipe\" in the profession window.",
+    NO_TARGETS = "Nothing to gather yet. Star a recipe in the recipe list, or tick \"Track recipe\" in the profession window.",
     ALL_OFF = "All professions are switched off. Switch them on in the settings (/fk config).",
     SKILL_OK = "%s ok",
     SKILL_LOW = "%s %d/%d",
@@ -51,8 +51,8 @@ local L = {
     MAT_TIP_MAKE = "You make this yourself (%s). Its materials are listed too.",
     RESIZE_TIP = "Drag to make the list bigger or smaller.",
     PIN_MARK = "(list)",
-    ON_LIST_TRACKED = "On the gathering list (ticked in the profession window).",
-    ON_LIST_PINNED = "On the gathering list (pinned with shift + right-click).",
+    ON_LIST_TRACKED = "On the gathering list.",
+    ON_LIST_PINNED = "On the gathering list.",
     PIN_HINT = "Shift + right-click: put on the gathering list or take it off.",
     ITEM_TIP = "Fieldkit: gathering list needs %d (you have %d)",
 
@@ -65,6 +65,7 @@ local L = {
     MM_LEFT = "Left-click: show or hide the Fieldkit window",
     MM_RIGHT = "Right-click: show or hide the gathering list",
     MM_SHIFT = "Shift + click: settings",
+    MM_CTRL = "Ctrl + click: professions of all characters",
     MM_DRAG = "Drag: move the button",
 
     -- settings window
@@ -129,7 +130,7 @@ local L = {
     GOLD_PROFIT = "Profit: %s",
     GOLD_PROFIT_AH = "If you bought every material at the AH: %s",
     GOLD_UNKNOWN = "Some materials have no price, so the profit is too high.",
-    GOLD_AGE = "Price: %d days old",
+    GOLD_AGE = "Price: %d days old", PRICE_HEAD = "Price:",
     GOLD_CLICK = "Click: open the recipe. Shift + right-click: put it on the gathering list.",
     GOLD_LINE = "with AH prices %s",
     GOLD_NOPRICE = "%d recipes without an AH price",
@@ -209,7 +210,7 @@ if GetLocale() == "deDE" then
     L.SRC_MAKE = "Herstellen"
     L.ALL_THERE = "alles da"
     L.SKILL_TAG = "(Skill)"
-    L.NO_TARGETS = "Noch nichts zu sammeln. Setz im Fieldkit-Fenster einen Stern an ein Rezept oder hak im Berufefenster \"Rezept verfolgen\" an."
+    L.NO_TARGETS = "Noch nichts zu sammeln. Setz in der Rezeptliste einen Stern vor ein Rezept oder hak im Berufefenster \"Rezept listen\" an."
     L.ALL_OFF = "Alle Berufe sind abgeschaltet. In den Einstellungen (/fk config) kannst du sie wieder einschalten."
     L.SKILL_OK = "%s ok"
     L.SKILL_LOW = "%s %d/%d"
@@ -247,8 +248,8 @@ if GetLocale() == "deDE" then
     L.MAT_TIP_MAKE = "Stellst du selbst her (%s). Die Materialien dafür stehen auch in der Liste."
     L.RESIZE_TIP = "Ziehen macht die Liste größer oder kleiner."
     L.PIN_MARK = "(Liste)"
-    L.ON_LIST_TRACKED = "Auf der Sammelliste (Haken im Berufsfenster)."
-    L.ON_LIST_PINNED = "Auf der Sammelliste (mit Umschalt + Rechtsklick angepinnt)."
+    L.ON_LIST_TRACKED = "Auf der Sammelliste."
+    L.ON_LIST_PINNED = "Auf der Sammelliste."
     L.PIN_HINT = "Umschalt + Rechtsklick: auf die Sammelliste setzen oder wieder abnehmen."
     L.ITEM_TIP = "Fieldkit: Sammelliste braucht %d (du hast %d)"
     L.CAP_REACHED = "%s: Skill-Grenze %d erreicht, geh zum Lehrer."
@@ -257,6 +258,7 @@ if GetLocale() == "deDE" then
     L.MM_LEFT = "Linksklick: Fieldkit-Fenster zeigen oder verstecken"
     L.MM_RIGHT = "Rechtsklick: Sammelliste zeigen oder verstecken"
     L.MM_SHIFT = "Umschalt + Klick: Einstellungen"
+    L.MM_CTRL = "Strg + Klick: Berufe aller Charakter"
     L.MM_DRAG = "Ziehen: Button verschieben"
     L.SETTINGS = "Einstellungen"
     L.SEC_WINDOW = "Allgemein"
@@ -321,6 +323,7 @@ if GetLocale() == "deDE" then
     L.GOLD_PROFIT_AH = "Wenn du alle Materialien im AH kaufst: %s"
     L.GOLD_UNKNOWN = "Für manche Materialien gibt es keinen Preis, der Gewinn ist also zu hoch."
     L.GOLD_AGE = "Preis: %d Tage alt"
+    L.PRICE_HEAD = "Preis:"
     L.GOLD_CLICK = "Klick: Rezept öffnen. Umschalt + Rechtsklick: auf die Sammelliste."
     L.GOLD_LINE = "mit AH-Preisen %s"
     L.GOLD_NOPRICE = "%d Rezepte ohne AH-Preis"
@@ -408,7 +411,7 @@ local W = {
     SCAN_NOT_NOW = "The game does not allow a full scan right now (once every 15 minutes).",
     SCAN_TIP = "Reads every auction once and keeps the cheapest price per piece, for all your characters on this realm and faction.",
     SCAN_LAST = "Last scan: %s, %d prices",
-    TIP_AH = "Auction (Fieldkit)", TIP_AH_NOTE = "Fieldkit scan, %s",
+    TIP_AH = "Fieldkit: auction", TIP_AH_NOTE = "Fieldkit scan, %s",
     AGE_TODAY = "today", AGE_YESTERDAY = "yesterday", AGE_DAYS = "%d days ago",
     SEC_GENERAL = "General", SEC_GATHERING = "Gathering",
     BADGE_ON = "Active", BADGE_OFF = "Off", BADGE_AUTO = "Automatic",
@@ -463,9 +466,9 @@ local W = {
     TT_PROFIT_AH = "With AH prices for all materials", TT_MATS = "Materials",
     -- star
     STAR_TIP_ON = "On the gathering list. Click: take it off.",
-    OPT_PROFITBOX = "Profit drawer at the profession window",
+    OPT_PROFITBOX = "Fieldkit block on the recipe page",
     BOX_SELL = "Sells", BOX_MATS = "Materials", BOX_NOPRICE = "No auction house price for this yet.",
-    TIP_PROFITBOX = "A drawer under the recipe page of the profession window, for the selected recipe: what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials.\n\nNeeds prices from a scan (Fieldkit or Auctionator).",
+    TIP_PROFITBOX = "A block on the recipe page of the profession window, above \"Track recipe\", for the selected recipe: the skill bar, what it sells for after the AH cut, what the materials cost (what you gather yourself is free), the profit and the price of a stack. Point at it for the materials.\n\nProfit and prices need a scan (Fieldkit or Auctionator).",
     STAR_TIP_OFF = "Click: put it on the gathering list.",
 }
 local WDE = {
@@ -483,7 +486,7 @@ local WDE = {
     SCAN_NOT_NOW = "Das Spiel erlaubt gerade keinen Komplett-Scan (einmal alle 15 Minuten).",
     SCAN_TIP = "Liest jede Auktion einmal und merkt sich den billigsten Stückpreis, für alle deine Charaktere auf diesem Realm und dieser Fraktion.",
     SCAN_LAST = "Letzter Scan: %s, %d Preise",
-    TIP_AH = "Auktion (Fieldkit)", TIP_AH_NOTE = "Fieldkit-Scan, %s",
+    TIP_AH = "Fieldkit: Auktion", TIP_AH_NOTE = "Fieldkit-Scan, %s",
     AGE_TODAY = "heute", AGE_YESTERDAY = "gestern", AGE_DAYS = "vor %d Tagen",
     SEC_GENERAL = "Allgemein", SEC_GATHERING = "Sammeln",
     BADGE_ON = "Aktiv", BADGE_OFF = "Aus", BADGE_AUTO = "Automatisch",
@@ -536,9 +539,9 @@ local WDE = {
     TT_SELLS = "Verkauf", TT_AFTERCUT = "nach 5 % AH-Gebühr", TT_STACK = "%der-Stapel", TT_PROFIT = "Gewinn",
     TT_PROFIT_AH = "Mit AH-Preisen für alle Materialien", TT_MATS = "Materialien",
     STAR_TIP_ON = "Auf der Sammelliste. Klick: herunternehmen.",
-    OPT_PROFITBOX = "Gewinn-Schublade am Berufsfenster",
+    OPT_PROFITBOX = "Fieldkit-Block auf der Rezeptseite",
     BOX_SELL = "Verkauf", BOX_MATS = "Material", BOX_NOPRICE = "Noch kein Auktionshaus-Preis dafür.",
-    TIP_PROFITBOX = "Eine Schublade unter der Rezeptseite des Berufsfensters, für das ausgewählte Rezept: Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien.\n\nBraucht Preise aus einem Scan (Fieldkit oder Auctionator).",
+    TIP_PROFITBOX = "Ein Block auf der Rezeptseite des Berufsfensters, über \"Rezept listen\", für das ausgewählte Rezept: der Skillbalken, Verkauf nach AH-Gebühr, Materialkosten (selbst Gesammeltes kostet nichts), Gewinn und Stapelpreis. Maus drauf zeigt die Materialien.\n\nGewinn und Preise brauchen einen Scan (Fieldkit oder Auctionator).",
     STAR_TIP_OFF = "Klick: auf die Sammelliste setzen.",
 }
 for k, v in pairs(W) do L[k] = v end
@@ -548,7 +551,7 @@ end
 
 -- search and filters (8 Dec 2026)
 local FW = {
-    SEARCH_HINT = "Search recipes and materials", FLT_BUTTON = "Filter", FLT_RESET = "Reset filters",
+    SEARCH_HINT = "Search recipes and materials", FLT_BUTTON = "Filter", FLT_RESET = "Reset", FLT_APPLY = "Apply",
     FLT_LEVEL = "Level", FLT_SKILL = "Skill", FLT_HIDDEN = "%d hidden by filter",
     FLT_NOTHING = "Nothing matches the search or filter.",
     FLT_SHOW = "Show only", FLT_ORDER = "Order", FLT_SOURCE = "Source", FLT_RECIPE = "Recipe item", FLT_SORTBY = "Sort by",
@@ -556,12 +559,13 @@ local FW = {
     FLT_STARS = "Gathering list first", FLT_BOE = "Tradeable (BoE)", FLT_BOP = "Bind on pickup (BoP)",
     FLT_NEW = "Only new in Forever", FLT_PROFIT = "Only with profit",
     FLT_S_PROFIT = "Profit", FLT_S_PCT = "Profit in %", FLT_S_SELL = "Sale price",
+    FLT_GROUP = "Arrange", FLT_G_PROF = "By profession", FLT_G_ALL = "All professions together", GOLD_ALL_HEAD = "All professions", GOLD_PER_PIECE = "per piece",
     FLT_VIEW = "View", FLT_V_CRAFT = "Profit per craft", FLT_V_SKILL = "Cost per skill point",
     LEG_USEFUL = "|cff40ff40stronger|r  |cffffd100usable|r  |cffff4040no gain|r     Bar: |cffff8040orange|r |cffffff00yellow|r |cff40c040green|r |cff808080grey|r",
     LEG_LEARN = "|cff40ff40learn now|r  |cffffd100soon|r  |cffff8040next rank|r   ",
     LEG_GOLD = "|cff40ff40profit|r  |cffff4040loss|r  |cff808080old price|r     |cff40ff40piece|r/|cffffd100stack|r",
     LEG_SKILL = "|cffffd100cost per skill point|r  |cffff8040a material has no price|r  % = chance",
-    LEG_LIST = "have / need",
+    LEG_LIST = "number = still missing",
     OPT_LEGEND = "Colour legend at the bottom",
     TIP_LEGEND = "One line at the bottom of the Fieldkit window and the gathering list that explains the colours.",
     FLT_SEARCH = "Search", TIP_SEARCH = "Finds recipes by name and by material, in this tab.",
@@ -607,11 +611,16 @@ local FW = {
     SK_GATHER = "gather it yourself", SK_TT_ALLBUY = "Buying everything",
     SK_PIECES = "%d pcs", SK_TT_FREE = "Free from your bags",
     BOX_NOSKILL = "No more skill points", BOX_SKILL = "Skill point", BOX_PERPOINT_G = "Per point (gathered)",
+    BOX_PERPOINT = "Per point", BOX_FROMBAGS = "From bags", BOX_BTN_V = "Vendor", BOX_BTN_T = "Trainer",
+    BOX_BTN_TIP_V = "Vendors that sell this recipe, nearest first. Click one for the Arrow.",
+    BOX_BTN_TIP_T = "Trainers that teach this recipe, nearest first. Click one for the Arrow.",
+    BOX_BTN_NONE_V = "No vendor sells this recipe.", BOX_BTN_NONE_T = "No trainer teaches this recipe.",
+    SRC_OTHER_CONT = "other continent",
     TIP_TAB_skill = "What to make now to raise your skill, the cheapest point first, with what you still have to buy.",
     OV_HELP = "Your professions with skill and rank. Click a profession: what it is good for.",
     OV_CRAFTING = "Crafting", OV_GATHERING = "Gathering", OV_COL = "Skill", OV_RANK = "Rank",
     OV_MAKE = "%d possible now", OV_LEARN = "%d to learn now",
-    OV_CLICK = "Click: the useful recipes of this profession.", OV_CLICK_G = "Click: what your gathered goods fetch (Gold).",
+    OV_CLICK = "Click: what you can learn next in this profession.", OV_CLICK_G = "Click: what your gathered goods fetch (Gold).",
     MAT_MINE = "your recipe", MAT_LEARN = "recipe to learn",
     MAT_TIP_MINE = "Click: jump to your recipe %s.", MAT_TIP_LEARN = "Click: show where you learn the recipe for it.",
     LEARN_KNOWN = "Already learned: %d", LEARN_KNOWN_TIP = "You know this recipe. Click: open it in the profession window.",
@@ -623,7 +632,7 @@ local FW = {
     MSG_IN_SA = "This is on in Squared Away. Switch it off there to use it in Fieldkit.",
 }
 local FWDE = {
-    SEARCH_HINT = "Rezepte und Materialien suchen", FLT_BUTTON = "Filter", FLT_RESET = "Zurücksetzen",
+    SEARCH_HINT = "Rezepte und Materialien suchen", FLT_BUTTON = "Filter", FLT_RESET = "Zurücksetzen", FLT_APPLY = "Anwenden",
     FLT_LEVEL = "Stufe", FLT_SKILL = "Skill", FLT_HIDDEN = "%d durch Filter ausgeblendet",
     FLT_NOTHING = "Nichts passt zur Suche oder zum Filter.",
     FLT_SHOW = "Nur zeigen", FLT_ORDER = "Reihenfolge", FLT_SOURCE = "Quelle", FLT_RECIPE = "Rezept", FLT_SORTBY = "Sortieren nach",
@@ -631,12 +640,13 @@ local FWDE = {
     FLT_STARS = "Sammelliste zuerst", FLT_BOE = "Handelbar (BoE)", FLT_BOP = "Beim Aufheben gebunden (BoP)",
     FLT_NEW = "Nur neu in Forever", FLT_PROFIT = "Nur mit Gewinn",
     FLT_S_PROFIT = "Gewinn", FLT_S_PCT = "Gewinn in %", FLT_S_SELL = "Verkaufspreis",
+    FLT_GROUP = "Anordnung", FLT_G_PROF = "Nach Beruf", FLT_G_ALL = "Alle Berufe zusammen", GOLD_ALL_HEAD = "Alle Berufe", GOLD_PER_PIECE = "pro Stück",
     FLT_VIEW = "Ansicht", FLT_V_CRAFT = "Gewinn pro Herstellung", FLT_V_SKILL = "Kosten pro Skill-Punkt",
     LEG_USEFUL = "|cff40ff40stärker|r  |cffffd100brauchbar|r  |cffff4040kein Vorteil|r     Balken: |cffff8040orange|r |cffffff00gelb|r |cff40c040grün|r |cff808080grau|r",
     LEG_LEARN = "|cff40ff40jetzt lernen|r  |cffffd100bald|r  |cffff8040nächster Rang|r   ",
     LEG_GOLD = "|cff40ff40Gewinn|r  |cffff4040Verlust|r  |cff808080alter Preis|r     |cff40ff40Stück|r/|cffffd100Stapel|r",
     LEG_SKILL = "|cffffd100Kosten pro Skill-Punkt|r  |cffff8040ein Material ohne Preis|r  % = Chance",
-    LEG_LIST = "hast / brauchst",
+    LEG_LIST = "Zahl = fehlt noch",
     OPT_LEGEND = "Farblegende unten anzeigen",
     TIP_LEGEND = "Eine Zeile unten im Fieldkit-Fenster und in der Sammelliste, die die Farben erklärt.",
     FLT_SEARCH = "Suche", TIP_SEARCH = "Findet Rezepte nach Name und nach Material, in diesem Reiter.",
@@ -682,11 +692,16 @@ local FWDE = {
     SK_GATHER = "selbst sammeln", SK_TT_ALLBUY = "Alles gekauft",
     SK_PIECES = "%d Stück", SK_TT_FREE = "Gratis aus den Taschen",
     BOX_NOSKILL = "Keine Skill-Punkte mehr", BOX_SKILL = "Skill-Punkt", BOX_PERPOINT_G = "Pro Punkt (selbst gesammelt)",
+    BOX_PERPOINT = "Pro Punkt", BOX_FROMBAGS = "Aus Taschen", BOX_BTN_V = "Händler", BOX_BTN_T = "Trainer",
+    BOX_BTN_TIP_V = "Händler, die dieses Rezept verkaufen, der nächste zuerst. Klick auf einen setzt den Arrow.",
+    BOX_BTN_TIP_T = "Trainer, die dieses Rezept lehren, der nächste zuerst. Klick auf einen setzt den Arrow.",
+    BOX_BTN_NONE_V = "Kein Händler verkauft dieses Rezept.", BOX_BTN_NONE_T = "Kein Trainer lehrt dieses Rezept.",
+    SRC_OTHER_CONT = "anderer Kontinent",
     TIP_TAB_skill = "Was du jetzt herstellst, um deinen Skill zu steigern, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
     OV_HELP = "Deine Berufe mit Skill und Rang. Klick auf einen Beruf: wofür er dir gerade gut ist.",
     OV_CRAFTING = "Herstellen", OV_GATHERING = "Sammeln", OV_COL = "Skill", OV_RANK = "Rang",
     OV_MAKE = "%d jetzt möglich", OV_LEARN = "%d jetzt lernbar",
-    OV_CLICK = "Klick: die nützlichen Rezepte dieses Berufs.", OV_CLICK_G = "Klick: was dein Sammelgut bringt (Gold).",
+    OV_CLICK = "Klick: was du in diesem Beruf als Nächstes lernen kannst.", OV_CLICK_G = "Klick: was dein Sammelgut bringt (Gold).",
     MAT_MINE = "dein Rezept", MAT_LEARN = "Rezept zum Lernen",
     MAT_TIP_MINE = "Klick: springt zu deinem Rezept %s.", MAT_TIP_LEARN = "Klick: zeigt, wo du das Rezept dafür lernst.",
     LEARN_KNOWN = "Schon gelernt: %d", LEARN_KNOWN_TIP = "Dieses Rezept kannst du. Klick: im Berufefenster öffnen.",
@@ -700,4 +715,73 @@ local FWDE = {
 for k, v in pairs(FW) do L[k] = v end
 if GetLocale() == "deDE" then
     for k, v in pairs(FWDE) do L[k] = v end
+end
+
+-- sources row in the drawer and the list windows (10 Dec 2026)
+local SW = {
+    SRC_BTN_T = "Trainer", SRC_BTN_Q = "Quest", SRC_BTN_V = "Vendor", SRC_BTN_D = "Drop",
+    SRC_WIN_T = "Trainers", SRC_WIN_Q = "Quests", SRC_WIN_V = "Vendors", SRC_WIN_D = "Drops",
+    SRC_LEARNAT_SHORT = "Learn at", SRC_LEARNAT = "Learn at skill %d", SRC_NOTKNOWN = "Not learned", SRC_KNOWN = "Learned",
+    SRC_Q_DONE = "done", SRC_Q_LOG = "in your log", SRC_Q_OPEN = "open", SRC_Q_SUB = "Quest reward",
+    SRC_Q_ID = "Quest ID %d", SRC_Q_GIVER = "Quest giver not in Fieldkit's data yet.",
+    SRC_WORLDHEAD = "World drop", SRC_ROW_HINT = "Click: Arrow to this one. Right-click: remove the Arrow.",
+    SRC_BTN_HINT = "Click: open the list.", SRC_CHIP_HINT = "Click: open the list.", SRC_BTN_HINT2 = "Right-click: Arrow to the nearest one.",
+}
+local SWDE = {
+    SRC_BTN_T = "Lehrer", SRC_BTN_Q = "Quest", SRC_BTN_V = "Händler", SRC_BTN_D = "Drop",
+    SRC_WIN_T = "Trainer", SRC_WIN_Q = "Quests", SRC_WIN_V = "Händler", SRC_WIN_D = "Drops",
+    SRC_LEARNAT_SHORT = "Lernbar ab", SRC_LEARNAT = "Lernbar ab Skill %d", SRC_NOTKNOWN = "Nicht gelernt", SRC_KNOWN = "Gelernt",
+    SRC_Q_DONE = "erledigt", SRC_Q_LOG = "im Questlog", SRC_Q_OPEN = "offen", SRC_Q_SUB = "Questbelohnung",
+    SRC_Q_ID = "Quest-ID %d", SRC_Q_GIVER = "Questgeber noch nicht in Fieldkits Daten.",
+    SRC_WORLDHEAD = "Weltdrop", SRC_ROW_HINT = "Klick: Arrow hierher. Rechtsklick: Arrow entfernen.",
+    SRC_BTN_HINT = "Klick: Liste öffnen.", SRC_CHIP_HINT = "Klick: Liste öffnen.", SRC_BTN_HINT2 = "Rechtsklick: Arrow zum nächsten.",
+}
+for k, v in pairs(SW) do L[k] = v end
+if GetLocale() == "deDE" then
+    for k, v in pairs(SWDE) do L[k] = v end
+end
+
+-- Fieldkit lines in Blizzard's tooltips on the recipe page: product and materials (11 Dec 2026)
+local RT = {
+    RT_SELL = "Sells (after 5 % AH cut)", RT_MATS = "Materials", RT_PROFIT = "Profit", RT_NOAH = "No auction price yet.",
+    RT_EACH = "Price each", RT_RECIPE = "For this recipe (%dx)", RT_OWN = "You gather it yourself: counts as free.",
+    RT_BAGS = "In your bags", RT_NOPRICE = "No price yet.", RT_VENDOR = "vendor",
+    MAT_OPEN_PROF = "You make %s with %s: open that profession.",
+    FOR_CHAR = "For %s", YOU_HAVE = "you have %d", CHAR_NEEDS = "%s still needs", CHAR_HAVE = "You have (bags)",
+    CHAR_HAVE_BANK = "You have (bags and bank)",
+    CHAR_TIP = "What this character still needs for the recipes on their gathering list. Green: you have it and can send it.",
+    CHAR_ASOF = "As of %s, when the character was last logged in.",
+    -- 13 Dec 2026: UX round (help per window, tab count, gathering list numbers, recipe book)
+    HELP_HERE = "Help for this window.",
+    MAT_TIP_MISSING = "Still missing:", MAT_TIP_THERE = "Already there:",
+    TIP_SHIFT_AH = "Shift + click: into the auction house search when it is open, else into the chat.",
+    TIP_TAB_COUNT = "Number: recipes you can learn at a trainer right now.",
+    BOOK_ADDED = "On the shopping list: %s", BOOK_REMOVED = "Taken off the list: %s",
+    BOOK_TO_RECIPE = "recipe >", BOOK_TIP_JUMP = "Click: go to the recipe that makes it.",
+    BOOK_BACK = "< Back", BOOK_TIP_BACK = "Back to where you were before the jump.",
+    BOOK_TIP_AH = "Shift + click: into the auction house search.",
+    YOU = "(you)", OR = "or", AMT_TIP = "How many to make: the gathering list plans the materials for this many.", AMT_TIP2 = "- and + or the mouse wheel. Shift: 5 at a time.", SELF_TIP = "Your recipes on the gathering list and what you still need for them. Your other characters see this too.",
+}
+local RTDE = {
+    RT_SELL = "Verkauf (nach 5 % AH-Gebühr)", RT_MATS = "Material", RT_PROFIT = "Gewinn", RT_NOAH = "Noch kein Auktionspreis.",
+    RT_EACH = "Preis pro Stück", RT_RECIPE = "Für dieses Rezept (%dx)", RT_OWN = "Sammelst du selbst: zählt als kostenlos.",
+    RT_BAGS = "In deinen Taschen", RT_NOPRICE = "Noch kein Preis.", RT_VENDOR = "Händler",
+    MAT_OPEN_PROF = "%s stellst du mit %s her: öffne diesen Beruf.",
+    FOR_CHAR = "Für %s", YOU_HAVE = "du hast %d", CHAR_NEEDS = "%s braucht noch", CHAR_HAVE = "Du hast (Taschen)",
+    CHAR_HAVE_BANK = "Du hast (Taschen und Bank)",
+    CHAR_TIP = "Was dieser Charakter für die Rezepte auf seiner Sammelliste noch braucht. Grün: Du hast es und kannst es schicken.",
+    CHAR_ASOF = "Stand %s, als der Charakter zuletzt eingeloggt war.",
+    HELP_HERE = "Hilfe zu diesem Fenster.",
+    MAT_TIP_MISSING = "Fehlt noch:", MAT_TIP_THERE = "Schon da:",
+    TIP_SHIFT_AH = "Umschalt + Klick: in die Suche des Auktionshauses, wenn es offen ist, sonst in den Chat.",
+    TIP_TAB_COUNT = "Zahl: Rezepte, die du jetzt beim Lehrer lernen kannst.",
+    BOOK_ADDED = "Auf der Einkaufsliste: %s", BOOK_REMOVED = "Von der Liste genommen: %s",
+    BOOK_TO_RECIPE = "Rezept >", BOOK_TIP_JUMP = "Klick: zum Rezept, das es herstellt.",
+    BOOK_BACK = "< Zurück", BOOK_TIP_BACK = "Zurück dorthin, wo du vor dem Sprung warst.",
+    BOOK_TIP_AH = "Umschalt + Klick: in die Suche des Auktionshauses.",
+    YOU = "(du)", OR = "oder", AMT_TIP = "Wie viele du herstellen willst: Die Sammelliste plant die Materialien für diese Menge.", AMT_TIP2 = "- und + oder das Mausrad. Umschalt: 5 auf einmal.", SELF_TIP = "Deine Rezepte auf der Sammelliste und was du dafür noch brauchst. Deine anderen Charaktere sehen das auch.",
+}
+for k, v in pairs(RT) do L[k] = v end
+if GetLocale() == "deDE" then
+    for k, v in pairs(RTDE) do L[k] = v end
 end

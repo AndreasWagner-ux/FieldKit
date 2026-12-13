@@ -259,6 +259,16 @@ function ns.DebugTooltipText(link)
     return TooltipText(link)
 end
 
+-- For other characters (11 Dec 2026, Chars.lua): can a class use it, and its value for a class
+ns.GearCanUse = function(cls, level, link)
+    local _, _, _, _, _, _, subType, _, equipLoc, _, _, classID, subID = GetInfo(link)
+    if not equipLoc or not D.SLOTS[equipLoc] then return false end
+    return (CanUse(cls, level or 60, classID, subID, equipLoc, subType))
+end
+ns.GearScore = function(link, cls)
+    return Score(Stats(link), D.WEIGHTS[cls] or D.WEIGHTS.DEFAULT)
+end
+
 -- Returns { state = "up" | "no" | "unknown", lines = { {text, r, g, b}, ... }, loading = bool }
 function ns.Rate(link)
     if type(link) ~= "string" or link == "" then

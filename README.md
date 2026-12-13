@@ -20,14 +20,36 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
+- `/fk chars` show or hide "Professions of all characters"
+- `/fk lehrer <profession>` (or `/fk trainer`) arrow to the nearest trainer of that profession, also without the profession
+- `/fk rezepte` switch Fieldkit's recipe list in the profession window off and on again
 - `/fk ley reset` bring back all skipped leyline spots
 - `/fk kraut` herb arrow on or off (needs GatherMate2)
 - `/fk erz` ore arrow on or off (needs GatherMate2)
-- `/fk punkt -20` move the green dot in the Blizzard recipe list
 - `/fk auto` open together with the profession window on or off
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.3
+
+A big update: Fieldkit moves into the profession window. **New files: restart the game once** (a /reload is not enough).
+
+- New: **Fieldkit's own recipe list** covers the left half of the profession window and follows the profession tabs. It lists every recipe of the profession, learned ones in their skill colours, the others in the quality colour of their item. Search by name and material, skill from / to, a filter menu (known, unknown, trainer, vendor, quest, loot, only my faction, still gives skill points, can make now, new in Forever, makes me stronger) and "Sort" (by group, by skill, known / unknown, "In this zone"), both with "Apply". A star marks recipes on the gathering list. A click on a recipe you do not know yet shows its materials and where to learn it.
+- New: **from material to recipe in the profession window.** "your recipe >" behind a material jumps to the recipe that makes it. A "< Back" button under the recipe's icon brings you back to where you were.
+- New: **Fieldkit block on the recipe page** above "Track recipe": profit, sale price, material cost, skill bar and skill-up chance. Below it the buttons Vendor and Trainer (nearest first, a click sets the Arrow) and the amount for the gathering list. The old profit drawer under the window is gone.
+- New: Fieldkit lines in **Blizzard's own tooltips** on the recipe page (product and materials). Every Fieldkit line starts with "Fieldkit", every auction price shows its age.
+- New: **buttons in the title bar** of the profession window: FieldKit, gathering list, professions of all characters, recipe book, Info and Setup.
+- New: **Professions of all characters** (`/fk chars`, Ctrl + click on the minimap button): every character with surname, level, professions, skill and recipes, a search "who knows it?". Hide a character with the eye, right-click to forget one (with a question first). Item tooltips say which of your characters can make or gather an item.
+- New: **one gathering list for the whole account**, grouped by character: your own needs on top, then "For <character>" with what the others still lack and a green "you have N" when you can send it. Each material shows one number: what is still missing (orange, red when you have none). Have and need are in its tooltip. Materials you can make yourself appear indented as "or ...".
+- New: **Info window** with all help in sections, a quick start on top. The "?" in the recipe book, the gathering list and "Professions of all characters" opens it right at the part for that window.
+- New: **"Learn (n)" tab:** the number says how many recipes a trainer teaches you right now. Overview rows show a ">" and light up: a click leads to that profession.
+- New in the **recipe book**: button "Trainers" (every trainer of the chosen profession, also without the profession), "recipe >" behind materials you can make (click jumps there, "< Back" returns, also from the shopping list), a short note after + ("On the shopping list: ...").
+- New: **Shift + click on a material** (gathering list, recipe book, shopping list) puts it into the auction house search when the auction house is open, else into the chat.
+- New: Fieldkit **learns from the game**: skills shown by trainers and the skill colours of your recipes correct the data at once, for all your characters (Fixes.lua carries 71 such corrections for everyone). Learning skills for Leatherworking trainer recipes now come from ForeverDB.
+- Changed: the "Useful" tab is gone, its functions are in the new recipe list. Tabs: Overview, Learn, Skill up, Gold. Gold always shows all your professions, one list or by profession.
+- Changed: the window opened last lies on top (recipe book, professions of all characters, source lists).
+- Removed: the green dot in Blizzard's recipe list and `/fk punkt`.
 
 ## Version 0.6.2
 

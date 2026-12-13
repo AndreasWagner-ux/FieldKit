@@ -75,6 +75,13 @@ local function Amount(key, r, kind)
     return Settings().stack or 10
 end
 
+-- amount for the recipe page (11 Dec 2026): read and set from outside (Core.lua)
+function G.GetAmount(key, r) return Amount(key, r) end
+function G.SetAmount(key, r, n)
+    Data().amount[RecipeKey(key, r.name)] = math.max(1, math.min(200, n))
+    G.Refresh()
+end
+
 local function HasReagents(r)
     return r.reagents and #r.reagents > 0
 end
@@ -209,7 +216,6 @@ function G.Remove(key, t)
     C_Timer.After(0.2, function()
         G.Refresh()
         if C and C.RefreshMain then C.RefreshMain() end
-        if ns.ListMarks then ns.ListMarks.Update() end
     end)
 end
 
@@ -251,7 +257,8 @@ G.GATHER_KEYS = GATHER_KEYS
 -- Where does a material come from, and a short hint for the line
 local function Source(id, producer)
     if producer then
-        return "make", ProfName(producer.key)
+        -- 11 Dec 2026 (Andreas): green "<profession> ok" like gathering (you know the recipe)
+        return "make", L.SKILL_OK:format(ProfName(producer.key))
     end
     local g = ns.GATHER[id]
     if g then
@@ -274,6 +281,45 @@ G.Source = Source -- used by the Gold tab (Core.lua)
 
 local lastNeeds = {} -- item ID -> { need, have } for the item tooltip
 
+-- Materials as a tree (11 Dec 2026, Andreas): what a recipe needs first, and under it, indented,
+-- what that material can be made from ("or ..."). Sets m.depth; byShare: what you can send first.
+function G.Tree(list, byShare)
+    local byId, kids, roots = {}, {}, {}
+    for _, m in ipairs(list) do byId[m.id] = m end
+    for _, m in ipairs(list) do
+        if m.parent and byId[m.parent] and m.parent ~= m.id then
+            kids[m.parent] = kids[m.parent] or {}
+            table.insert(kids[m.parent], m)
+        else
+            roots[#roots + 1] = m
+        end
+    end
+    local function Less(a, b)
+        if byShare and ((a.mine or 0) > 0) ~= ((b.mine or 0) > 0) then return (a.mine or 0) > 0 end
+        local sa, sb = SOURCE_ORDER[a.source or ""] or 9, SOURCE_ORDER[b.source or ""] or 9
+        if sa ~= sb then return sa < sb end
+        local na, nb = GetInfo(a.id) or "", GetInfo(b.id) or ""
+        if na ~= nb then return na < nb end
+        return a.id < b.id
+    end
+    local out, seen = {}, {}
+    local function Walk(m, depth)
+        if seen[m.id] or depth > 6 then return end
+        seen[m.id] = true
+        m.depth = depth
+        out[#out + 1] = m
+        local k = kids[m.id]
+        if k then
+            table.sort(k, Less)
+            for _, c in ipairs(k) do Walk(c, depth + 1) end
+        end
+    end
+    table.sort(roots, Less)
+    for _, m in ipairs(roots) do Walk(m, 0) end
+    for _, m in ipairs(list) do if not seen[m.id] then m.depth = 0; out[#out + 1] = m end end
+    return out
+end
+
 -- blocks: { key, name, targets, lines = { {id, need, have, source, hint, for} }, done, collapsed }
 local function Build()
     local data = Data()
@@ -293,9 +339,17 @@ local function Build()
             if #targets > 0 or suggestion then
                 -- add up what the targets need
                 local need, order, forWhat, alt = {}, {}, {}, {}
-                local function Add(rg, times, what)
+                -- via[id]: the item this material is made into (it only stands for that one, as an
+                -- alternative); false when a recipe on the list needs it directly (11 Dec 2026)
+                local via = {}
+                local function Add(rg, times, what, into)
                     local id = rg.ids[1]
                     if not need[id] then order[#order + 1] = id; need[id] = 0; forWhat[id] = {} end
+                    if into then
+                        if via[id] == nil then via[id] = into end
+                    else
+                        via[id] = false
+                    end
                     need[id] = need[id] + rg.need * times
                     -- per recipe: how many it needs and how often it is planned (0.4.1)
                     local fw = forWhat[id][what] or { n = 0, times = 0 }
@@ -325,7 +379,7 @@ local function Build()
                     if missing > 0 and p and p.key and not made[id] and (made.depth or 0) < 12 then
                         made[id] = p
                         made.depth = (made.depth or 0) + 1
-                        for _, rg in ipairs(p.r.reagents) do Add(rg, missing, p.r.name) end
+                        for _, rg in ipairs(p.r.reagents) do Add(rg, missing, p.r.name, id) end
                     end
                     i = i + 1
                 end
@@ -340,7 +394,7 @@ local function Build()
                         for w, fw in pairs(forWhat[id]) do names[#names + 1] = { name = w, n = fw.n, times = fw.times } end
                         table.sort(names, function(a, b) return a.name < b.name end)
                         lines[#lines + 1] = { id = id, need = n, have = h, source = src, hint = hint,
-                            gather = g, forWhat = names, maker = made[id] }
+                            gather = g, forWhat = names, maker = made[id], parent = via[id] or nil }
                     end
                 end
                 table.sort(lines, function(a, b)
@@ -380,7 +434,93 @@ local function Build()
             }
         end
     end
-    return blocks
+
+    -- 11 Dec 2026 (Andreas): the gathering list is for the whole account. What this character
+    -- still needs is saved for the others (a bank character sees whom to send what), and what
+    -- the others need comes after this character's own blocks.
+    -- this character: one block with all its recipes and materials, whatever the profession
+    local mine, rest = nil, {}
+    do
+        local c = C.Char()
+        local info = c.info or {}
+        local myName = (UnitName("player") or "?") .. (info.surname and (" " .. info.surname) or "")
+        local byId, order = {}, {}
+        for _, b in ipairs(blocks) do
+            if b.bag then
+                rest[#rest + 1] = b
+            else
+                mine = mine or { key = "char:self", name = myName, self = true, class = select(2, UnitClass("player")),
+                    targets = {}, lines = {}, suggests = {}, collapsed = data.collapsed["char:self"] }
+                for _, t in ipairs(b.targets) do t.key = b.key; mine.targets[#mine.targets + 1] = t end
+                -- 11 Dec 2026 (Andreas): no suggestions, only what a character put on the list
+                for _, m in ipairs(b.lines) do
+                    local x = byId[m.id]
+                    if not x then
+                        x = { id = m.id, need = 0, have = 0, source = m.source, hint = m.hint, gather = m.gather,
+                            forWhat = {}, maker = m.maker, parent = m.parent }
+                        byId[m.id] = x; order[#order + 1] = x
+                    end
+                    if not m.parent then x.parent = nil end
+                    x.need = x.need + m.need
+                    x.have = x.have + m.have
+                    for _, w in ipairs(m.forWhat or {}) do x.forWhat[#x.forWhat + 1] = w end
+                end
+            end
+        end
+        if mine then
+            table.sort(order, function(a, b)
+                local sa, sb = SOURCE_ORDER[a.source], SOURCE_ORDER[b.source]
+                if sa ~= sb then return sa < sb end
+                local na, nb = GetInfo(a.id) or "", GetInfo(b.id) or ""
+                if na ~= nb then return na < nb end
+                return a.id < b.id
+            end)
+            mine.lines = G.Tree(order)
+            mine.done = #mine.targets > 0 and #order == 0
+        end
+    end
+
+    local share = { t = time(), mats = {}, recipes = {}, parent = {} }
+    if mine then
+        for _, t in ipairs(mine.targets) do share.recipes[#share.recipes + 1] = { name = t.r.name, amount = t.amount } end
+        for _, m in ipairs(mine.lines) do
+            local miss = m.need - m.have
+            if miss > 0 then
+                share.mats[m.id] = (share.mats[m.id] or 0) + miss
+                share.parent[m.id] = m.parent
+            end
+        end
+    end
+    C.Char().gather.share = next(share.mats) and share or nil
+
+    local me = C.Char()
+    local others = {}
+    for ck, c in pairs((FieldkitDB and FieldkitDB.chars) or {}) do
+        -- 11 Dec 2026 (Andreas): characters hidden in "Berufe aller Charakter" get no "Für" block
+        local sh = c ~= me and not c.hidden and c.gather and c.gather.share
+        if sh and sh.mats and next(sh.mats) then
+            local mats = {}
+            local par = sh.parent or {}
+            for id, miss in pairs(sh.mats) do
+                mats[#mats + 1] = { id = id, missing = miss, mine = Count(id), parent = par[id] }
+            end
+            mats = G.Tree(mats, true)
+            local info = c.info or {}
+            local name = (ck:match("^(.-)%-") or ck) .. (info.surname and (" " .. info.surname) or "")
+            others[#others + 1] = {
+                key = "char:" .. ck, name = name, other = ck, class = info.class, t = sh.t,
+                mats = mats, recipes = sh.recipes or {}, targets = {}, lines = {},
+                collapsed = data.collapsed["char:" .. ck],
+            }
+        end
+    end
+    table.sort(others, function(a, b) return a.name < b.name end)
+    -- 11 Dec 2026 (Andreas): only the materials, grouped by character: this one first, then the
+    -- others (no profession blocks, no suggestions, no "in your bags" blocks)
+    local out = {}
+    if mine and #mine.targets > 0 then out[#out + 1] = mine end
+    for _, o in ipairs(others) do out[#out + 1] = o end
+    return out
 end
 
 ------------------------------------------------------------
@@ -459,6 +599,23 @@ gearBtn:SetScript("OnEnter", function(self)
 end)
 gearBtn:SetScript("OnLeave", GameTooltip_Hide)
 
+-- 13 Dec 2026: "?" opens the help right at the gathering list (Help.lua loads later: look it up on click)
+local helpBtn = CreateFrame("Button", nil, bar)
+helpBtn:SetSize(16, 16)
+helpBtn:SetPoint("RIGHT", gearBtn, "LEFT", -4, 0)
+helpBtn.text = helpBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+helpBtn.text:SetPoint("CENTER")
+helpBtn.text:SetText("?")
+helpBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+helpBtn:SetScript("OnClick", function() if ns.ToggleHelp then ns.ToggleHelp("gather") end end)
+helpBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Info", 1, 1, 1)
+    GameTooltip:AddLine(L.HELP_HERE, 1, 0.82, 0, true)
+    GameTooltip:Show()
+end)
+helpBtn:SetScript("OnLeave", GameTooltip_Hide)
+
 -- resize grip bottom right
 local grip = CreateFrame("Button", nil, win)
 grip:SetSize(14, 14)
@@ -515,7 +672,35 @@ local function RowEnter(self)
     local e = self.e
     if not e then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    if e.type == "header" then
+    if e.type == "header" and e.block.self then
+        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddLine(e.block.name, 1, 1, 1)
+        GameTooltip:AddLine(L.SELF_TIP or "Your recipes on the gathering list and what you still need for them. Other characters see this too.", 0.8, 0.8, 0.8, true)
+        if #e.block.targets > 0 then
+            GameTooltip:AddLine(" ")
+            for _, t in ipairs(e.block.targets) do GameTooltip:AddDoubleLine("  " .. t.r.name, "x" .. (t.amount or 1), 1, 1, 1, 1, 0.82, 0) end
+        end
+    elseif e.type == "header" and e.block.other then
+        local b = e.block
+        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddLine((L.FOR_CHAR or "For %s"):format(b.name), 1, 1, 1)
+        GameTooltip:AddLine(L.CHAR_TIP or "What this character still needs for the recipes on their gathering list.", 0.8, 0.8, 0.8, true)
+        if #b.recipes > 0 then
+            GameTooltip:AddLine(" ")
+            for _, r in ipairs(b.recipes) do GameTooltip:AddDoubleLine("  " .. r.name, "x" .. (r.amount or 1), 1, 1, 1, 1, 0.82, 0) end
+        end
+        if b.t then GameTooltip:AddLine((L.CHAR_ASOF or "As of %s, when the character was last logged in."):format(date("%d/%m/%y %H:%M", b.t)), 0.6, 0.6, 0.6, true) end
+    elseif e.type == "cmat" then
+        local m = e.mat
+        if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. m.id) then
+            GameTooltip:AddLine(GetInfo(m.id) or ("item " .. m.id), 1, 1, 1)
+        end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddDoubleLine((L.CHAR_NEEDS or "%s still needs"):format(e.block.name), m.missing, 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine((Settings().bank and L.CHAR_HAVE_BANK or L.CHAR_HAVE) or "You have", m.mine, 1, 0.82, 0,
+            m.mine > 0 and 0.25 or 1, m.mine > 0 and 1 or 0.4, m.mine > 0 and 0.25 or 0.4)
+    elseif e.type == "header" then
         GameTooltip:AddLine(e.block.name, 1, 1, 1)
         GameTooltip:AddLine(e.block.bag and (L.BAG_TIP or "") or L.HEADER_TIP, 0.8, 0.8, 0.8, true)
     elseif e.type == "bag" then
@@ -525,6 +710,8 @@ local function RowEnter(self)
             GameTooltip:AddLine(" ")
             GameTooltip:AddDoubleLine((L.BAG_WORTH or "%d in your bags, after AH cut"):format(e.mat.have),
                 Money(math.floor(p * 0.95 * e.mat.have)), 1, 0.82, 0, 1, 1, 1)
+            local w = ns.Prices.When and ns.Prices.When(e.mat.id)
+            if w then GameTooltip:AddLine(((ns.L and ns.L.PRICE_HEAD) or "Price:") .. " " .. w, 0.6, 0.6, 0.6) end
         end
     elseif e.type == "bagempty" then
         GameTooltip:AddLine(L.BAG_EMPTY or "", 0.8, 0.8, 0.8, true)
@@ -543,7 +730,7 @@ local function RowEnter(self)
         GameTooltip:AddLine(L.TARGET_TIP_WHEEL, 0.5, 0.75, 1, true)
         GameTooltip:AddLine(L.TARGET_TIP_REMOVE, 0.5, 0.75, 1, true)
     elseif e.type == "suggest" then
-        local t = e.block.suggest
+        local t = e.sug.s
         if t.r.link and t.r.link:find("item:", 1, true) then
             pcall(GameTooltip.SetHyperlink, GameTooltip, t.r.link)
         else
@@ -565,6 +752,8 @@ local function RowEnter(self)
             GameTooltip:AddDoubleLine("  " .. w.name .. " |cff999999(" .. w.times .. "x)|r", w.n, 1, 1, 1, 1, 1, 1)
         end
         GameTooltip:AddDoubleLine(L.MAT_TIP_TOTAL, m.need, 1, 0.82, 0, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(L.MAT_TIP_THERE, m.have, 1, 0.82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L.MAT_TIP_MISSING, m.need - m.have, 1, 0.82, 0, 1, 0.5, 0.25)
         GameTooltip:AddLine((Settings().bank and L.MAT_TIP_BANK or L.MAT_TIP_HAVE):format(Count(m.id)), 0.8, 0.8, 0.8)
         if m.source == "make" then
             GameTooltip:AddLine(L.MAT_TIP_MAKE:format(m.maker.r.name), 0.5, 0.75, 1, true)
@@ -600,13 +789,42 @@ local function RowEnter(self)
             GameTooltip:AddLine(L.MAT_TIP_AH, 1, 0.5, 0.25, true)
         end
     end
+    if e.type == "mat" or e.type == "cmat" or e.type == "bag" then
+        GameTooltip:AddLine(L.TIP_SHIFT_AH, 0.5, 0.75, 1, true)
+    end
     GameTooltip:Show()
+end
+
+-- 13 Dec 2026: put an item into the search of the open auction house (Blizzard's or the old one).
+-- Returns true when an auction house search took it. Also used by the recipe book.
+function ns.AHOpen()
+    return (AuctionHouseFrame and AuctionHouseFrame:IsVisible()) or (BrowseName and BrowseName:IsVisible()) or false
+end
+function ns.AHSearch(id)
+    local name = id and GetInfo(id)
+    if not name then return false end
+    local ah = AuctionHouseFrame
+    if ah and ah:IsVisible() and ah.SearchBar and ah.SearchBar.SearchBox then
+        if ah.SetDisplayMode and AuctionHouseFrameDisplayMode and ah.displayMode ~= AuctionHouseFrameDisplayMode.Buy then
+            pcall(ah.SetDisplayMode, ah, AuctionHouseFrameDisplayMode.Buy)
+        end
+        ah.SearchBar.SearchBox:SetText(name)
+        if ah.SearchBar.StartSearch then pcall(ah.SearchBar.StartSearch, ah.SearchBar) end
+        return true
+    end
+    if BrowseName and BrowseName:IsVisible() then
+        BrowseName:SetText(name)
+        if AuctionFrameBrowse_Search then pcall(AuctionFrameBrowse_Search) end
+        return true
+    end
+    return false
 end
 
 local function RowClick(self, button)
     local e = self.e
     if not e then return end
-    if e.type == "mat" and IsModifiedClick and IsModifiedClick("CHATLINK") then
+    if (e.type == "mat" or e.type == "cmat" or e.type == "bag") and IsModifiedClick and IsModifiedClick("CHATLINK") then
+        if ns.AHSearch(e.mat.id) then return end
         local _, link = GetInfo(e.mat.id)
         if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
         return
@@ -616,10 +834,10 @@ local function RowClick(self, button)
         d.collapsed[e.block.key] = (not d.collapsed[e.block.key]) or nil
         Render()
     elseif e.type == "suggest" and button ~= "RightButton" then
-        G.Add(e.block.key, e.block.suggest.r)
+        G.Add(e.sug.key, e.sug.s.r)
     elseif e.type == "target" then
         -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
-        G.Remove(e.block.key, e.target)
+        G.Remove(e.target.key or e.block.key, e.target)
     elseif e.type == "mat" and e.mat.source == "vendor" then
         -- arrow to the nearest vendor (0.4.1); right-click removes it
         if button == "RightButton" then
@@ -642,7 +860,7 @@ end
 local function ChangeAmount(e, delta)
     local t = e.target
     local d = Data()
-    local k = RecipeKey(e.block.key, t.r.name)
+    local k = RecipeKey(t.key or e.block.key, t.r.name)
     local step = IsShiftKeyDown() and 5 or 1
     d.amount[k] = math.max(1, math.min(200, (t.amount or 1) + delta * step))
     G.Refresh()
@@ -755,11 +973,13 @@ Render = function()
         b.collapsed = data.collapsed[b.key]
         entries[#entries + 1] = { type = "header", block = b }
         if not b.collapsed then
-            if b.suggest then
-                entries[#entries + 1] = { type = "suggest", block = b }
+            for _, sg in ipairs(b.suggests or {}) do
+                entries[#entries + 1] = { type = "suggest", block = b, sug = sg }
             end
-            for _, t in ipairs(b.targets) do
-                entries[#entries + 1] = { type = "target", block = b, target = t }
+            if not b.self then
+                for _, t in ipairs(b.targets) do
+                    entries[#entries + 1] = { type = "target", block = b, target = t }
+                end
             end
             for _, m in ipairs(b.lines) do
                 entries[#entries + 1] = { type = "mat", block = b, mat = m }
@@ -768,6 +988,7 @@ Render = function()
                 for _, m in ipairs(b.bag) do entries[#entries + 1] = { type = "bag", block = b, mat = m } end
                 if #b.bag == 0 then entries[#entries + 1] = { type = "bagempty", block = b } end
             end
+            for _, m in ipairs(b.mats or {}) do entries[#entries + 1] = { type = "cmat", block = b, mat = m } end
         end
     end
     local message
@@ -796,6 +1017,7 @@ Render = function()
         row.cnt:SetText("")
         row.minus:Hide(); row.plus:Hide()
         row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", -2, 0); row.cnt:SetWidth(52)
+        row.cnt:SetFontObject(GameFontHighlightSmall)
         if e.type == "header" then
             local b = e.block
             row.bg:Show()
@@ -804,7 +1026,24 @@ Render = function()
             row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             local arrow = b.collapsed and "+ " or "- "
             local text = "|cffffd100" .. arrow .. b.name .. "|r"
-            if b.bag then
+            if b.self or b.other then
+                -- another character: no switch, name in class colour, how old the list is
+                row.check:Hide()
+                row.name:ClearAllPoints()
+                row.name:SetPoint("LEFT", 6, 0)
+                row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+                local c = b.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[b.class]
+                local cc = (c and c.colorStr) and ("|c" .. c.colorStr) or "|cffffffff"
+                if b.self then
+                    text = "|cffffd100" .. arrow .. "|r" .. cc .. b.name .. "|r  |cff999999" .. (L.YOU or "(you)") .. "|r"
+                        .. (b.done and ("  |cff40ff40" .. L.ALL_THERE .. "|r") or "")
+                        .. (b.collapsed and ("  |cff999999(" .. #b.lines .. ")|r") or "")
+                else
+                    text = "|cffffd100" .. arrow .. "|r" .. (L.FOR_CHAR or "For %s"):format(cc .. b.name .. "|r")
+                        .. (b.collapsed and ("  |cff999999(" .. #b.mats .. ")|r") or "")
+                        .. (b.t and ("  |cff999999" .. date("%d/%m/%y", b.t) .. "|r") or "")
+                end
+            elseif b.bag then
                 text = text .. "  |cff999999" .. (L.IN_BAGS or "in your bags") .. (b.collapsed and (" (" .. #b.bag .. ")") or "") .. "|r"
             elseif b.done then
                 text = text .. "  |cff40ff40" .. L.ALL_THERE .. "|r"
@@ -849,20 +1088,37 @@ Render = function()
             end
             row.name:SetText(ItemText(m.id))
             row.cnt:SetText("|cffffd100" .. m.have .. "|r")
+        elseif e.type == "cmat" then
+            -- what another character still needs; green "you have" when this one can send it
+            local m = e.mat
+            local ind = (m.depth or 0) * 14
+            row.name:SetPoint("LEFT", 12 + ind, 0)
+            if m.mine > 0 then
+                row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+                row.hint:SetWidth(math.min(120, width * 0.35))
+                row.hint:SetText("|cff40ff40" .. (L.YOU_HAVE or "you have %d"):format(m.mine) .. "|r")
+                row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
+            else
+                row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+            end
+            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. ItemText(m.id))
+            row.cnt:SetFontObject(GameFontNormal)
+            row.cnt:SetText("|cffffd100" .. m.missing .. "|r")
         elseif e.type == "bagempty" then
             row.name:SetPoint("LEFT", 12, 0)
             row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             row.name:SetText("|cff999999" .. (L.BAG_EMPTY or "nothing in your bags yet") .. "|r")
         elseif e.type == "suggest" then
-            local t = e.block.suggest
+            local t = e.sug.s
             row.name:SetPoint("LEFT", 12, 0)
             row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             local mark = t.kind == "skill" and (" " .. L.SKILL_TAG) or ""
-            row.name:SetText("|cff999999" .. L.SUGGEST:format(t.r.name .. mark) .. "|r")
+            row.name:SetText("|cff999999" .. L.SUGGEST:format(t.r.name .. mark) .. "  (" .. (e.sug.prof or "") .. ")|r")
             row.cnt:SetText("|cff40ff40[+]|r")
         else
             local m = e.mat
-            row.tag:SetPoint("LEFT", 12, 0)
+            local ind = (m.depth or 0) * 14
+            row.tag:SetPoint("LEFT", 12 + ind, 0)
             local label = (m.source == "gather" and L.SRC_GATHER) or (m.source == "vendor" and L.SRC_VENDOR)
                 or (m.source == "make" and L.SRC_MAKE) or L.SRC_AH
             row.tag:SetText("|cff" .. SRC_COLOR[m.source] .. label .. "|r")
@@ -870,15 +1126,17 @@ Render = function()
             if showHint and m.hint ~= "" then
                 row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
                 row.hint:SetWidth(math.min(110, width * 0.3))
-                local hc = m.source == "gather" and "40ff40" or (m.gather and "ff8040" or "999999")
+                local hc = (m.source == "gather" or m.source == "make") and "40ff40" or (m.gather and "ff8040" or "999999")
                 row.hint:SetText("|cff" .. hc .. m.hint .. "|r")
                 row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
             else
                 row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             end
-            row.name:SetText(ItemText(m.id))
-            local hc = m.have > 0 and "ffd100" or "ff4040"
-            row.cnt:SetText("|cff" .. hc .. m.have .. "|r / " .. m.need)
+            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. ItemText(m.id))
+            -- 13 Dec 2026: one number, what is still missing (have/need in the tooltip);
+            -- orange when part of it is there, red when nothing is
+            row.cnt:SetFontObject(GameFontNormal)
+            row.cnt:SetText("|cff" .. (m.have > 0 and "ff8040" or "ff4040") .. (m.need - m.have) .. "|r")
         end
         row:Show()
         y = y + ROW_H + (e.type == "header" and 2 or 0)
@@ -963,12 +1221,42 @@ function G.Toggle(on)
     if ns.SettingsRefresh then ns.SettingsRefresh() end
 end
 
+-- On the gathering list or off again (11 Dec 2026, Andreas): one list for everything. Whatever
+-- puts a recipe on it ticks Blizzard's "Track recipe" too, so it shows in Fieldkit's list and
+-- where Blizzard shows it. A Fieldkit pin is only the fallback when the game refuses.
+local function FindRecipe(key, name)
+    local rec = C and C.Char() and C.Char().recipes[key]
+    for _, r in ipairs(rec and rec.list or {}) do
+        if r.name == name then return r end
+    end
+end
+local function IsTracked(id)
+    local T = C_TradeSkillUI
+    if not (id and T and T.IsRecipeTracked) then return false end
+    local ok, on = pcall(T.IsRecipeTracked, id, false)
+    return ok and on and true or false
+end
 function G.TogglePin(key, name)
+    local r = FindRecipe(key, name) or { name = name }
     local pins = Data().pins
-    pins[key] = pins[key] or {}
-    pins[key][name] = (not pins[key][name]) or nil
-    if not next(pins[key]) then pins[key] = nil end
-    G.Refresh()
+    local pinned = pins[key] and pins[key][name]
+    if pinned or IsTracked(r.recipeID) then
+        G.Remove(key, { r = r })
+    else
+        G.Add(key, r)
+    end
+end
+
+-- once per login: recipes pinned by older versions go over to Blizzard's "Track recipe"
+local function MovePins()
+    local pins = Data().pins
+    for key, list in pairs(pins) do
+        for name in pairs(list) do
+            local r = FindRecipe(key, name)
+            if r and r.recipeID and TrackRecipe(r.recipeID, true) then list[name] = nil end
+        end
+        if not next(list) then pins[key] = nil end
+    end
 end
 
 function G.ResetPlace()
@@ -1153,6 +1441,7 @@ ev:SetScript("OnEvent", function(_, event)
         HookTooltips()
         -- give the item data a moment to arrive
         C_Timer.After(3, function()
+            pcall(MovePins)
             G.Refresh()
             UpdateShown()
         end)

@@ -229,7 +229,9 @@ end
 -- Info window
 ------------------------------------------------------------
 local info
-local function ToggleInfo()
+local function ToggleInfo(key)
+    -- 11 Dec 2026: the new info window (Help.lua) replaces this one; key = Abschnitt to open at
+    if ns.ToggleHelp then return ns.ToggleHelp(type(key) == "string" and key or nil) end
     if not info then
         info = Window("FieldkitInfo", 440, 200, L.INFO_TITLE)
         local y = -38
@@ -263,10 +265,10 @@ do
     bg:SetPoint("TOPLEFT", 7, -5)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     local icon = mm:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(18, 18)
-    icon:SetPoint("TOPLEFT", 7, -6)
-    icon:SetTexture("Interface\\Icons\\INV_Pick_02")
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetSize(21, 21)
+    icon:SetPoint("TOPLEFT", 6, -5)
+    -- own round icon (11 Dec 2026, Andreas): ring, Arrow, pickaxe, leaf
+    icon:SetTexture("Interface\\AddOns\\Fieldkit\\Fieldkit_minimap")
     local border = mm:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT")
@@ -301,6 +303,7 @@ mm:SetScript("OnEnter", function(self)
     GameTooltip:AddLine(L.MM_LEFT, 1, 1, 1)
     GameTooltip:AddLine(L.MM_RIGHT, 1, 1, 1)
     GameTooltip:AddLine(L.MM_SHIFT, 1, 1, 1)
+    GameTooltip:AddLine(L.MM_CTRL or "Ctrl + click: my characters", 1, 1, 1)
     GameTooltip:AddLine(L.MM_DRAG, 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end)
@@ -797,7 +800,7 @@ local function Build()
     b1:SetScript("OnClick", function() ns.Gather.Toggle() end)
     local b2 = Tip(FlatButton(bottom, L.BTN_INFO, 112), L.BTN_INFO, L.TIP_BTN_INFO)
     b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
-    b2:SetScript("OnClick", ToggleInfo)
+    b2:SetScript("OnClick", function() ToggleInfo("settings") end)
     local b3 = Tip(FlatButton(bottom, L.BTN_RESET, 132), L.BTN_RESET, L.TIP_BTN_RESET)
     b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
     b3:SetScript("OnClick", function()
@@ -856,7 +859,10 @@ end
 
 -- left-click Fieldkit window, right-click gathering list, shift + click settings (7 Dec 2026)
 mm:SetScript("OnClick", function(_, button)
-    if IsShiftKeyDown() then
+    if IsControlKeyDown() and ns.Chars then
+        -- 11 Dec 2026: Ctrl + click: my characters, their professions and recipes
+        ns.Chars.Toggle()
+    elseif IsShiftKeyDown() then
         ns.ToggleSettings()
     elseif button == "RightButton" then
         ns.Gather.Toggle()

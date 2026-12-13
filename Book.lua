@@ -77,6 +77,23 @@ local function MatCost(e)
     return sum, unknown
 end
 
+-- 13 Dec 2026: which recipe makes an item (bars, rods, ...): itemID -> recipe; a recipe the
+-- character knows wins, else the first one in the list (built once, the data is fixed)
+local producers
+local function Producer(id)
+    if not producers then
+        producers = {}
+        for _, r in ipairs(All()) do
+            local out = r.e[2]
+            if out and out > 0 then
+                local cur = producers[out]
+                if not cur or (not FK().Known(cur.key, cur.spell) and FK().Known(r.key, r.spell)) then producers[out] = r end
+            end
+        end
+    end
+    return id and producers[id]
+end
+
 ------------------------------------------------------------
 -- window
 ------------------------------------------------------------
@@ -93,6 +110,8 @@ local solid = f:CreateTexture(nil, "BACKGROUND", nil, -8)
 solid:SetPoint("TOPLEFT", 6, -6); solid:SetPoint("BOTTOMRIGHT", -6, 6)
 solid:SetColorTexture(0.05, 0.05, 0.05, 0.97)
 f:SetFrameStrata("HIGH")
+-- 13 Dec 2026: the window opened (or clicked) last lies on top of the others
+f:SetToplevel(true)
 f:SetMovable(true)
 f:EnableMouse(true)
 f:RegisterForDrag("LeftButton")
@@ -110,6 +129,8 @@ local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", 0, -16)
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
+-- 13 Dec 2026: "?" opens the help right at the recipe book
+if ns.HelpButton then ns.HelpButton(f, "book"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
 
 local function Tip(w, head, text)
     w:HookScript("OnEnter", function(self)
@@ -123,10 +144,17 @@ end
 
 -- search over every profession: recipe name and material names
 local search = CreateFrame("EditBox", "FieldkitBookSearch", f, "SearchBoxTemplate")
-search:SetSize(LIST_W - 20, 22)
+search:SetSize(LIST_W - 100, 22)
 search:SetPoint("TOPLEFT", 22, -46)
 search:SetAutoFocus(false)
 local needle
+
+-- 11 Dec 2026 (Andreas): trainers of the chosen profession, also without the profession
+local DE = GetLocale() == "deDE"
+local trainerBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+trainerBtn:SetSize(74, 22)
+trainerBtn:SetPoint("LEFT", search, "RIGHT", 6, 0)
+trainerBtn:SetText(DE and "Lehrer" or "Trainers")
 
 -- profession buttons: all, then one icon per profession
 local profBtns = {}
@@ -180,6 +208,7 @@ local shown = {}   -- display entries
 local open = {}    -- recipe key -> expanded
 local offset = 0
 local Refresh, Fill
+local Jump, Toast -- 13 Dec 2026: material -> its recipe; short note after + (set further down)
 
 local function RKey(r) return r.key .. ":" .. r.spell end
 
@@ -196,11 +225,17 @@ local function ChipButton(row, i)
     c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         for _, l in ipairs(self.chip.lines or {}) do GameTooltip:AddLine(l[1], l[2], l[3], l[4], l[5]) end
-        if self.chip.way then GameTooltip:AddLine(T("CHIP_CLICK", "Click: the arrow shows the way."), 0.5, 0.75, 1, true) end
+        GameTooltip:AddLine(T("SRC_CHIP_HINT", "Click: open the list."), 0.5, 0.75, 1, true)
+        if self.chip.way then GameTooltip:AddLine(T("SRC_BTN_HINT2", "Right-click: Arrow to the nearest one."), 0.5, 0.75, 1, true) end
         GameTooltip:Show()
     end)
     c:SetScript("OnLeave", GameTooltip_Hide)
-    c:SetScript("OnClick", function(self) if self.chip.way then FK().SetWaypoint(self.chip.way) end end)
+    -- 10 Dec 2026: click opens the list (Sources.lua), right-click sets the Arrow
+    c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    c:SetScript("OnClick", function(self, button)
+        if button ~= "RightButton" and ns.Sources and ns.Sources.Open(self.key, self.spell, self.chip.kind, f) then return end
+        if self.chip.way then FK().SetWaypoint(self.chip.way) end
+    end)
     row.chips[i] = c
     return c
 end
@@ -214,12 +249,14 @@ local function Small(row, label)
         local d = row.d
         if not (d and d.kind == "qty") then return end
         local c, k = Cart(), RKey(d.r)
+        local was = c[k]
         if label == "+" then
             c[k] = math.min(99, (c[k] or 0) + 1)
         else
             c[k] = (c[k] and c[k] > 1) and (c[k] - 1) or nil
         end
         Fill(); B.UpdateCart()
+        if Toast and (was == nil) ~= (c[k] == nil) then Toast(c[k] ~= nil, RecipeName(d.r)) end
     end)
     return b
 end
@@ -311,6 +348,9 @@ for i = 1, NROWS do
     row:SetScript("OnClick", function(self)
         local d = self.d
         if d and IsShiftKeyDown() and (d.kind == "recipe" or d.kind == "mat") then
+            -- 13 Dec 2026: with the auction house open, into its search instead
+            local item = d.kind == "mat" and d.id or (d.r.e[2] and d.r.e[2] > 0 and d.r.e[2])
+            if item and ns.AHSearch and ns.AHSearch(item) then return end
             Share(d, self)
             return
         end
@@ -319,6 +359,8 @@ for i = 1, NROWS do
             local k = RKey(d.r)
             open[k] = not open[k] or nil
             Fill()
+        elseif d and d.kind == "mat" and d.maker and Jump then
+            Jump(d.maker)
         end
     end)
     row:SetScript("OnEnter", function(self)
@@ -334,8 +376,16 @@ for i = 1, NROWS do
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(T("BOOK_TIP_ROW", "Click: materials and where to learn it. +: on the shopping list."), 0.5, 0.75, 1, true)
             end
+            if d.kind == "mat" and d.maker then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(T("BOOK_TIP_JUMP", "Click: go to the recipe that makes it."), 0.5, 0.75, 1, true)
+            end
             if d.kind == "recipe" or d.kind == "mat" then
-                GameTooltip:AddLine(T("BOOK_TIP_SHARE", "Shift + click: post it in the chat."), 0.5, 0.75, 1, true)
+                if ns.AHOpen and ns.AHOpen() then
+                    GameTooltip:AddLine(T("BOOK_TIP_AH", "Shift + click: into the auction house search."), 0.5, 0.75, 1, true)
+                else
+                    GameTooltip:AddLine(T("BOOK_TIP_SHARE", "Shift + click: post it in the chat."), 0.5, 0.75, 1, true)
+                end
             end
             GameTooltip:Show()
         end
@@ -348,6 +398,7 @@ for i = 1, NROWS do
         c[k] = c[k] and nil or 1
         Fill()
         B.UpdateCart()
+        if Toast then Toast(c[k] ~= nil, d.name) end
     end)
     row.add:SetScript("OnEnter", function(self)
         local d = self:GetParent().d
@@ -395,7 +446,9 @@ local function Build()
                         if buy > 0 then
                             if p then sum = sum + p * buy else unknown = true end
                         end
-                        shown[#shown + 1] = { kind = "mat", id = m[i], need = need, have = have, buy = buy, price = p, src = src }
+                        local mk = Producer(m[i])
+                        shown[#shown + 1] = { kind = "mat", id = m[i], need = need, have = have, buy = buy, price = p, src = src,
+                            maker = (mk and mk ~= r) and mk or nil }
                     end
                     local sell = e[2] and e[2] > 0 and ns.Prices and ns.Prices.Get(e[2])
                     shown[#shown + 1] = { kind = "sum", sum = sum, unknown = unknown, sell = sell, cmin = e[3], qty = qty }
@@ -458,7 +511,8 @@ Fill = function()
                 local name = ItemName(d.id) or ("item " .. d.id)
                 -- what you carry against what you need (9 Dec 2026)
                 local col = d.buy == 0 and "|cff40ff40" or "|cffff6060"
-                row.left:SetText(col .. d.have .. "/" .. d.need .. "|r  |cffd0d0d0" .. name .. "|r")
+                row.left:SetText(col .. d.have .. "/" .. d.need .. "|r  |cffd0d0d0" .. name .. "|r"
+                    .. (d.maker and ("  |cff80c0ff" .. T("BOOK_TO_RECIPE", "recipe >") .. "|r") or ""))
                 if d.buy == 0 then
                     row.mid:SetText("")
                     row.right:SetText("|cff40ff40" .. T("SK_HAVE", "in your bags") .. "|r")
@@ -479,6 +533,7 @@ Fill = function()
                     if k > 4 then break end
                     local c = ChipButton(row, k)
                     c.chip = chip
+                    c.key, c.spell = d.r.key, d.r.spell
                     c.text:SetText(chip.label)
                     local w = math.min(150, c.text:GetStringWidth() + 12)
                     c:SetWidth(w)
@@ -546,10 +601,30 @@ local function CartRow(i)
         if self.id then
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
+            if self.mat then
+                local mk = Producer(self.id)
+                if mk then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine(T("BOOK_TIP_JUMP", "Click: go to the recipe that makes it."), 0.5, 0.75, 1, true)
+                end
+                if ns.AHOpen and ns.AHOpen() then
+                    GameTooltip:AddLine(T("BOOK_TIP_AH", "Shift + click: into the auction house search."), 0.5, 0.75, 1, true)
+                end
+            end
             GameTooltip:Show()
         end
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
+    -- 13 Dec 2026: a material on the shopping list: click = its recipe, Shift + click = AH search
+    r:SetScript("OnMouseUp", function(self, button)
+        if not (self.mat and self.id) or button ~= "LeftButton" then return end
+        if IsShiftKeyDown() then
+            if ns.AHSearch then ns.AHSearch(self.id) end
+            return
+        end
+        local mk = Producer(self.id)
+        if mk and Jump then Jump(mk) end
+    end)
     cartRows[i] = r
     return r
 end
@@ -579,7 +654,7 @@ function B.UpdateCart()
     local function Line()
         i = i + 1
         local r = CartRow(i)
-        r:Show(); r.minus:Hide(); r.plus:Hide(); r.count:SetText(""); r.ck = nil; r.id = nil
+        r:Show(); r.minus:Hide(); r.plus:Hide(); r.count:SetText(""); r.ck = nil; r.id = nil; r.mat = nil
         r.left:ClearAllPoints(); r.left:SetPoint("LEFT", 0, 0); r.left:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
         r.right:SetText("")
         return r
@@ -604,11 +679,12 @@ function B.UpdateCart()
         for _, id in ipairs(order) do
             local r = Line()
             r.id = id
+            r.mat = true
             local have = FK().BagCount(id)
             local buy = math.max(0, need[id] - have)
             local p, src = FK().Price(id)
             local col = buy == 0 and "|cff40ff40" or "|cffff6060"
-            r.left:SetText((ItemName(id) or ("item " .. id)) .. "  " .. col .. have .. "/" .. need[id] .. "|r"
+            r.left:SetText((ItemName(id) or ("item " .. id)) .. (Producer(id) and " |cff80c0ff>|r" or "") .. "  " .. col .. have .. "/" .. need[id] .. "|r"
                 .. (src == "vendor" and ("  " .. GREY .. T("GOLD_VENDOR", "vendor") .. "|r") or ""))
             if buy == 0 then
                 r.right:SetText("|cff40ff40" .. T("SK_HAVE", "in your bags") .. "|r")
@@ -641,7 +717,26 @@ local function UpdateProfButtons()
         b.border:SetColorTexture(1, 0.82, 0, on and 0.9 or 0)
         if b.icon then b.icon:SetDesaturated(not on and selProf ~= nil) end
     end
+    trainerBtn:SetEnabled(selProf ~= nil)
 end
+
+if trainerBtn.SetMotionScriptsWhileDisabled then trainerBtn:SetMotionScriptsWhileDisabled(true) end
+trainerBtn:SetScript("OnClick", function(self)
+    if selProf and ns.Sources and ns.Sources.OpenProf then ns.Sources.OpenProf(selProf, f) end
+end)
+trainerBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    if selProf then
+        GameTooltip:SetText((DE and "Lehrer für " or "Trainers for ") .. ProfName(selProf), 1, 1, 1)
+        GameTooltip:AddLine(DE and "Alle Lehrer deiner Fraktion, der nächste zuerst. Ein Klick auf einen Lehrer setzt den Pfeil. Geht auch ohne den Beruf."
+            or "Every trainer of your faction, nearest first. Click one to set the Arrow. Works without the profession.", 1, 0.82, 0, true)
+    else
+        GameTooltip:SetText(DE and "Lehrer" or "Trainers", 1, 1, 1)
+        GameTooltip:AddLine(DE and "Wähle zuerst oben einen Beruf." or "Pick a profession first.", 1, 0.82, 0, true)
+    end
+    GameTooltip:Show()
+end)
+trainerBtn:SetScript("OnLeave", GameTooltip_Hide)
 
 local function MakeProfButtons()
     if #profBtns > 0 then return end
@@ -688,6 +783,69 @@ search:HookScript("OnTextChanged", function(self)
 end)
 search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
+-- 13 Dec 2026: short note next to "Shopping list" after + (green: on it, grey: taken off)
+local toast = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+toast:SetPoint("LEFT", cartHead, "RIGHT", 12, 0)
+toast:SetPoint("RIGHT", f, "RIGHT", -24, 0)
+toast:SetJustifyH("LEFT")
+toast:SetWordWrap(false)
+local toastN = 0
+Toast = function(added, name)
+    toastN = toastN + 1
+    local n = toastN
+    toast:SetText((added and "|cff40ff40" .. T("BOOK_ADDED", "On the shopping list: %s") or GREY .. T("BOOK_REMOVED", "Taken off the list: %s"))
+        :format(name or "") .. "|r")
+    toast:SetAlpha(1)
+    toast:Show()
+    C_Timer.After(2.5, function() if n == toastN then toast:Hide() end end)
+end
+f:HookScript("OnHide", function() toast:Hide() end)
+
+-- 13 Dec 2026: from a material to the recipe that makes it (like on Wowhead), and back
+local back
+local backBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+backBtn:SetSize(84, 20)
+backBtn:SetPoint("TOPLEFT", 18, -14)
+backBtn:Hide()
+Tip(backBtn, T("BOOK_BACK", "< Back"), T("BOOK_TIP_BACK", "Back to where you were before the jump."))
+local function SetSearch(text)
+    search:SetText(text or "")
+    if searchTimer then searchTimer:Cancel(); searchTimer = nil end
+end
+Jump = function(r)
+    if not r then return end
+    back = back or { prof = selProf, text = search:GetText(), offset = offset }
+    if selProf and selProf ~= r.key then selProf = r.key end
+    if needle then SetSearch("") end
+    open[RKey(r)] = true
+    UpdateProfButtons()
+    Build()
+    for i, d in ipairs(shown) do
+        if d.kind == "recipe" and d.r == r then
+            local _, max = slider:GetMinMaxValues()
+            offset = math.max(0, math.min(max, i - 1))
+            break
+        end
+    end
+    Fill()
+    backBtn:SetText(T("BOOK_BACK", "< Back"))
+    backBtn:Show()
+end
+backBtn:SetScript("OnClick", function()
+    local b = back
+    back = nil
+    backBtn:Hide()
+    if not b then return end
+    selProf = b.prof
+    SetSearch(b.text)
+    UpdateProfButtons()
+    Build()
+    local _, max = slider:GetMinMaxValues()
+    offset = math.max(0, math.min(max, b.offset or 0))
+    Fill()
+end)
+f:HookScript("OnHide", function() back = nil; backBtn:Hide() end)
+
 -- item names arrive later: refresh once they are there
 local ev = CreateFrame("Frame")
 local pending
@@ -703,6 +861,7 @@ ev:SetScript("OnEvent", function()
 end)
 
 f:SetScript("OnShow", function()
+    f:Raise()
     title:SetText(T("BOOK_TITLE", "Fieldkit: recipe book"))
     if search.Instructions then search.Instructions:SetText(T("BOOK_SEARCH", "Search all recipes and materials")) end
     clear:SetText(T("BOOK_CLEAR", "Clear list"))

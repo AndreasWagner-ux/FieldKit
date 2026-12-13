@@ -89,6 +89,46 @@ function P.Get(id)
     if p2 then return p2, a2, "auctionator" end
 end
 
+-- how old the price is, always with the time stamp (11 Dec 2026, Andreas):
+-- "4 days old, from 05/12/26 14:05". Fieldkit's own scan knows the minute; Auctionator only
+-- the day, so its prices get the date alone (with the time when it was the day of its last scan).
+function P.When(id)
+    local p, age, src = P.Get(id)
+    if not p then return nil end
+    local de = GetLocale() == "deDE"
+    local t
+    if src == "fieldkit" then
+        local st = Store()
+        t = st and st.d and st.d[id]
+    end
+    -- Auctionator keeps only the day per item, but the time of its last scan for all items
+    -- (11 Dec 2026): a price from that same day very likely comes from that scan
+    if src == "auctionator" and age then
+        local sv = type(AUCTIONATOR_SAVEDVARS) == "table" and AUCTIONATOR_SAVEDVARS or nil
+        local last
+        for _, k in ipairs({ "TimeOfLastBrowseScan", "TimeOfLastReplicateScan", "TimeOfLastGetAllScan" }) do
+            local v = sv and sv[k]
+            if type(v) == "number" and v > 0 and (not last or v > last) then last = v end
+        end
+        if last and date("%Y%m%d", last) == date("%Y%m%d", time() - age * 86400) then t = last end
+    end
+    local stamp
+    if t and t > 0 then
+        age = math.floor((time() - t) / 86400)
+        stamp = date("%d/%m/%y %H:%M", t)
+    elseif age then
+        stamp = date("%d/%m/%y", time() - age * 86400)
+    end
+    if not stamp then return nil end
+    if age == 0 then
+        return (de and "von heute, " or "from today, ") .. stamp
+    end
+    if de then
+        return age .. (age == 1 and " Tag alt vom " or " Tage alt vom ") .. stamp
+    end
+    return age .. (age == 1 and " day old, from " or " days old, from ") .. stamp
+end
+
 -- are there any prices at all (for the chosen source)?
 function P.Available()
     local src = S().priceSource or "auto"
@@ -298,13 +338,11 @@ local function OnItem(tooltip)
     if not p then return end
     tooltip.fieldkitPrice = true
     -- when the price was taken: date and time of the scan (8 Dec 2026, Andreas)
-    local st = Store()
-    local t = st and st.d[id]
-    local when = t and date("%d.%m. %H:%M", t) or "?"
+    local when = P.When(id) or "?"
     -- money with coin icons, as plain text: Blizzard's money frame (SetTooltipMoney) and
     -- tooltip:Show() from here taint the tooltip and break the loot window's sell price
     -- line ("secret number value", 8 Dec 2026). Blizzard sizes the tooltip by itself.
-    local label = (L().TIP_AH or "Auction (Fieldkit)") .. ":"
+    local label = (L().TIP_AH or "Fieldkit: auction") .. ":"
     local note = " |cff999999(" .. when .. ")|r"
     pcall(tooltip.AddLine, tooltip, label .. " " .. CoinText(p) .. note, 1, 1, 1)
 end

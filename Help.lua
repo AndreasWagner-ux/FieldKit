@@ -1,0 +1,402 @@
+-- Fieldkit [Forever] - info window (11 Dec 2026, Andreas)
+-- Looks like the setup window. The window is built from the list of Abschnitte below:
+--   order = position (smaller numbers on top), title = heading, text = paragraphs,
+--   image = optional picture left of the text (path without extension), size = its size in pixels.
+--   For a picture that is not square: w, h = shown size, crop = { left, right, top, bottom } (0..1)
+--   when the picture sits in a larger square texture.
+--   rows = { { "Begriff", "Erklärung" }, ... }: two columns under the text, the term in gold
+--   (labelW = width of the term column, default 150). Lines starting with "• " are list points.
+-- The texts follow the help document Fieldkit_Hilfe_Dokumentation_v0.6.3.docx.
+-- To move an Abschnitt, change its order. To add one, add an entry anywhere in the list.
+-- The texts are German for now; locale files come later.
+-- License: GPL-3.0-or-later
+
+local ADDON, ns = ...
+
+local IMG = "Interface\\AddOns\\Fieldkit\\"
+
+ns.HelpSections = {
+    {
+        order = 10,
+        title = "Was ist Fieldkit?",
+        image = IMG .. "Fieldkit_logo", size = 72,
+        text = {
+            "Fieldkit ist ein aufgeräumter Berufe- und Sammelhelfer für WoW Forever. Es öffnet sich direkt neben dem Berufefenster und begleitet dich vom ersten Skillpunkt bis zum Meisterrang: beim Herstellen, beim Sammeln, im Auktionshaus und auf dem Weg zu Lehrern und Händlern.",
+        },
+        rows = {
+            { "Alle Rezepte", "Alle 2.494 Rezepte aller Berufe mit Materialien, Skillfarben und Fundorten, auch die ungelernten." },
+            { "Eine Sammelliste", "Markierte Rezepte aller Charaktere auf einer Liste, aufgeteilt nach Händler, Herstellen, Sammeln und AH." },
+            { "Wegweiser", "Ein runder Pfeil mit Entfernung und Tönen zu Lehrern, Händlern, Kräutern, Erzen und Leylinien." },
+            { "Preise und Gold", "Eigener AH-Scan: Kosten, Gewinn nach 5 % Gebühr und der günstigste Weg zum nächsten Skillpunkt." },
+        },
+        labelW = 130,
+    },
+    {
+        order = 20,
+        key = "start",
+        title = "Schnellstart und Bedienung",
+        image = IMG .. "Fieldkit_minimap", size = 40,
+        text = {
+            "Fieldkit öffnet sich von selbst mit dem nächsten Berufefenster. Diese Elemente brauchst du am häufigsten:",
+        },
+        rows = {
+            { "Minimap-Button", "Linksklick: Fieldkit-Fenster. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charakter. Ziehen: am Rand verschieben." },
+            { "Titelleiste", "Im Berufefenster, von links: FieldKit, Sammelliste an/aus, Berufe aller Charakter, Rezeptbuch, Info (?) und Setup." },
+            { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
+        },
+        labelW = 120,
+    },
+    {
+        order = 30,
+        key = "gather",
+        title = "Sammelliste",
+        image = IMG .. "Fieldkit_help_sammelliste", w = 380, h = 266, crop = { 0, 1, 0, 359 / 512 },
+        text = {
+            "Die Sammelliste zeigt, welche Materialien dir für deine Rezepte noch fehlen, für alle deine Charaktere. Sie kann offen bleiben und zählt aus Taschen und auf Wunsch aus der Bank herunter.",
+            "• Rezepte hinzufügen: Stern in der Rezeptliste oder \"Rezept listen\". Die Menge mit [-] und [+] auf der Rezeptseite (Mausrad, Umschalt = 5er-Schritte). Rüstung und Waffen starten mit 1, alles andere mit 10.",
+            "• |cffffd100Händler|r mit Preis (Klick setzt den Wegweiser), |cff66aaffHerstellen|r (Materialien eingerückt darunter mit \"oder\"), |cff33ff33Sammeln|r (Kräuter, Erze, Leder, Fische), |cffff8020AH|r für alles andere. Grünes \"ok\": dein Skill reicht.",
+            "• Oben steht \"(du)\". Darunter zeigen \"Für ...\"-Blöcke, was deinen anderen Charakteren fehlt, mit dem Datum ihres letzten Logins. Grünes \"du hast N\": du kannst es schicken.",
+            "• Auf Wunsch eigene Blöcke für Kräuterkunde, Bergbau, Kürschnerei und Angeln mit deinem Vorrat und seinem AH-Wert.",
+            "• Die Zahl rechts ist das, was noch fehlt. Wie viel du schon hast und wofür, steht im Tooltip.",
+            "• Umschalt + Klick auf ein Material: bei offenem Auktionshaus in dessen Suche, sonst in den Chat.",
+        },
+    },
+    {
+        order = 40,
+        key = "recipelist",
+        title = "Rezeptliste und Rezeptseite",
+        text = {
+            "Im Berufefenster legt sich die Fieldkit-Rezeptliste genau über die linke Hälfte. Rechts auf der Rezeptseite steht ein eigener Fieldkit-Block.",
+            "• Gelernte Rezepte in ihren Skillfarben, ungelernte in der Qualitätsfarbe des Gegenstands. Die Zahl rechts ist der Skill, ab dem du das Rezept lernen kannst. \"~\" vor einer Zahl heißt: geschätzt.",
+            "• Zeichen vor dem Namen: Stern = auf der Sammelliste, |cff33ff33+|r = macht deinen Charakter stärker, [n] = so oft kannst du es aus deinen Taschen herstellen.",
+            "• Suche nach Rezepten oder Zutaten. Filter nach Quelle, Skillpunkten, \"Jetzt herstellbar\", \"Macht mich stärker\" oder \"Neu in Forever\". Mit \"Anwenden\" bestätigen.",
+            "• Bei ungelernten Rezepten zeigen Chips (Trainer, Händler, Beute, Quest, Truhe) die nächste Zone. Linksklick: Fundortliste. Rechtsklick: Wegweiser.",
+            "• Der Fieldkit-Block zeigt Gewinn, Verkauf nach 5 % AH-Gebühr, Materialkosten, Skillbalken und Skillchance, darunter Händler, Lehrer und die Menge für die Sammelliste.",
+            "• \"Kennt: Name\" im Tooltip: dieser Charakter kann das Rezept schon.",
+        },
+    },
+    {
+        order = 50,
+        key = "tabs",
+        title = "Die Tabs im Fieldkit-Fenster",
+        rows = {
+            { "Übersicht", "Alle Berufe mit Skillbalken. Ein goldener Balken heißt: Maximum erreicht, Zeit für den Lehrer. Klick auf einen Beruf (>) springt in den passenden Tab." },
+            { "Lernen", "Die Zahl im Tab: so viele Rezepte kannst du jetzt beim Lehrer lernen. Darin: was du jetzt lernen kannst, was in den nächsten 25 Punkten kommt (einstellbar) und wofür du den nächsten Rang brauchst." },
+            { "Skillen", "Der günstigste Weg zum nächsten Skillpunkt. \"Alles kaufen (schnell)\" oder \"Selbst sammeln, was ich kann\"." },
+            { "Gold", "Rezepte nach Gewinn im AH. Selbst Gesammeltes zählt als kostenlos." },
+        },
+        labelW = 100,
+    },
+    {
+        order = 60,
+        key = "book",
+        title = "Rezeptbuch",
+        text = {
+            "• Alle Rezepte aller Berufe, auch für einen Bankcharakter ohne Beruf. Öffnen mit dem Buch-Icon oder /fk buch.",
+            "• Button \"Lehrer\": wähle oben einen Beruf, dann zeigt er alle Lehrer deiner Fraktion, der nächste zuerst. Ein Klick setzt den Arrow. Ideal, um einen neuen Beruf zu lernen.",
+            "• Mit [+] kommt ein Rezept samt Menge auf die Einkaufsliste. Sie rechnet aus, was du hast, was fehlt und was es kostet.",
+            "• Material mit \"Rezept >\": ein Klick springt zum Rezept, das es herstellt. \"< Zurück\" oben links bringt dich zurück.",
+            "• Umschalt + Klick postet ein Rezept im Chat, bei offenem Auktionshaus kommt es in dessen Suche.",
+        },
+    },
+    {
+        order = 70,
+        key = "chars",
+        title = "Berufe aller Charakter",
+        image = IMG .. "Fieldkit_eye", size = 32,
+        text = {
+            "Strg + Klick auf den Minimap-Button, die Titelleiste oder /fk chars. Alle Charaktere deines Kontos mit Klasse, Stufe, Berufen, Skill und Rezepten. Die Suche beantwortet: Wer kennt dieses Rezept?",
+            "• Ausblenden: Maus über einen Charakter, dann auf das Auge klicken. Er verschwindet aus dieser Liste und aus der Sammelliste. In Tooltips zählt er weiter.",
+            "• Wieder einblenden: unten auf \"+ N ausgeblendet\" klicken, dann auf das durchgestrichene Auge.",
+            "• Rechtsklick auf einen Charakter: Ausblenden, Wieder einblenden oder |cffff6060Charakter vergessen|r.",
+            "• Vergessen ist für gelöschte Charaktere: Fieldkit löscht nach einer Rückfrage alle Daten. Das geht nicht rückgängig. Loggt er sich wieder ein, wird er neu erfasst. Deinen eingeloggten Charakter kannst du weder ausblenden noch vergessen.",
+        },
+    },
+    {
+        order = 80,
+        title = "Tooltips",
+        text = {
+            "Alle Zusätze von Fieldkit in Tooltips beginnen mit \"Fieldkit\".",
+            "• Gegenstände zeigen, welcher deiner Charaktere sie herstellen oder sammeln kann.",
+            "• Rüstung und Waffen aus Rezepten: pro Charakter |cff33ff33besser (+)|r oder |cffff4d4dschlechter|r als das, was er trägt, und in wie vielen Stufen er es tragen kann.",
+            "• \"Sammelliste braucht N (du hast M)\" direkt im Gegenstand (abschaltbar).",
+            "• Auktionspreise immer mit Datum, damit du weißt, wie aktuell sie sind.",
+        },
+    },
+    {
+        order = 90,
+        title = "Wegweiser, Sammelpfeile und Leylinien",
+        text = {
+            "• Fieldkit-Arrow: runder Pfeil mit Entfernung und Tönen. Höher = rechts drehen, tiefer = links drehen, Klick = auf Kurs, Glocke = angekommen. Rechtsklick blendet ihn aus. Bei offenem Setup verschiebbar.",
+            "• Kräuter- und Erzpfeil: zum nächsten Kraut oder Erz für deinen Skill. Vorbeigelaufene Punkte werden 2 Minuten übersprungen. Braucht GatherMate2.",
+            "• Leylinien und Konvergenzen (Skyborne): High Order zur nächsten Leylinie, Windshaper zur nächsten Konvergenz. Verborgen, solange dein langer Buff noch über 10 Minuten läuft.",
+            "• Beim Login und nach dem Tod schaltet Fieldkit Kräuter- und Mineraliensuche sowie Klassen- und Berufslehrer in der Minimap-Verfolgung ein.",
+        },
+    },
+    {
+        order = 100,
+        title = "Auktionshaus und Händler",
+        text = {
+            "• Im Auktionshaus: \"Fieldkit: Preise scannen\". Ein Durchlauf speichert den günstigsten Stückpreis für Realm und Fraktion, für alle deine Charaktere. Auf Wunsch automatisch, höchstens alle 2 Stunden.",
+            "• Beim Händler verkauft Fieldkit auf Wunsch graue Gegenstände und repariert. Eine Zeile im Chat sagt, was es gebracht oder gekostet hat.",
+        },
+    },
+    {
+        order = 110,
+        key = "settings",
+        title = "Einstellungen",
+        text = {
+            "Öffnen mit /fk config, dem Zahnrad in der Titelleiste oder Umschalt + Klick auf den Minimap-Button. Jeder Schalter hat einen Tooltip.",
+        },
+        rows = {
+            { "Allgemein", "Mit dem Berufefenster öffnen, Buttons, Minimap-Button, Plunder verkaufen und reparieren" },
+            { "Preise", "Preisquelle (Automatisch, Fieldkit oder Auctionator) und automatischer Scan" },
+            { "Lernen", "Erinnerung an den Lehrer und wie weit \"Bald\" vorausschaut" },
+            { "Wegweiser", "Größe des Pfeils, Meter oder Yards, Töne, Minimap-Verfolgung" },
+            { "Skyborne", "Leylinien- und Konvergenzpfeil" },
+            { "Sammelliste", "Anzeigen, auch im Kampf, Bank mitzählen, Zwischenprodukte, Anzahl herstellen" },
+            { "Berufe, Sammler", "Pro Beruf: in der Sammelliste anzeigen, Kräuter- und Erzpfeil, Vorrat" },
+        },
+        labelW = 120,
+    },
+    {
+        order = 120,
+        title = "Zusatzaddons",
+        text = {
+            "Fieldkit läuft vollständig ohne andere Addons. Einige Funktionen kommen erst mit einem Zusatzaddon dazu. Alle gibt es auf CurseForge.",
+        },
+        rows = {
+            { "GatherMate2", "|cffff6060Nötig|r für den Kräuter- und Erzpfeil. Muss installiert und aktiviert sein." },
+            { "GatherMate2_Data", "|cffffd100Empfohlen.|r Viele bekannte Fundorte, auch wo du noch nie gesammelt hast. Fieldkit lädt es selbst." },
+            { "Skyborne Leyline &\nConvergence Marker", "|cffff6060Nötig|r für den Leylinien- und Konvergenzpfeil (von tr0tsky)." },
+            { "TomTom", "|cff8fbf5aOptional.|r Fieldkit setzt zusätzlich einen TomTom-Wegpunkt auf Weltkarte und Minimap." },
+            { "Auctionator", "|cff8fbf5aOptional.|r Zweite Preisquelle; Fieldkit liest bei einem Vollscan mit. Tipp: Auctionator reicht auf dem Charakter, der handelt." },
+            { "Squared Away", "|cff8fbf5aOptional.|r Hat Plunder verkaufen, Reparieren und den Leylinienpfeil auch. Ist es dort an, wird der Schalter in Fieldkit grau." },
+        },
+        labelW = 160,
+    },
+    {
+        order = 130,
+        title = "Chat-Befehle",
+        text = {
+            "Alle Befehle beginnen mit /fk oder /fieldkit.",
+        },
+        rows = {
+            { "/fk", "Fieldkit-Fenster ein oder aus" },
+            { "/fk config", "Setup" },
+            { "/fk liste", "Sammelliste ein oder aus" },
+            { "/fk buch", "Rezeptbuch mit Einkaufsliste" },
+            { "/fk chars", "Berufe aller Charakter" },
+            { "/fk lehrer alchemie", "Pfeil zum nächsten Lehrer eines Berufs (auch ohne den Beruf)" },
+            { "/fk rezepte", "Fieldkit-Rezeptliste im Berufefenster aus und wieder ein" },
+            { "/fk kraut, /fk erz", "Kräuter- oder Erzpfeil ein oder aus (braucht GatherMate2)" },
+            { "/fk ley reset", "Alle als \"nicht vorhanden\" markierten Leylinien und Konvergenzen zurückholen" },
+            { "/fk auto", "Mit dem Berufefenster öffnen ein oder aus" },
+            { "/fk reset", "Fensterposition zurücksetzen" },
+            { "/fk x 10", "Angedocktes Fenster 10 Pixel nach rechts (negativ = links)" },
+            { "Fehlersuche", "/fk food, /fk foodraw, /fk api, /fk name" },
+        },
+        labelW = 140,
+    },
+    {
+        order = 140,
+        title = "Woher kommen die Daten?",
+        text = {
+            "• Rezepte, Lehrer, Händler und Fundorte stammen von ForeverDB, wo nötig ergänzt durch Classic-Daten von CMaNGOS. Danke an das ForeverDB-Team!",
+            "• Was du im Spiel entdeckst, etwa beim Lehrer oder Händler, verbessert die Daten. Das gilt sofort für alle deine Charaktere, auch für neue.",
+            "• Fieldkit bekommt keine Daten von anderen Spielern und schickt nichts weg. Alles bleibt auf deinem Computer.",
+            "• Preise kommen aus dem Fieldkit-Scan oder aus Auctionator, immer mit Datum.",
+        },
+    },
+}
+
+------------------------------------------------------------
+-- Window (same flat look as the setup window)
+------------------------------------------------------------
+local BG, BORDER, ACCENT = { 0.06, 0.07, 0.09, 0.97 }, { 0.22, 0.26, 0.32 }, { 0.50, 0.83, 1.00 }
+local WHITE = "Interface\\Buttons\\WHITE8x8"
+local W, MAX_H = 840, 620       -- window width, highest window height (scrolls beyond)
+local CARD_W = W - 28           -- width of an Abschnitt
+local PAD, GAP = 12, 10         -- inner margin of an Abschnitt, space between Abschnitte
+
+local win, content, sf
+local sectionY = {} -- key -> scroll position of its Abschnitt (13 Dec 2026: help opens at the right place)
+
+local function Version()
+    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    return get and get(ADDON, "Version") or ""
+end
+
+local function Backdrop(f, r, g, b, a)
+    if f.SetBackdrop then
+        f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        f:SetBackdropColor(r, g, b, a)
+        f:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+    end
+end
+
+local function MakeWindow()
+    local f = CreateFrame("Frame", "FieldkitHelp", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(W, 200)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    Backdrop(f, BG[1], BG[2], BG[3], BG[4])
+    local bar = f:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT", 1, -1)
+    bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(26)
+    bar:SetColorTexture(0.10, 0.12, 0.15, 1)
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -8)
+    title:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+    title:SetText("Fieldkit [Forever] " .. Version() .. ": Info")
+    local x = CreateFrame("Button", nil, f)
+    x:SetSize(22, 22)
+    x:SetPoint("TOPRIGHT", -3, -3)
+    x.t = x:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    x.t:SetPoint("CENTER")
+    x.t:SetText("x")
+    x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, 0.4, 0.4) end)
+    x:SetScript("OnLeave", function(self) self.t:SetTextColor(1, 1, 1) end)
+    x:SetScript("OnClick", function() f:Hide() end)
+
+    -- scroll area (mouse wheel) for when the Abschnitte are taller than the window
+    sf = CreateFrame("ScrollFrame", nil, f)
+    sf:SetPoint("TOPLEFT", 14, -36)
+    sf:SetPoint("BOTTOMRIGHT", -14, 12)
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, delta)
+        local max = math.max(0, content:GetHeight() - self:GetHeight())
+        self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 60)))
+    end)
+    content = CreateFrame("Frame", nil, sf)
+    content:SetSize(CARD_W, 10)
+    sf:SetScrollChild(content)
+
+    f:Hide()
+    tinsert(UISpecialFrames, "FieldkitHelp")
+    return f
+end
+
+-- one Abschnitt: frame with heading, optional picture on the left, paragraphs on the right
+local function MakeSection(s, y)
+    local f = CreateFrame("Frame", nil, content, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetWidth(CARD_W)
+    f:SetPoint("TOPLEFT", 0, y)
+    Backdrop(f, 0.09, 0.11, 0.14, 0.95)
+
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    t:SetPoint("TOPLEFT", PAD, -9)
+    t:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
+    t:SetText(s.title or "")
+
+    local top, left, h = -30, PAD, 0
+    if s.image then
+        local iw = s.w or s.size or 64
+        local ih = s.h or s.size or 64
+        local img = f:CreateTexture(nil, "ARTWORK")
+        img:SetSize(iw, ih)
+        img:SetPoint("TOPLEFT", PAD, top)
+        img:SetTexture(s.image)
+        if s.crop then img:SetTexCoord(s.crop[1], s.crop[2], s.crop[3], s.crop[4]) end
+        left = PAD + iw + PAD
+        h = ih
+    end
+
+    local textW = CARD_W - left - PAD
+    local function Text(x, y, w, str, font)
+        local fs = f:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+        fs:SetPoint("TOPLEFT", x, y)
+        fs:SetWidth(w)
+        fs:SetJustifyH("LEFT")
+        fs:SetSpacing(2)
+        fs:SetText(str)
+        return fs
+    end
+
+    local ty = 0
+    local paras = s.text or {}
+    for i, para in ipairs(paras) do
+        -- "• text": green point and an indented text, so wrapped lines line up
+        local body = para:match("^• (.*)$")
+        local fs
+        if body then
+            local dot = Text(left, top - ty, 10, "|cff8fbf5a•|r")
+            fs = Text(left + 12, top - ty, textW - 12, body)
+        else
+            fs = Text(left, top - ty, textW, para)
+        end
+        ty = ty + fs:GetStringHeight() + (i < #paras and (body and 5 or 8) or 0)
+    end
+
+    -- two columns: term in gold, explanation next to it
+    if s.rows then
+        local lw = s.labelW or 150
+        if #paras > 0 then ty = ty + 10 end
+        for i, row in ipairs(s.rows) do
+            local a = Text(left, top - ty, lw - 8, row[1], "GameFontNormal")
+            local b = Text(left + lw, top - ty, textW - lw, row[2])
+            ty = ty + math.max(a:GetStringHeight(), b:GetStringHeight()) + (i < #s.rows and 6 or 0)
+        end
+    end
+    h = math.max(h, ty)
+    f:SetHeight(-top + h + PAD)
+    return f:GetHeight()
+end
+
+local function Build()
+    win = MakeWindow()
+    local list = {}
+    for i, s in ipairs(ns.HelpSections) do list[#list + 1] = { s = s, i = i } end
+    table.sort(list, function(a, b)
+        local oa, ob = a.s.order or 0, b.s.order or 0
+        if oa ~= ob then return oa < ob end
+        return a.i < b.i
+    end)
+    local y = 0
+    for n, e in ipairs(list) do
+        if e.s.key then sectionY[e.s.key] = -y end
+        y = y - MakeSection(e.s, y) - (n < #list and GAP or 0)
+    end
+    content:SetHeight(-y)
+    win:SetHeight(math.min(MAX_H, -y + 36 + 12))
+end
+
+-- key (optional): open at that Abschnitt, e.g. "book" from the recipe book's "?" (13 Dec 2026).
+-- Open with the same key again: close. Open with another key: jump there.
+function ns.ToggleHelp(key)
+    if not win then Build() end
+    if win:IsShown() and win.key == key then win:Hide(); return end
+    win.key = key
+    win:Show()
+    local y = (key and sectionY[key]) or 0
+    local max = math.max(0, content:GetHeight() - sf:GetHeight())
+    sf:SetVerticalScroll(math.min(max, y))
+end
+
+-- the small "?" in the title bar of a Fieldkit window: opens the help at that window's Abschnitt
+function ns.HelpButton(parent, key, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size or 18, size or 18)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.text:SetPoint("CENTER")
+    b.text:SetText("?")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", function() ns.ToggleHelp(key) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local de = GetLocale() == "deDE"
+        GameTooltip:SetText(de and "Info" or "Info", 1, 1, 1)
+        GameTooltip:AddLine(de and "Hilfe zu diesem Fenster." or "Help for this window.", 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    return b
+end
