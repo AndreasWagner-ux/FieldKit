@@ -342,6 +342,13 @@ end
 
 function Update()
     local t = target
+    -- 13 Dec 2026 (Andreas): like the leyline arrow, the herb and ore arrow is away while you
+    -- are dead or a ghost (it comes back by itself when you are alive again)
+    if not t and GatherOn() and UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
+        frame:SetAlpha(0)
+        herbTarget = nil
+        return
+    end
     if not t and GatherOn() then
         local now = GetTime()
         if now >= herbNext then

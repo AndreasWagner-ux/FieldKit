@@ -1349,6 +1349,17 @@ local function TitleButtons()
         TX("Click: show or hide the gathering list. Also /fk list.", "Klick: Sammelliste zeigen oder verstecken. Auch /fk list."))
     PF.FieldkitListButton = list
     ListState()
+    -- 13 Dec 2026 (Andreas): the workbench, right after the FieldKit button
+    local bench = CreateFrame("Button", nil, PF)
+    bench:SetSize(20, 20)
+    bench:SetFrameLevel(level)
+    bench:SetNormalTexture("Interface\\Icons\\Trade_BlackSmithing")
+    bench:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    bench:SetScript("OnClick", function() if ns.Workbench then ns.Workbench.Toggle() end end)
+    TitleTip(bench, TX("Workbench", "Werkbank"),
+        TX("What to make now: the cheapest skill point, the most gold and the easiest recipe, with materials and prices. Also /fk werkbank.",
+            "Was du jetzt herstellen solltest: billigster Skillpunkt, meistes Gold und das einfachste Rezept, mit Materialien und Preisen. Auch /fk werkbank."))
+    PF.FieldkitBenchButton = bench
     -- a lighter plate behind Fieldkit's buttons, so the icons stand out on the dark title bar
     local plate = CreateFrame("Frame", nil, PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
     plate:SetFrameLevel(level - 1)
@@ -1363,17 +1374,19 @@ local function TitleButtons()
     -- the FieldKit button (Core.lua) moves into the title bar too, left of the others
     PF.FieldkitPlaceToggle = function()
         local b = PF.FieldkitToggle
-        -- order from the left: FieldKit, gathering list, characters, book, ?, settings
+        -- order from the left: FieldKit, workbench, gathering list, characters, book, ?, settings
         list:ClearAllPoints()
         list:SetPoint("RIGHT", chars, "LEFT", -6, 0)
+        bench:ClearAllPoints()
+        bench:SetPoint("RIGHT", list, "LEFT", -6, 0)
         plate:ClearAllPoints()
         plate:SetPoint("RIGHT", gear, "RIGHT", 5, 0)
         if not b then
-            plate:SetPoint("LEFT", list, "LEFT", -5, 0)
+            plate:SetPoint("LEFT", bench, "LEFT", -5, 0)
             return
         end
         b:ClearAllPoints()
-        b:SetPoint("RIGHT", list, "LEFT", -8, 0)
+        b:SetPoint("RIGHT", bench, "LEFT", -8, 0)
         b:SetFrameLevel(level)
         plate:SetPoint("LEFT", b, "LEFT", -4, 0)
     end

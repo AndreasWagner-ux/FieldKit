@@ -16,7 +16,9 @@ Fieldkit works on its own. Two addons add to it if you have them:
 
 ## Commands
 
-- `/fk` or `/fieldkit` show or hide the window
+- `/fk` or `/fieldkit` show or hide the overview
+- `/fk werkbank` (or `/fk workbench`, `/fk wb`) show or hide the workbench
+- `/fk alt` the old Fieldkit window (for now)
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
@@ -30,6 +32,23 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.4
+
+**New files: restart the game once** (a /reload is not enough).
+
+- New: **Workbench** (anvil button in the title bar, right after FieldKit, or `/fk werkbank`): what to make right now. Three recommendations on top (cheapest skill point, most gold, easiest), a list with item icons and five views: Recommended, Skill up, Gold, Easy and Raw goods. On the right the recipe with every material as an icon (have / need, where it comes from, price) and the buttons "Search in AH", "Open recipe" and "On the list". "All" shows every profession in one list.
+- New: at the auction house the workbench checks the materials you must buy **live**: how many are on offer and what the amount you need really costs. Missing goods turn red and the recipe moves down.
+- New: **Raw goods** in the workbench: herbs, ore, stone, gems, leather, fish and cloth in your bags with their AH value, and whether crafting them pays more than selling.
+- New: "Open recipe" switches the profession window to the right profession first (e.g. Mining open, a Tailoring recipe chosen).
+- New: **Overview** replaces the old window (FieldKit button, minimap button, `/fk`): one badge per profession, always two main and three secondary ones, an empty badge for each one you have not learned. A click on a badge shows what you can learn next for it: learn now, soon (with the exact skill points to the next one), after the next rank, and the next rank with a trainer Arrow.
+- New: **bags open at the mailbox** and close again when you leave it (switch in the setup, on by default). Works with Baganator too.
+- New: Fieldkit learns the names of NPCs the data knows only by number (point at or target them).
+- Changed: the leyline arrow stays on while the long buff runs (it can be charged again at any time) and skips the leyline you just used.
+- Changed: the herb and ore arrow goes away while you are dead or a ghost.
+- Data: recipes updated from ForeverDB.net (build 1.60.1.71346): 217 recipes need different material amounts. Fixes.lua now carries 83 corrections from the game.
+- Fixed: the corrections in Fixes.lua were loaded but never used.
+- Fixed: the price scan read the auction list before it was filled (0 prices, and then no automatic scan for 2 hours). It now waits for the full list, knows the 15 minutes between full scans (also from other addons, the button shows the minutes) and gives up after 60 seconds instead of waiting forever.
 
 ## Version 0.6.3
 

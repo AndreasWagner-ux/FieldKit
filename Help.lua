@@ -41,7 +41,7 @@ ns.HelpSections = {
         },
         rows = {
             { "Minimap-Button", "Linksklick: Fieldkit-Fenster. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charakter. Ziehen: am Rand verschieben." },
-            { "Titelleiste", "Im Berufefenster, von links: FieldKit, Sammelliste an/aus, Berufe aller Charakter, Rezeptbuch, Info (?) und Setup." },
+            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Sammelliste an/aus, Berufe aller Charakter, Rezeptbuch, Info (?) und Setup." },
             { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
         },
         labelW = 120,
@@ -97,6 +97,34 @@ ns.HelpSections = {
             "• Mit [+] kommt ein Rezept samt Menge auf die Einkaufsliste. Sie rechnet aus, was du hast, was fehlt und was es kostet.",
             "• Material mit \"Rezept >\": ein Klick springt zum Rezept, das es herstellt. \"< Zurück\" oben links bringt dich zurück.",
             "• Umschalt + Klick postet ein Rezept im Chat, bei offenem Auktionshaus kommt es in dessen Suche.",
+        },
+    },
+    {
+        order = 62,
+        key = "overview",
+        title = "Übersicht",
+        text = {
+            "Deine Berufe auf einen Blick. Öffnen mit dem FieldKit-Button, Linksklick aufs Minimap-Icon oder /fk. Sie öffnet sich auch mit dem Berufefenster.",
+            "• Seite 1: ein Badge pro Beruf, oben die zwei Hauptberufe, darunter Erste Hilfe, Angeln und Kochkunst. Jedes Badge zeigt Rang, Skill, Balken und eine Zeile: |cffff8040Limit erreicht|r, |cffffff00Limit fast erreicht|r, |cff40ff40Rezepte lernbar|r oder alles in Ordnung.",
+            "• Nicht gelernte Berufe stehen als graues Badge da (z. B. \"Angeln nicht gelernt\"). Bei Nebenberufen setzt \"Lehrer-Arrow\" den Arrow zum nächsten Lehrer.",
+            "• Seite 2 (Klick auf ein Badge): der nächste Rang mit Lehrer-Arrow und was du als Nächstes lernen kannst, aufgeteilt in Jetzt lernbar, Bald lernbar und Nach dem nächsten Rang. Rezepte von Händlern, Drops und Quests klappst du mit einem Klick auf. Klick auf ein Rezept setzt den Arrow, Rechtsklick entfernt ihn.",
+            "• Unten: Werkbank mit diesem Beruf, bei Bergbau und Kräuterkunde der Erz- bzw. Kräuter-Arrow.",
+            "• Das alte Fieldkit-Fenster gibt es vorerst noch mit /fk alt.",
+        },
+    },
+    {
+        order = 65,
+        key = "workbench",
+        title = "Werkbank",
+        text = {
+            "Was du jetzt herstellen solltest. Öffnen mit dem Amboss-Icon in der Titelleiste (gleich nach FieldKit) oder /fk werkbank.",
+            "• Oben drei Empfehlungen, die sich laufend neu berechnen: |cffffd100Billigster Skillpunkt|r, |cffffd100Meistes Gold|r und |cffffd100Am einfachsten|r. Ein Klick zeigt das Rezept rechts.",
+            "• |cffffd100Empfohlen|r: zuerst Skillpunkte, zum Nettopreis (Einkauf minus Gewinn beim Verkauf), danach was Gold bringt. |cffffd100Skillen|r: billigster Punkt zuerst. |cffffd100Gold|r: Gewinn nach 5 % AH-Gebühr. |cffffd100Einfach|r: am wenigsten fehlende Materialien, alles in den Taschen zuerst.",
+            "• Rechts die Materialien als Icons mit \"hast/brauchst\" und woher sie kommen: Taschen, selbst sammeln (kostenlos, AH-Preis grau daneben), Händler oder AH. Klick auf ein Händler-Material setzt den Arrow zum nächsten Händler, Umschalt + Klick sucht es im Auktionshaus.",
+            "• Am Auktionshaus prüft Fieldkit die Materialien, die du kaufen musst, live: wie viele angeboten werden und was die Menge, die du brauchst, wirklich kostet. \"nicht im AH\" ist rot, Rezepte mit fehlender Ware rutschen nach unten.",
+            "• \"Im AH suchen\" legt bei jedem Klick das nächste fehlende Material in die AH-Suche. Rechtsklick auf ein Rezept oder \"Auf die Liste\" setzt es auf die Sammelliste.",
+            "• |cffffd100Alle|r (links neben deinen Berufen): alle Berufe in einer Liste, das Berufs-Icon steht in jeder Zeile.",
+            "• |cffffd100Rohware|r: Kräuter, Erz, Stein, Leder, Fisch und Stoff in deinen Taschen mit AH-Wert. Rechts steht, was Verarbeiten pro Stück bringt und ob Verkaufen oder Verarbeiten mehr lohnt. Orange Wert = Verarbeiten lohnt mehr.",
         },
     },
     {

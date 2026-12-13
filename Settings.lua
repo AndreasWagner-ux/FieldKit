@@ -545,6 +545,8 @@ local function Build()
     local repair = Chk(L.OPT_REPAIR, function() return S().autoRepair ~= false end, function(v) S().autoRepair = v end, L.TIP_REPAIR)
     NotInSA(repair, L.OPT_REPAIR, "repair", function() S().autoRepair = not (S().autoRepair ~= false) end)
     Pair(junk, repair)
+    -- 13 Dec 2026 (Andreas): bags open with the mailbox
+    Pair(Chk(L.OPT_MAILBAGS, function() return S().mailBags ~= false end, function(v) S().mailBags = v end, L.TIP_MAILBAGS, true))
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
     Section(L.SEC_PRICES, function()
@@ -906,3 +908,89 @@ ev:SetScript("OnEvent", function()
     UpdateMinimap()
     pcall(OptionsPanel)
 end)
+
+-- 13 Dec 2026 (Andreas): open the bags with the mailbox (switch in the setup, on by default);
+-- closes them again on leaving, but only if Fieldkit opened them.
+-- Blizzard's bags: opened and closed in the name of the mail window (Blizzard remembers the opener).
+-- Baganator: it ignores CloseAllBags on purpose and replaces ToggleAllBags with its own
+-- toggle, so with Baganator Fieldkit checks its backpack window and toggles that.
+do
+    local opened = false
+    local function Baganator()
+        return _G.Baganator ~= nil and type(ToggleAllBags) == "function"
+    end
+    -- Baganator's backpack windows: "Baganator_SingleViewBackpackViewFrame<group>" and the
+    -- category view; the group name is not fixed, so look them up by name
+    local bagaFrames
+    local function BagaShown()
+        if not bagaFrames then
+            bagaFrames = {}
+            for k, v in pairs(_G) do
+                if type(k) == "string" and k:find("^Baganator_.*BackpackViewFrame") and type(v) == "table" and v.IsShown then
+                    bagaFrames[#bagaFrames + 1] = v
+                end
+            end
+        end
+        -- IsVisible, not IsShown: child frames carry the same name start and count as
+        -- "shown" even while the bag window itself is closed (13 Dec 2026: bags never opened)
+        for _, fr in ipairs(bagaFrames) do
+            if fr.IsVisible and fr:IsVisible() then return true end
+        end
+        return false
+    end
+    local function BlizzOpen()
+        local cb = _G.ContainerFrameCombinedBags
+        if cb and cb:IsShown() then return true end
+        for i = 1, 13 do
+            local c = _G["ContainerFrame" .. i]
+            if c and c:IsShown() then return true end
+        end
+        return false
+    end
+    local function AnyOpen()
+        if Baganator() then return BagaShown() end
+        return BlizzOpen()
+    end
+    local function Open()
+        if AnyOpen() then return end -- already open: leave them as they are
+        if Baganator() then
+            pcall(ToggleAllBags)
+            opened = BagaShown()
+        elseif OpenAllBags then
+            pcall(OpenAllBags, _G.MailFrame)
+            opened = true
+        end
+    end
+    local function Close()
+        if not opened then return end
+        opened = false
+        if Baganator() then
+            if BagaShown() then pcall(ToggleAllBags) end
+            return
+        end
+        if CloseAllBags then
+            pcall(CloseAllBags, _G.MailFrame)
+            if BlizzOpen() then pcall(CloseAllBags) end
+        end
+        if BlizzOpen() and CloseBackpack then pcall(CloseBackpack) end
+    end
+    local hooked = false
+    local mev = CreateFrame("Frame")
+    mev:RegisterEvent("MAIL_SHOW")
+    mev:RegisterEvent("MAIL_CLOSED")
+    mev:SetScript("OnEvent", function(_, event)
+        local db = FieldkitDB and FieldkitDB.settings
+        if event == "MAIL_SHOW" then
+            -- the mail window closing is the surest sign (MAIL_CLOSED does not always come)
+            if not hooked and _G.MailFrame and MailFrame.HookScript then
+                hooked = true
+                MailFrame:HookScript("OnHide", function() C_Timer.After(0, Close) end)
+            end
+            if db and db.mailBags == false then return end
+            -- a moment later, so Baganator's own "open at the mailbox" (if on) goes first
+            C_Timer.After(0.1, Open)
+        else
+            C_Timer.After(0, Close)
+        end
+    end)
+end

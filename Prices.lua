@@ -173,7 +173,8 @@ local function Finish(found)
         s.d[id] = now
         n = n + 1
     end
-    s.t = now
+    -- 13 Dec 2026: an empty result is no scan (else the automatic scan waits 2 hours for nothing)
+    if n > 0 then s.t = now end
     local total = 0
     for _ in pairs(s.p) do total = total + 1 end
     s.n = total
@@ -208,12 +209,39 @@ local function Read(num, info)
 end
 
 local waitList = false
+-- 13 Dec 2026 (Andreas: the button said "Waiting for the auction house" and nothing came):
+-- the server answers a full scan only once every 15 minutes, also when another addon
+-- (Auctionator) or our own automatic scan asked for it. The time of the last request is kept
+-- (also over a reload), a click before that says how long to wait, and a request without an
+-- answer gives up after 30 seconds instead of waiting forever.
+local REPLICATE_GAP = 900
+local function LastReplicate() return S().lastReplicate or 0 end
+local function WaitMinutes()
+    local left = REPLICATE_GAP - (time() - LastReplicate())
+    return left > 0 and math.ceil(left / 60) or nil
+end
+P.WaitMinutes = WaitMinutes
 function P.Scan(quiet)
     if scanning or waitList then return end
     if MODERN then
+        local wait = WaitMinutes()
+        if wait then
+            if not quiet then
+                Print((L().SCAN_WAIT_ALL or "A full scan is possible again in %d minutes."):format(wait))
+            end
+            return
+        end
         waitList = true
         SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
         C_AuctionHouse.ReplicateItems()
+        local asked = time()
+        C_Timer.After(60, function()
+            if waitList and not scanning and LastReplicate() <= asked then
+                waitList = false
+                SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices")
+                Print(L().SCAN_NO_ANSWER or "The auction house did not answer. A full scan works once every 15 minutes; try again later.")
+            end
+        end)
         return
     end
     if not (QueryAuctionItems and CanSendAuctionQuery) then return end
@@ -236,7 +264,7 @@ end
 local function MakeButton(host)
     if button and button:GetParent() == host then return end
     button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-    button:SetSize(170, 20)
+    button:SetSize(210, 20)
     -- like the FieldKit tab on the profession window: above the top right corner
     button:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -30, 0)
     button:SetFrameLevel(host:GetFrameLevel() + 10)
@@ -276,8 +304,12 @@ end
 -- REPLICATE_ITEM_LIST_UPDATE more than once for one full scan. Read only once per request:
 -- a request is Fieldkit's own scan or any other addon calling ReplicateItems (Auctionator).
 local requested = false
+local lastEvent, readSoon = 0, false
 if MODERN and hooksecurefunc then
-    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function() requested = true end)
+    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
+        requested = true
+        S().lastReplicate = time()
+    end)
 end
 
 ev:SetScript("OnEvent", function(_, event)
@@ -285,7 +317,10 @@ ev:SetScript("OnEvent", function(_, event)
         local host = _G.AuctionHouseFrame or _G.AuctionFrame
         if host then MakeButton(host) end
         if not scanning then waitList = false end
-        if not scanning then SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices") end
+        if not scanning then
+            local wait = WaitMinutes()
+            SetButton((L().SCAN_BUTTON or "Fieldkit: scan prices") .. (wait and (" (" .. wait .. " min)") or ""))
+        end
         -- by itself when the AH opens (setting), at most every 2 hours
         local s = Store()
         if S().autoScan and s and (time() - (s.t or 0)) > 7200 then
@@ -297,15 +332,28 @@ ev:SetScript("OnEvent", function(_, event)
         Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" and requested and not scanning
         and (waitList or (S().priceSource or "auto") ~= "auctionator") then
-        requested = false
         -- reading along only when Fieldkit's prices are used at all (not with "Auctionator")
         -- 8 Dec 2026: also when another addon (Auctionator's full scan) asked for it: then
         -- both read the same auctions at the same time and show the same prices
-        waitList = false
-        scanning = true
-        SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
-        local num = C_AuctionHouse.GetNumReplicateItems()
-        Read(num or 0, C_AuctionHouse.GetReplicateItemInfo)
+        -- 13 Dec 2026 (Andreas: the button went back without a scan): the client sends this
+        -- event several times while the list fills, the first time often with 0 auctions.
+        -- So wait until it has been quiet for 2 seconds, and do not read an empty list.
+        lastEvent = GetTime()
+        if readSoon then return end
+        readSoon = true
+        local function Try()
+            if GetTime() - lastEvent < 2 then C_Timer.After(0.5, Try); return end
+            readSoon = false
+            if scanning or not requested then return end
+            local num = C_AuctionHouse.GetNumReplicateItems() or 0
+            if num == 0 then return end -- still empty: the next event brings the list
+            requested = false
+            waitList = false
+            scanning = true
+            SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
+            Read(num, C_AuctionHouse.GetReplicateItemInfo)
+        end
+        C_Timer.After(2, Try)
     end
 end)
 

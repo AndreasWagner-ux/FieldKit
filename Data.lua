@@ -125,6 +125,12 @@ D.SLOTS = {
     INVTYPE_RELIC = { 18 },
 }
 
+-- Names of NPCs the data knows only by number ("NPC 253004"), from the game (13 Dec 2026).
+-- Fieldkit also learns missing names itself when you point at or target such an NPC.
+D.NPC_NAMES = {
+    [253004] = "Iaadaria Bitterwind", -- alchemy trainer, Zephras Isle
+}
+
 -- Recipe difficulty colours (same as the Blizzard window)
 D.DIFF_COLOR = {
     optimal = "ff8040",

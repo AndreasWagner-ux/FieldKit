@@ -27,6 +27,19 @@ ns.Fixes = {
         [6500] = { learn = 125 },
         [21175] = { learn = 200 },
     },
+    engineering = {
+        [3922] = { learn = 30 },
+        [3923] = { learn = 30 },
+        [3924] = { learn = 50 },
+        [3925] = { learn = 50 },
+        [3926] = { learn = 65 },
+        [3929] = { learn = 75 },
+        [3930] = { learn = 75 },
+        [3931] = { learn = 75 },
+        [3977] = { learn = 60 },
+        [7430] = { learn = 50 },
+        [1230656] = { learn = 20 },
+    },
     firstaid = {
         [3276] = { learn = 40 },
         [3277] = { learn = 80 },
@@ -39,6 +52,9 @@ ns.Fixes = {
         [1244433] = { learn = 110 },
         [1259342] = { learn = 90 },
         [1259347] = { learn = 120 },
+    },
+    herbalism = {
+        [1229705] = { learn = 20 },
     },
     leatherworking = {
         [2153] = { learn = 15 },

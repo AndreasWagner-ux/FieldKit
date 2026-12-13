@@ -3857,6 +3857,31 @@ end
 -- listed replaces ForeverDB's value, for learned and not learned recipes alike. Found by the
 -- recipe's name in the game's language. Orange starts there too.
 local function ApplyTrainerSeen()
+    -- 13 Dec 2026: first the corrections every player gets (Fixes.lua, from earlier trainer
+    -- visits); until now they were loaded but never used. The own sightings below come after.
+    for key, list in pairs(ns.Fixes or {}) do
+        local dat = RDP[key]
+        for id, fx in pairs(list) do
+            local e = dat and dat[id]
+            if e then
+                if fx.learn then
+                    e[9] = fx.learn
+                    if not e[5] or e[5] > fx.learn then e[5] = fx.learn end
+                end
+                if fx.y then e[6] = fx.y end
+                if fx.g then e[7] = fx.g end
+                if fx.gr then e[8] = fx.gr end
+                if e[5] and e[6] and e[6] < e[5] then e[6] = e[5] end
+                if e[7] and e[6] and e[7] < e[6] then e[7] = e[6] end
+                if e[8] and e[7] and e[8] < e[7] then e[8] = e[7] end
+            end
+            if fx.learn and TD and TD.profs[key] then
+                for _, r in ipairs(TD.profs[key].recipes or {}) do
+                    if r[1] == id then r[2] = fx.learn; r[10] = nil end
+                end
+            end
+        end
+    end
     local seen = {}
     for _, t in pairs(FieldkitDB and FieldkitDB.trainerSeen or {}) do
         for name, sv in pairs(t.services or {}) do
@@ -3866,7 +3891,10 @@ local function ApplyTrainerSeen()
             end
         end
     end
-    if not next(seen) then return 0 end
+    if not next(seen) then
+        if ns.RecipeList and ns.RecipeList.Invalidate then ns.RecipeList.Invalidate() end
+        return 0
+    end
     local n = 0
     for key, list in pairs(RDP) do
         for id, e in pairs(list) do
@@ -3900,6 +3928,52 @@ local function ApplyTrainerSeen()
 end
 ns.ApplyTrainerSeen = ApplyTrainerSeen
 ns.RecordTrainer = RecordTrainer
+
+-- Trainers and vendors the data knows only as "NPC 253004" (13 Dec 2026, Andreas): names from
+-- Data.lua (D.NPC_NAMES) and the ones Fieldkit learned in the game (FieldkitDB.npcNames) go into
+-- the data at login; pointing at or targeting such an NPC learns its name for every character.
+do
+    local function Unnamed(t) return t and type(t[1]) == "string" and t[1]:find("^NPC %d+$") end
+    local function SetName(id, name)
+        local t = TD and TD.trainers and TD.trainers[id]
+        if Unnamed(t) then t[1] = name end
+        local n = RDN and RDN[id]
+        if Unnamed(n) then n[1] = name end
+    end
+    local function Learn(unit)
+        if not (UnitExists and UnitExists(unit)) or (UnitIsPlayer and UnitIsPlayer(unit)) then return end
+        local guid = UnitGUID and UnitGUID(unit)
+        local id = type(guid) == "string" and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+        if not id then return end
+        local t = TD and TD.trainers and TD.trainers[id]
+        local n = RDN and RDN[id]
+        if not (Unnamed(t) or Unnamed(n)) then return end
+        local name = UnitName(unit)
+        if not name or name == "" or name == UNKNOWNOBJECT then return end
+        FieldkitDB.npcNames = FieldkitDB.npcNames or {}
+        FieldkitDB.npcNames[id] = name
+        SetName(id, name)
+    end
+    local nev = CreateFrame("Frame")
+    nev:RegisterEvent("PLAYER_LOGIN")
+    nev:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+    nev:RegisterEvent("PLAYER_TARGET_CHANGED")
+    nev:RegisterEvent("GOSSIP_SHOW")
+    nev:RegisterEvent("TRAINER_SHOW")
+    nev:RegisterEvent("MERCHANT_SHOW")
+    nev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGIN" then
+            for id, name in pairs(D.NPC_NAMES or {}) do SetName(id, name) end
+            for id, name in pairs(FieldkitDB and FieldkitDB.npcNames or {}) do SetName(id, name) end
+        elseif event == "UPDATE_MOUSEOVER_UNIT" then
+            Learn("mouseover")
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            Learn("target")
+        else
+            Learn("npc")
+        end
+    end)
+end
 
 ------------------------------------------------------------
 -- Docking to the profession window
@@ -3987,6 +4061,8 @@ local function EnsureToggleButton(host)
             return
         end
         if InCombatLockdown() then return end
+        -- 13 Dec 2026: the new overview replaces the old window
+        if ns.Overview then ns.Overview.Toggle(); return end
         if f:IsShown() then f:Hide() else Dock(true) end
     end)
     b:SetScript("OnEnter", function(self)
@@ -4048,6 +4124,13 @@ Dock = function(force)
     end
     if not force and not db.settings.autoOpen then return end
     f.docked = true
+    -- 13 Dec 2026: the overview opens in place of the old window (old one: /fk alt)
+    if ns.Overview and not f.wantOld then
+        if f:IsShown() then f:Hide() end
+        ns.Overview.ShowDocked(host)
+        return
+    end
+    f.wantOld = nil
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", host, "TOPRIGHT", DockOffsetX(host), 0)
     -- as tall as the profession window (8 Dec 2026)
@@ -4063,6 +4146,7 @@ local function Undock()
         if GetBook() and not GetHost() and db.settings.autoOpen then Dock(true); return end
         f.docked = false
         f:Hide()
+        if ns.Overview then ns.Overview.HideDocked() end
     end
 end
 
@@ -4390,7 +4474,11 @@ SlashCmdList.FIELDKIT = function(msg)
         Print("/fk reset  reset the window position")
         Print("/fk x 10  move the docked window 10 pixels further right (negative = left)")
         Print("/fk api  show which profession functions this client has")
+    elseif msg ~= "alt" and ns.Overview then
+        -- 13 Dec 2026: /fk opens the new overview, /fk alt the old window
+        ns.Overview.Toggle()
     else
+        if msg == "alt" then f.wantOld = true end
         if InCombatLockdown() then
             Print("Not available in combat.")
         elseif f:IsShown() then
@@ -4399,6 +4487,7 @@ SlashCmdList.FIELDKIT = function(msg)
             Dock(true)
         else
             ShowStandalone()
+            f.wantOld = nil
         end
     end
 end
@@ -4590,4 +4679,46 @@ ns.FK = {
     LinkID = LinkID,
     PinHint = function() return ns.L and ns.L.PIN_HINT end,
     ListMark = LIST_MARK,
+    -- 13 Dec 2026: for the workbench (Workbench.lua)
+    SkillChance = function(d, rank, kind) return SkillChance(d, rank, kind) end,
+    CalcProfit = function(r) return CalcProfit(r) end,
+    AuctionPrice = AuctionPrice,
+    VendorPrice = VendorPrice,
+    PriceAge = function(id) return PriceAge(id, AuctionAge(id)) end,
+    PricesAvailable = PricesAvailable,
+    Money = function(c) return GoldMoney(c):sub(2) end,
+    Craftable = function(r) return (Craftable(r)) end,
+    OpenWorkbench = function() if ns.Workbench then ns.Workbench.Toggle() end end,
+    -- same place as the docked Fieldkit window: right of the profession window, past its side tabs
+    DockX = function(host) return DockOffsetX(host) end,
+    -- 13 Dec 2026: for the overview window (Overview.lua)
+    OvStats = function(key)
+        local pr = char and char.profs[key]
+        return pr and f.OvStats(key, pr) or {}
+    end,
+    -- the old "Learn" tab for one profession, as its list of lines
+    LearnLinesFor = function(key)
+        if not char then return {} end
+        local sel, srch = f.selected, f.search
+        char.foldProf = char.foldProf or {}
+        local fold = char.foldProf[key]
+        f.selected, f.search, char.foldProf[key] = key, nil, nil
+        f.hidden = f.hidden or 0
+        local ok, lines = pcall(LearnLines)
+        f.selected, f.search, char.foldProf[key] = sel, srch, fold
+        return ok and lines or {}
+    end,
+    -- next rank of a profession: the lines of the old Learn tab (text, then trainers with a way)
+    RankInfo = function(key)
+        local pr = char and char.profs[key]
+        local out = {}
+        if pr and TD then pcall(RankLines, out, key, pr) end
+        return out
+    end,
+    Soon = function() return Soon() end,
+    ToggleLearnFold = function(k)
+        f.openOther = f.openOther or {}
+        f.openOther[k] = not f.openOther[k]
+    end,
+    ClearWaypoint = ClearWaypoint,
 }
