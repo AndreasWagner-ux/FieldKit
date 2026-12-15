@@ -131,6 +131,7 @@ local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 -- 13 Dec 2026: "?" opens the help right at the recipe book
 if ns.HelpButton then ns.HelpButton(f, "book"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
+if ns.HomeButton then ns.HomeButton(f):SetPoint("RIGHT", close, "LEFT", -24, 0) end
 
 local function Tip(w, head, text)
     w:HookScript("OnEnter", function(self)
@@ -361,6 +362,9 @@ for i = 1, NROWS do
             Fill()
         elseif d and d.kind == "mat" and d.maker and Jump then
             Jump(d.maker)
+        elseif d and d.kind == "mat" and d.src == "vendor" and ns.Vendors then
+            -- 14 Dec 2026 (Andreas): arrow to the nearest vendor of the material
+            ns.Vendors.ArrowItem(d.id)
         end
     end)
     row:SetScript("OnEnter", function(self)
@@ -379,6 +383,11 @@ for i = 1, NROWS do
             if d.kind == "mat" and d.maker then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(T("BOOK_TIP_JUMP", "Click: go to the recipe that makes it."), 0.5, 0.75, 1, true)
+            elseif d.kind == "mat" and d.src == "vendor" and ns.Vendors then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+                ns.Vendors.AddNearestLines(GameTooltip, d.id)
+                GameTooltip:AddLine(GetLocale() == "deDE" and "Klick: Pfeil zum nächsten Händler." or "Click: arrow to the nearest vendor.", 0.5, 0.75, 1, true)
             end
             if d.kind == "recipe" or d.kind == "mat" then
                 if ns.AHOpen and ns.AHOpen() then
@@ -518,7 +527,7 @@ Fill = function()
                     row.right:SetText("|cff40ff40" .. T("SK_HAVE", "in your bags") .. "|r")
                 else
                     row.mid:SetText(T("BOOK_BUY_N", "buy %d"):format(d.buy) .. "  "
-                        .. (d.src == "vendor" and T("GOLD_VENDOR", "vendor") or (d.src == "ah" and "AH" or "")))
+                        .. (d.src == "vendor" and (T("GOLD_VENDOR", "vendor") .. (d.maker and "" or " |TInterface\\Minimap\\MiniMap-QuestArrow:14:14|t")) or (d.src == "ah" and "AH" or "")))
                     row.right:SetText(d.price and Coins(d.price * d.buy) or ("|cffff8040" .. T("SK_NOPRICE", "no price") .. "|r"))
                 end
             elseif d.kind == "sum" then

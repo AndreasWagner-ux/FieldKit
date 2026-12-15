@@ -2482,12 +2482,28 @@ local function RankLines(lines, key, pr)
     -- trainers who teach this rank (Classic bands: up to 75 / 150 / 225 skill)
     local band = nextRank[2] - 75
     local fac = Faction()
-    local ids = {}
+    -- 14 Dec 2026 (Andreas): trainers whose highest recipe is unknown (0, often new Forever
+    -- trainers that only teach Apprentice) come only when no known trainer teaches the rank
+    local ids, unknown = {}, {}
     for _, t in ipairs(data.trainers) do
         local info = TD.trainers[t[1]]
-        if info and (info[5] == fac or info[5] == "B") and (t[2] == 0 or t[2] >= band) then
-            ids[#ids + 1] = info[6] and t[1] or -t[1]
+        if info and (info[5] == fac or info[5] == "B") then
+            local id = info[6] and t[1] or -t[1]
+            if t[2] and t[2] >= band and t[2] > 0 then ids[#ids + 1] = id
+            elseif not t[2] or t[2] == 0 then unknown[#unknown + 1] = id end
         end
+    end
+    if #ids == 0 then ids = unknown end
+    -- 14 Dec 2026 (Andreas): better, the trainers ForeverDB lists for this rank (RankData.lua):
+    -- Tel'Athir teaches recipes up to 140 but only Apprentice, Lilyssia Nightbreeze teaches Journeyman
+    local rt = ns.RankTrainers and ns.RankTrainers[key] and ns.RankTrainers[key][nextRank[1]]
+    if rt and #rt > 0 then
+        local mine = {}
+        for _, id in ipairs(rt) do
+            local info = TD.trainers[id]
+            if info and (info[5] == fac or info[5] == "B") then mine[#mine + 1] = info[6] and id or -id end
+        end
+        if #mine > 0 then ids = mine end
     end
     local pick = PickTrainers(ids, 3)
     for _, p in ipairs(pick) do
@@ -2701,6 +2717,9 @@ local function PricesAvailable() return ns.Prices and ns.Prices.Available() end
 local function VendorPrice(id)
     local seen = db and db.vendorSeen and db.vendorSeen[id]
     if seen and seen > 0 then return seen end
+    -- 14 Dec 2026: vendor prices from ForeverDB (Vendors.lua)
+    local vd = ns.Vendors and ns.Vendors.Price and ns.Vendors.Price(id)
+    if vd and vd > 0 then return vd end
     local A = Auctionator and Auctionator.API and Auctionator.API.v1
     if A and A.GetVendorPriceByItemID then
         local ok, p = pcall(A.GetVendorPriceByItemID, "Fieldkit", id)
@@ -4396,6 +4415,25 @@ SlashCmdList.FIELDKIT = function(msg)
         Print(on and "Ore arrow on." or "Ore arrow off.")
     elseif msg == "book" or msg == "buch" then
         if ns.Book then ns.Book.Toggle() end
+    elseif msg == "vendors" or msg == "haendler" or msg == "händler" then
+        if ns.Vendors then ns.Vendors.Toggle() end
+    elseif msg:match("^vendors%s") or msg:match("^haendler%s") or msg:match("^händler%s") then
+        -- 14 Dec 2026: /fk haendler grober faden = the vendor window with that search
+        if ns.Vendors then ns.Vendors.Search(msg:match("^%S+%s+(.+)$")) end
+    elseif msg == "forge" or msg == "schmiede" then
+        if ns.Vendors then ns.Vendors.ArrowStation("forge") end
+    elseif msg == "anvil" or msg == "amboss" then
+        if ns.Vendors then ns.Vendors.ArrowStation("anvil") end
+    elseif msg == "fire" or msg == "feuer" or msg == "kochfeuer" then
+        if ns.Vendors then ns.Vendors.ArrowStation("fire") end
+    elseif msg == "loot" or msg == "beute" then
+        -- 14 Dec 2026: a test line of the loot text
+        if ns.LootText then ns.LootText.Test() end
+    elseif msg == "repair" or msg == "reparatur" then
+        if ns.Vendors then ns.Vendors.ArrowRepair() end
+    elseif msg == "lehrer" or msg == "trainer" or msg == "trainers" then
+        -- 15 Dec 2026: the window with every trainer around you
+        if ns.Teachers then ns.Teachers.Toggle() end
     elseif msg:match("^lehrer") or msg:match("^trainer") then
         -- 11 Dec 2026: /fk lehrer alchemie = Arrow to the nearest trainer of a profession
         if ns.Sources and ns.Sources.TrainerCommand then ns.Sources.TrainerCommand(msg:match("^%S+%s+(.+)$")) end

@@ -23,7 +23,12 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
 - `/fk chars` show or hide "Professions of all characters"
-- `/fk lehrer <profession>` (or `/fk trainer`) arrow to the nearest trainer of that profession, also without the profession
+- `/fk trainer` (or `/fk lehrer`) show or hide the trainer window
+- `/fk trainer <profession>` (or `/fk lehrer`) arrow to the nearest trainer of that profession, also without the profession
+- `/fk vendors` (or `/fk haendler`) show or hide the vendor window, `/fk vendors <text>` with a search for a vendor or an item
+- `/fk repair` (or `/fk reparatur`) arrow to the nearest vendor who repairs
+- `/fk forge`, `/fk anvil`, `/fk fire` (or `/fk schmiede`, `/fk amboss`, `/fk feuer`) arrow to the nearest forge, anvil or cooking fire
+- `/fk loot` (or `/fk beute`) test line of the loot text
 - `/fk rezepte` switch Fieldkit's recipe list in the profession window off and on again
 - `/fk ley reset` bring back all skipped leyline spots
 - `/fk kraut` herb arrow on or off (needs GatherMate2)
@@ -32,6 +37,24 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.5
+
+**New files: restart the game once** (a /reload is not enough).
+
+- New: **vendor window** (bag button in the title bar of the profession window, or `/fk vendors`): 1,103 vendors with what they sell and their prices, nearest first with the distance, for your zone, the area around you or the whole continent. Green = sells something for this character's professions. A click unfolds the goods, a search finds a vendor or an item anywhere. Vendors who repair are marked, with an arrow to the nearest one.
+- New: **trainer window** (spellbook button, or `/fk trainer`): every profession trainer around you with the ranks and recipes they teach, skill and cost. Green = this character can still learn something there, "3 new" = right now. "up to 150" is the rank a trainer really teaches. Filter by profession, search by trainer, profession or recipe, and an arrow to the nearest trainer with something new for you.
+- New: **loot text**: what you get floats up above your character with the count in your bags. Green = for this character's professions, yellow = for another of your characters, grey = the rest (switch in the setup).
+- New: **arrow to the nearest forge, anvil or cooking fire**. When a recipe needs one and none is close, a button on the recipe page shows the distance and sets the arrow.
+- New: **menu on the arrow**: Shift + right-click. Herbs and ore on or off, the nearest repair, trainers, forge, anvil and fire, and all Fieldkit windows. Shift + drag moves the arrow at any time.
+- New: **Fieldkit icon in every window**: closes all Fieldkit windows and brings back the overview. The profession window stays open and goes back to its first tab (not in combat).
+- New: every badge in the overview shows the right trainer for your skill with the distance; a click sets the arrow.
+- New: a small arrow behind vendor materials in the recipe list and the recipe book leads to the nearest vendor, with name, distance and price in the tooltip.
+- Changed: trainers are chosen by the rank they really teach, not by their highest recipe.
+- Changed: the title of the profession window is no longer covered by Fieldkit's buttons.
+- Changed: the German texts say "Lehrer" everywhere.
+- Fixed: "Open recipe" in the workbench did nothing when another profession was open.
+- Data: Fixes.lua now carries 117 corrections from the game, 16 vendors are confirmed to repair or not.
 
 ## Version 0.6.4
 
@@ -232,6 +255,7 @@ A big update: Fieldkit moves into the profession window. **New files: restart th
 ## Data
 
 Trainer recipes, ranks, trainer locations and vendors: Data from ForeverDB.net (https://foreverdb.net).
+Forges, anvils and cooking fires: Classic positions from the CMaNGOS Classic DB (https://github.com/cmangos/classic-db, GPL-3.0), plus the ones you use in the game.
 Herb and ore spots: from GatherMate2 and GatherMate2_Data if you have them installed; Fieldkit itself bundles none.
 
 ## License

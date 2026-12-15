@@ -12,7 +12,7 @@ local OV = {}
 ns.Overview = OV
 
 local W = 560
-local H1, H2 = 420, 600
+local H1, H2 = 468, 600
 local GOLD, GREY, GREEN, ORANGE, YELLOW, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff8040", "|cffffff00", "|cff80c0ff"
 local SECONDARY = { "firstaid", "fishing", "cooking" }
 
@@ -149,12 +149,12 @@ local function Label(text, y)
     return l
 end
 Label(TX("Main professions", "Hauptberufe"), -46)
-Label(TX("Secondary professions", "Nebenberufe"), -206)
+Label(TX("Secondary professions", "Nebenberufe"), -230)
 local hint1 = page1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint1:SetPoint("BOTTOM", 0, 20)
 hint1:SetText(TX("Click a profession: what you can learn next.", "Klick auf einen Beruf: was du als Nächstes lernen kannst."))
 
-local BADGE_H = 136
+local BADGE_H = 160 -- 14 Dec 2026: room for the next trainer
 local function MakeBadge(w)
     local b = CreateFrame("Button", nil, page1, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(w, BADGE_H)
@@ -178,9 +178,32 @@ local function MakeBadge(w)
     b.trainer:SetHeight(20)
     b.trainer:SetPoint("BOTTOM", 0, 10)
     b.trainer:SetScript("OnClick", function(self)
+        -- 14 Dec 2026: cap reached, the trainer of the next rank
+        if self.way then
+            FK().SetWaypoint(self.way)
+            FK().Print(TX("Arrow to %s.", "Arrow zu %s."):format(self.way.name or "?"))
+            return
+        end
         local key = self:GetParent().emptyKey
         if key and ns.Sources and ns.Sources.TrainerCommand then ns.Sources.TrainerCommand(ProfName(key)) end
     end)
+    b.trainer:SetScript("OnEnter", function(self)
+        local w = self.way
+        if not w then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.nextRank and TX("Trainer for the next rank", "Lehrer für den nächsten Rang")
+            or TX("Nearest trainer with recipes for you", "Nächster Lehrer mit Rezepten für dich"), 1, 1, 1)
+        local zone = ""
+        if C_Map and C_Map.GetMapInfo then
+            local ok, info = pcall(C_Map.GetMapInfo, w.map)
+            if ok and info and info.name then zone = info.name end
+        end
+        GameTooltip:AddDoubleLine(w.name or "?", zone, 1, 0.82, 0, 0.8, 0.8, 0.8)
+        if self.dist and self.dist ~= "" then GameTooltip:AddDoubleLine(TX("Distance", "Entfernung"), self.dist, 0.8, 0.8, 0.8, 1, 1, 1) end
+        GameTooltip:AddLine(TX("Click: set the arrow.", "Klick: Pfeil setzen."), 0.5, 0.75, 1, true)
+        GameTooltip:Show()
+    end)
+    b.trainer:SetScript("OnLeave", GameTooltip_Hide)
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     b:GetHighlightTexture():SetAlpha(0.25)
     b:SetScript("OnClick", function(self)
@@ -203,8 +226,49 @@ for i = 1, 2 do
 end
 for i = 1, 3 do
     local b = MakeBadge(SEC_W)
-    b:SetPoint("TOPLEFT", 22 + (i - 1) * (SEC_W + 12), -222)
+    b:SetPoint("TOPLEFT", 22 + (i - 1) * (SEC_W + 12), -246)
     secBadges[i] = b
+end
+
+-- nearest trainer of my faction who still teaches recipes above my skill (known ones first)
+local function CurrentTrainer(key, rank)
+    local TD = ns.TrainerData
+    local data = TD and TD.profs and TD.profs[key]
+    if not (data and ns.Src and ns.Src.PickTrainers) then return nil end
+    local fac = FK().Faction and FK().Faction()
+    -- only trainers who teach your current rank (RankData.lua), if ForeverDB knows them
+    local rankName
+    for _, rk in ipairs(data.ranks or {}) do
+        if rk[2] == (FK().Char().profs[key].max or 0) then rankName = rk[1]; break end
+    end
+    local teach
+    local rt = rankName and ns.RankTrainers and ns.RankTrainers[key] and ns.RankTrainers[key][rankName]
+    if rt and #rt > 0 then
+        teach = {}
+        for _, id in ipairs(rt) do teach[id] = true end
+    end
+    local function Gather(only)
+        local ids, unknown = {}, {}
+        for _, t in ipairs(data.trainers or {}) do
+            local info = TD.trainers[t[1]]
+            if info and (not fac or info[5] == fac or info[5] == "B") and (not only or only[t[1]]) then
+                local id = info[6] and t[1] or -t[1]
+                if t[2] and t[2] > rank then ids[#ids + 1] = id
+                elseif not t[2] or t[2] == 0 then unknown[#unknown + 1] = id end
+            end
+        end
+        if #ids == 0 then ids = unknown end
+        return ids
+    end
+    local ids = Gather(teach)
+    if #ids == 0 and teach then ids = Gather(nil) end
+    if #ids == 0 then return nil end
+    local ok, pick = pcall(ns.Src.PickTrainers, ids, 1)
+    local p = ok and pick and pick[1]
+    if not (p and p.way) then return nil end
+    p.way.prof = ProfName(key)
+    p.way.icon = FK().ProfIcon(key)
+    return p.way
 end
 
 local function FillBadge(b, key)
@@ -222,6 +286,27 @@ local function FillBadge(b, key)
     SetBar(b.barBg, b.bar, max > 0 and rank / max or 0, r, g, bl, b.w - 28)
     b.status:SetText(text)
     b.trainer:Hide()
+    b.trainer.way, b.trainer.dist = nil, nil
+    -- 14 Dec 2026 (Andreas): always the trainer that fits now: cap reached or close = the
+    -- nearest trainer of the next rank, else the nearest one who still teaches recipes above
+    -- your skill
+    do
+        local way, isNext
+        if max > 0 and max < 300 and max - rank <= 10 then
+            for _, l in ipairs(FK().RankInfo(key) or {}) do
+                if type(l) == "table" and l.way then way, isNext = l.way, true; break end
+            end
+        end
+        if not way then way = CurrentTrainer(key, rank) end
+        if way then
+            local d = ns.Src and ns.Src.WayScore and ns.Src.WayScore(way)
+            local dt = (d and ns.Vendors and ns.Vendors.DistText) and ns.Vendors.DistText(d) or ""
+            b.trainer.way, b.trainer.dist, b.trainer.nextRank = way, dt, isNext
+            b.trainer:SetWidth(b.w - 20)
+            b.trainer:SetText((way.name or "?") .. (dt ~= "" and ("  |cffd0d0d0" .. dt .. "|r") or ""))
+            b.trainer:Show()
+        end
+    end
     b:Show()
 end
 -- not learned: grey badge with a hint ("1. main profession not learned", "Fishing not learned")
@@ -236,6 +321,9 @@ local function EmptyBadge(b, text, key)
     b.barBg:Hide(); b.bar:Hide()
     b.status:SetText("")
     -- a secondary one can be learned anywhere: Arrow to its trainer
+    b.trainer.way, b.trainer.dist = nil, nil
+    b.trainer:SetWidth(110)
+    b.trainer:SetText(TX("Trainer Arrow", "Lehrer-Arrow"))
     b.trainer:SetShown(key ~= nil)
     b:Show()
 end
@@ -630,6 +718,12 @@ end)
 
 function OV.Toggle()
     if f:IsShown() then f:Hide(); return end
+    Place()
+    f:Show()
+end
+-- 15 Dec 2026 (Andreas): from the Fieldkit icon in every other window: always page 1, on top
+function OV.Home()
+    if f:IsShown() then f:Hide() end
     Place()
     f:Show()
 end

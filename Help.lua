@@ -40,8 +40,9 @@ ns.HelpSections = {
             "Fieldkit öffnet sich von selbst mit dem nächsten Berufefenster. Diese Elemente brauchst du am häufigsten:",
         },
         rows = {
+            { "Fieldkit-Icon", "In der Titelleiste jedes Fieldkit-Fensters: schließt alle Fieldkit-Fenster, auch die Sammelliste, und bringt dich zurück zur Übersicht. Nur das Berufefenster bleibt offen und springt auf den Tab \"Berufe\" (im Kampf nicht)." },
             { "Minimap-Button", "Linksklick: Fieldkit-Fenster. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charakter. Ziehen: am Rand verschieben." },
-            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Sammelliste an/aus, Berufe aller Charakter, Rezeptbuch, Info (?) und Setup." },
+            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Sammelliste an/aus, Berufe aller Charakter, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
             { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
         },
         labelW = 120,
@@ -70,7 +71,7 @@ ns.HelpSections = {
             "• Gelernte Rezepte in ihren Skillfarben, ungelernte in der Qualitätsfarbe des Gegenstands. Die Zahl rechts ist der Skill, ab dem du das Rezept lernen kannst. \"~\" vor einer Zahl heißt: geschätzt.",
             "• Zeichen vor dem Namen: Stern = auf der Sammelliste, |cff33ff33+|r = macht deinen Charakter stärker, [n] = so oft kannst du es aus deinen Taschen herstellen.",
             "• Suche nach Rezepten oder Zutaten. Filter nach Quelle, Skillpunkten, \"Jetzt herstellbar\", \"Macht mich stärker\" oder \"Neu in Forever\". Mit \"Anwenden\" bestätigen.",
-            "• Bei ungelernten Rezepten zeigen Chips (Trainer, Händler, Beute, Quest, Truhe) die nächste Zone. Linksklick: Fundortliste. Rechtsklick: Wegweiser.",
+            "• Bei ungelernten Rezepten zeigen Chips (Lehrer, Händler, Beute, Quest, Truhe) die nächste Zone. Linksklick: Fundortliste. Rechtsklick: Wegweiser.",
             "• Der Fieldkit-Block zeigt Gewinn, Verkauf nach 5 % AH-Gebühr, Materialkosten, Skillbalken und Skillchance, darunter Händler, Lehrer und die Menge für die Sammelliste.",
             "• \"Kennt: Name\" im Tooltip: dieser Charakter kann das Rezept schon.",
         },
@@ -155,10 +156,39 @@ ns.HelpSections = {
         order = 90,
         title = "Wegweiser, Sammelpfeile und Leylinien",
         text = {
-            "• Fieldkit-Arrow: runder Pfeil mit Entfernung und Tönen. Höher = rechts drehen, tiefer = links drehen, Klick = auf Kurs, Glocke = angekommen. Rechtsklick blendet ihn aus. Bei offenem Setup verschiebbar.",
+            "• Fieldkit-Arrow: runder Pfeil mit Entfernung und Tönen. Höher = rechts drehen, tiefer = links drehen, Klick = auf Kurs, Glocke = angekommen. Rechtsklick blendet ihn aus. Umschalt + Ziehen verschiebt ihn (bei offenem Setup auch ohne Umschalt). Umschalt + Rechtsklick öffnet ein Menü: Kräuter und Erz sammeln (nur mit dem Beruf), Pfeil zum nächsten Reparierer oder Lehrer, Händlerliste, Lehrerliste, Werkbank, Rezeptbuch, Sammelliste, Übersicht, Berufe aller Charakter, Setup.",
+            "• Beute-Text: Was du bekommst, schwebt über deinem Charakter nach oben, mit der Anzahl in den Taschen. Grün = für die Berufe dieses Charakters, gelb = für einen anderen deiner Charaktere, grau = der Rest. Bei offenem Setup verschiebbar. Schalter im Setup unter Wegweiser.",
             "• Kräuter- und Erzpfeil: zum nächsten Kraut oder Erz für deinen Skill. Vorbeigelaufene Punkte werden 2 Minuten übersprungen. Braucht GatherMate2.",
             "• Leylinien und Konvergenzen (Skyborne): High Order zur nächsten Leylinie, Windshaper zur nächsten Konvergenz. Verborgen, solange dein langer Buff noch über 10 Minuten läuft.",
             "• Beim Login und nach dem Tod schaltet Fieldkit Kräuter- und Mineraliensuche sowie Klassen- und Berufslehrer in der Minimap-Verfolgung ein.",
+        },
+    },
+    {
+        order = 95,
+        key = "vendors",
+        title = "Händler",
+        text = {
+            "Das Beutel-Symbol in der Titelleiste des Berufefensters öffnet das Händlerfenster (auch /fk haendler).",
+            "• Zone, Umgebung oder Kontinent: welche Händler die Liste zeigt, der nächste oben, mit Entfernung.",
+            "• Grün: Der Händler verkauft etwas für die Berufe dieses Charakters (Material oder ein Rezept, das er noch nicht kennt). Grau: alle anderen.",
+            "• Klick auf einen Händler klappt seine Waren mit Preisen auf. Der Pfeil rechts oder ein Rechtsklick setzt den Wegweiser.",
+            "• Suche: Händlername oder Gegenstand, z. B. \"Grober Faden\". Sucht überall, der nächste oben.",
+            "• Reparatur-Symbol: Der Händler repariert. Blass = vermutlich (nach dem Titel), voll = beim Besuch gesehen. \"Pfeil zum nächsten Reparierer\" (auch /fk reparatur).",
+            "• In der Rezeptliste steht bei Händler-Materialien ein kleiner Pfeil: Klick setzt den Wegweiser zum nächsten Händler.",
+            "• Schmiede, Amboss, Kochfeuer: Braucht ein Rezept eins davon und keins ist in der Nähe, steht auf der Rezeptseite ein Knopf mit Entfernung, Klick setzt den Pfeil. Auch im Menü am Pfeil (Umschalt + Rechtsklick) und mit /fk schmiede, /fk amboss, /fk feuer. Orte aus Classic-Daten (CMaNGOS); wo du in Forever herstellst, merkt sich Fieldkit den Ort dazu.",
+        },
+    },
+    {
+        order = 97,
+        key = "teachers",
+        title = "Lehrer",
+        text = {
+            "Das Zauberbuch-Icon in der Titelleiste des Berufefensters öffnet das Lehrerfenster (auch /fk lehrer).",
+            "• Zone, Umgebung oder Kontinent: welche Lehrer die Liste zeigt, der nächste oben, mit Entfernung.",
+            "• Grün: Der Lehrer hat etwas, das dieser Charakter in seinen Berufen noch lernen kann. \"3 neu\" = so viel davon geht jetzt gleich.",
+            "• \"bis 150\": der höchste Rang, den der Lehrer wirklich lehrt. Der Titel unter seinem Namen sagt das nicht: Ein Alchimiegeselle lehrt nur bis 75.",
+            "• Klick auf einen Lehrer klappt Ränge und Rezepte mit Skill und Kosten auf. Das Arrow-Icon rechts oder ein Rechtsklick setzt den Arrow.",
+            "• Die Berufe-Icons zeigen nur einen Beruf, \"Meine Berufe\" nur die eigenen. Die Suche findet Lehrer, Berufe und Rezepte, überall.",
         },
     },
     {
@@ -215,6 +245,11 @@ ns.HelpSections = {
             { "/fk liste", "Sammelliste ein oder aus" },
             { "/fk buch", "Rezeptbuch mit Einkaufsliste" },
             { "/fk chars", "Berufe aller Charakter" },
+            { "/fk haendler", "Händlerfenster" },
+            { "/fk reparatur", "Pfeil zum nächsten Händler, der repariert" },
+            { "/fk beute", "Testzeile des Beute-Texts" },
+            { "/fk schmiede, /fk amboss, /fk feuer", "Pfeil zur nächsten Schmiede, zum nächsten Amboss oder Kochfeuer" },
+            { "/fk lehrer", "Lehrerfenster" },
             { "/fk lehrer alchemie", "Pfeil zum nächsten Lehrer eines Berufs (auch ohne den Beruf)" },
             { "/fk rezepte", "Fieldkit-Rezeptliste im Berufefenster aus und wieder ein" },
             { "/fk kraut, /fk erz", "Kräuter- oder Erzpfeil ein oder aus (braucht GatherMate2)" },
@@ -294,6 +329,7 @@ local function MakeWindow()
     x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, 0.4, 0.4) end)
     x:SetScript("OnLeave", function(self) self.t:SetTextColor(1, 1, 1) end)
     x:SetScript("OnClick", function() f:Hide() end)
+    ns.HomeButton(f):SetPoint("RIGHT", x, "LEFT", -4, 0)
 
     -- scroll area (mouse wheel) for when the Abschnitte are taller than the window
     sf = CreateFrame("ScrollFrame", nil, f)
@@ -410,6 +446,119 @@ function ns.ToggleHelp(key)
 end
 
 -- the small "?" in the title bar of a Fieldkit window: opens the help at that window's Abschnitt
+-- 15 Dec 2026 (Andreas): from every window back to the overview: closes every Fieldkit window,
+-- the gathering list too, and opens the overview on its first page. Only the overview and
+-- Blizzard's profession window stay.
+local CLOSE = { "FieldkitBook", "FieldkitWorkbench", "FieldkitChars", "FieldkitCharsMenu", "FieldkitVendors",
+    "FieldkitTeachers", "FieldkitSourceWindow", "FieldkitSettings", "FieldkitInfo", "FieldkitHelp", "FieldkitArrowMenu",
+    "FieldkitFrame" }
+function ns.GoHome()
+    if not (ns.Overview and ns.Overview.Home) then return end
+    for _, n in ipairs(CLOSE) do
+        local w = _G[n]
+        if w and w:IsShown() then w:Hide() end
+    end
+    -- the gathering list: switched off as with its own x
+    local list = _G.FieldkitGatherFrame
+    if list and list:IsShown() and ns.Gather and ns.Gather.Toggle then
+        ns.Gather.Toggle(false)
+        -- its icon in the profession window's title bar goes dim
+        local b = _G.ProfessionsFrame and ProfessionsFrame.FieldkitListButton
+        local fn = b and b:GetScript("OnShow")
+        if fn then pcall(fn, b) end
+    end
+    ns.Overview.Home()
+end
+
+-- Blizzard's profession window goes back to its "Berufe" tab too (15 Dec 2026, Andreas).
+-- If addon code switched the page, the page's big profession buttons would be filled in by an
+-- addon and the game would refuse the next click on them (they cast a spell). So the window is
+-- closed, set to that page while hidden, and opened again by a real click on the game's own
+-- professions button: an invisible secure button lies over our icon while the mouse is on it.
+-- It belongs to UIParent (our windows stay normal windows) and never shows in combat; there the
+-- icon only closes Fieldkit's windows.
+local homeSecure
+local function HomeTip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    local de = GetLocale() == "deDE"
+    GameTooltip:SetText(de and "Übersicht" or "Overview", 1, 1, 1)
+    GameTooltip:AddLine(de and "Schließt alle Fieldkit-Fenster, auch die Sammelliste, und öffnet die Übersicht. Das Berufefenster bleibt offen und springt auf \"Berufe\"."
+        or "Closes every Fieldkit window, the gathering list too, and opens the overview. The profession window stays open and goes back to its first tab.", 1, 0.82, 0, true)
+    GameTooltip:Show()
+end
+local function NeedTab()
+    local PF = _G.ProfessionsFrame
+    return PF and PF:IsShown() and PF.BookPage and PF.CraftingPage and PF.SelectBookPage
+        and not PF.BookPage:IsShown() and _G.ProfessionMicroButton and ProfessionMicroButton:IsEnabled() and HideUIPanel and true or false
+end
+local function CoverHome(b)
+    if InCombatLockdown() or not NeedTab() then return end
+    local o = homeSecure
+    if not o then
+        o = CreateFrame("Button", "FieldkitHomeSecure", UIParent, "SecureActionButtonTemplate")
+        homeSecure = o
+        o:Hide()
+        o:RegisterForClicks("LeftButtonUp")
+        o:SetFrameStrata("FULLSCREEN_DIALOG")
+        o:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        o:SetAttribute("useOnKeyDown", false)
+        o:SetAttribute("type", "click")
+        o:SetAttribute("clickbutton", ProfessionMicroButton)
+        o:SetScript("PreClick", function()
+            local PF = _G.ProfessionsFrame
+            if InCombatLockdown() or not NeedTab() then return end
+            HideUIPanel(PF)
+            PF.BookPage:Show()
+            PF.CraftingPage:Hide()
+            PF.selectedSkillLine = nil -- else the window opens the last profession again
+        end)
+        o:SetScript("PostClick", function(self)
+            local PF = _G.ProfessionsFrame
+            if PF and not PF:IsShown() and not InCombatLockdown() and ShowUIPanel then ShowUIPanel(PF) end
+            -- title, portrait and the marked tab; the page itself is already there
+            if PF and PF.BookPage:IsShown() then pcall(PF.SelectBookPage, PF) end
+            GameTooltip:Hide()
+            ns.GoHome()
+            if not InCombatLockdown() then self:Hide() end
+        end)
+        o:SetScript("OnEnter", HomeTip)
+        o:SetScript("OnLeave", function(self)
+            GameTooltip:Hide()
+            if not InCombatLockdown() then self:Hide() end
+        end)
+        o:SetScript("OnUpdate", function(self)
+            if not InCombatLockdown() and not (self.over and self.over:IsVisible()) then self:Hide() end
+        end)
+        o:RegisterEvent("PLAYER_REGEN_DISABLED")
+        o:SetScript("OnEvent", function(self) self:Hide() end)
+    end
+    local x, y = b:GetCenter()
+    if not x then return end
+    local k = b:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    o.over = b
+    o:ClearAllPoints()
+    o:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, y * k)
+    o:SetSize(b:GetWidth() * k, b:GetHeight() * k)
+    o:Show()
+end
+
+function ns.HomeButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size or 18, size or 18)
+    b:SetNormalTexture("Interface\\AddOns\\Fieldkit\\Fieldkit_logo")
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        ns.GoHome()
+    end)
+    b:SetScript("OnEnter", function(self)
+        HomeTip(self)
+        CoverHome(self)
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    return b
+end
+
 function ns.HelpButton(parent, key, size)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(size or 18, size or 18)

@@ -53,6 +53,7 @@ local function Window(name, w, h, title)
     x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, 0.4, 0.4) end)
     x:SetScript("OnLeave", function(self) self.t:SetTextColor(1, 1, 1) end)
     x:SetScript("OnClick", function() f:Hide() end)
+    if ns.HomeButton then ns.HomeButton(f):SetPoint("RIGHT", x, "LEFT", -4, 0) end
     f:Hide()
     tinsert(UISpecialFrames, name)
     return f
@@ -610,6 +611,13 @@ local function Build()
             end, L.TIP_ARROW),
         Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
             function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
+    -- 14 Dec 2026 (Andreas): loot text above the character
+    Pair(Chk(GetLocale() == "deDE" and "Beute-Text über dem Charakter" or "Loot text above the character",
+        function() return S().lootText ~= false end,
+        function(v) S().lootText = v; if ns.LootText then ns.LootText.SetMovable(win:IsShown()) end end,
+        GetLocale() == "deDE" and "Was du bekommst, schwebt kurz über deinem Charakter nach oben: grün für diesen Charakter, gelb für einen anderen deiner Charaktere, grau der Rest, mit der Anzahl in den Taschen. Solange das Setup offen ist, zeigt ein Rahmen den Startpunkt: ziehen zum Verschieben. Test: /fk beute"
+            or "What you get floats up above your character: green for this character, yellow for another of your characters, grey for the rest, with the count in your bags. While the setup is open a frame shows the start point: drag to move. Test: /fk loot",
+        true))
     local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
     Needs(tt, L.OPT_TOMTOM, TomTomInstalled, L.TOMTOM_MISSING, function() S().tomtom = not (S().tomtom ~= false) end)
     Pair(tt)
@@ -820,9 +828,11 @@ local function Build()
     win:SetScript("OnShow", function()
         ns.SettingsRefresh()
         if ns.Arrow then ns.Arrow.SetMovable(true) end
+        if ns.LootText then ns.LootText.SetMovable(true) end
     end)
     win:SetScript("OnHide", function()
         if ns.Arrow then ns.Arrow.SetMovable(false) end
+        if ns.LootText then ns.LootText.SetMovable(false) end
     end)
 end
 

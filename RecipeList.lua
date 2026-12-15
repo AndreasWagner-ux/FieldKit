@@ -508,7 +508,8 @@ local function AddRecipe(x)
         elseif kind == "gather" then hint = "|cff40ff40" .. TX("own", "selbst") .. "|r"
         elseif kind == "vendor" then hint = "|cffffd100" .. TX("vendor", "Händler") .. "|r"
         else hint = "|cffff8040AH|r" end
-        shown[#shown + 1] = { kind = "mat", id = id, have = FK().BagCount(id), need = need, hint = hint, mine = mine, learn = learn }
+        shown[#shown + 1] = { kind = "mat", id = id, have = FK().BagCount(id), need = need, hint = hint, mine = mine, learn = learn,
+            vend = kind == "vendor" and ns.Vendors ~= nil }
     end
     if x.known then return end
     if e and e[9] then
@@ -591,7 +592,7 @@ Layout = function()
     end
     if #shown == 0 then
         if s.view == "region" then
-            empty:SetText(TX("No new recipes from a trainer or vendor in this zone.", "In dieser Zone gibt es keine neuen Rezepte beim Trainer oder Händler."))
+            empty:SetText(TX("No new recipes from a trainer or vendor in this zone.", "In dieser Zone gibt es keine neuen Rezepte beim Lehrer oder Händler."))
         else
             empty:SetText(TX("No recipe matches the search and filters.", "Kein Rezept passt zu Suche und Filter."))
         end
@@ -612,7 +613,7 @@ local function NumRows() return math.max(1, math.floor((body:GetHeight() or 0) /
 
 local function WayNames(w)
     local t = {}
-    if w.T then t[#t + 1] = TX("Trainer", "Trainer") end
+    if w.T then t[#t + 1] = TX("Trainer", "Lehrer") end
     if w.V then t[#t + 1] = TX("Vendor", "Händler") end
     if w.Q then t[#t + 1] = TX("Quest", "Quest") end
     if w.L then t[#t + 1] = TX("Loot", "Loot") end
@@ -850,6 +851,30 @@ local function GetRow(i)
     end)
     r.star:SetScript("OnLeave", GameTooltip_Hide)
     r.star:Hide()
+    -- 14 Dec 2026 (Andreas): arrow to the nearest vendor of a material, on the material row
+    r.varrow = CreateFrame("Button", nil, r)
+    r.varrow:SetSize(14, 14)
+    r.varrow:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
+    r.varrow.tex = r.varrow:CreateTexture(nil, "ARTWORK")
+    r.varrow.tex:SetAllPoints()
+    r.varrow.tex:SetTexture("Interface\\Minimap\\MiniMap-QuestArrow")
+    r.varrow:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    r.varrow:SetScript("OnClick", function()
+        local d = r.d
+        if d and d.kind == "mat" and ns.Vendors then ns.Vendors.ArrowItem(d.id) end
+    end)
+    r.varrow:SetScript("OnEnter", function(self)
+        local d = r.d
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Fieldkit", 0.56, 0.75, 0.35)
+        if not (d and ns.Vendors and ns.Vendors.AddNearestLines(GameTooltip, d.id)) then
+            GameTooltip:AddLine(TX("No vendor known.", "Kein Händler bekannt."), 0.7, 0.7, 0.7)
+        end
+        GameTooltip:AddLine(TX("Click: arrow to this vendor.", "Klick: Pfeil zu diesem Händler."), 0.5, 0.75, 1, true)
+        GameTooltip:Show()
+    end)
+    r.varrow:SetScript("OnLeave", GameTooltip_Hide)
+    r.varrow:Hide()
     r:SetScript("OnEnter", RowEnter)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", RowClick)
@@ -867,7 +892,7 @@ Fill = function()
         local row = GetRow(i)
         local d = (i <= n) and shown[offset + i] or nil
         row.d = d
-        row.headBg:Hide(); row.headLine:Hide(); row.sel:Hide(); row.chipBg:Hide(); row.icon:Hide(); row.star:Hide()
+        row.headBg:Hide(); row.headLine:Hide(); row.sel:Hide(); row.chipBg:Hide(); row.icon:Hide(); row.star:Hide(); row.varrow:Hide()
         row.left:SetFontObject("GameFontHighlight")
         row.left:ClearAllPoints()
         row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
@@ -905,6 +930,10 @@ Fill = function()
                 row.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(d.id)) or 134400)
                 row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 34, 0)
                 row.left:SetPoint("LEFT", 52, 0)
+                if d.vend then
+                    row.varrow:Show()
+                    row.left:SetPoint("RIGHT", row.varrow, "LEFT", -4, 0)
+                end
                 local name = FK().ItemName(d.id) or ("item " .. d.id)
                 local col = d.have >= d.need and "|cff40ff40" or "|cffff6060"
                 row.left:SetText(col .. d.have .. "/" .. d.need .. "|r  |cffd0d0d0" .. name .. "|r  " .. (d.hint or ""))
@@ -947,7 +976,7 @@ local FILTER_DEFS = {
     { id = "known", l = TX("Learned", "Bekannt") },
     { id = "unknown", l = TX("Not learned", "Unbekannt") },
     { head = TX("Source", "Herkunft") },
-    { id = "srcT", l = TX("Trainer", "Trainer") },
+    { id = "srcT", l = TX("Trainer", "Lehrer") },
     { id = "srcV", l = TX("Vendor", "Händler") },
     { id = "srcQ", l = TX("Quest", "Quest") },
     { id = "srcL", l = TX("Loot (drop, chest)", "Loot (Drop, Truhe)") },
@@ -963,7 +992,7 @@ local VIEW_DEFS = {
     { radio = "view", v = "group", l = TX("By group", "Nach Gruppe") },
     { radio = "view", v = "skill", l = TX("By skill", "Nach Skill") },
     { radio = "view", v = "known", l = TX("Learned / not learned", "Bekannt / Unbekannt") },
-    { radio = "view", v = "region", l = TX("In this zone (trainer, vendor)", "In dieser Region (Trainer, Händler)") },
+    { radio = "view", v = "region", l = TX("In this zone (trainer, vendor)", "In dieser Region (Lehrer, Händler)") },
     { head = TX("Order", "Reihenfolge") },
     { id = "starsFirst", l = TX("Gathering list first", "Sammelliste zuerst") },
 }
@@ -1321,7 +1350,33 @@ local function TitleButtons()
     local chars = CreateFrame("Button", nil, PF)
     chars:SetSize(20, 20)
     chars:SetFrameLevel(level)
-    chars:SetPoint("RIGHT", book, "LEFT", -6, 0)
+    -- 14 Dec 2026 (Andreas): vendors around you, between characters and recipe book
+    local vend = CreateFrame("Button", nil, PF)
+    vend:SetSize(20, 20)
+    vend:SetFrameLevel(level)
+    vend:SetPoint("RIGHT", book, "LEFT", -6, 0)
+    vend:SetNormalTexture("Interface\\GossipFrame\\VendorGossipIcon")
+    vend:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    vend:SetScript("OnClick", function() if ns.Vendors then ns.Vendors.Toggle() end end)
+    TitleTip(vend, TX("Vendors", "Händler"),
+        TX("Vendors around you with what they sell and their prices; search an item. Also /fk haendler.",
+            "Händler in deiner Umgebung mit Waren und Preisen; Gegenstände suchen. Auch /fk haendler."))
+    -- 15 Dec 2026 (Andreas): trainers ("Lehrer") between characters and vendors, with the
+    -- spellbook icon of the game's menu bar
+    local teach = CreateFrame("Button", nil, PF)
+    teach:SetSize(20, 20)
+    teach:SetFrameLevel(level)
+    teach:SetPoint("RIGHT", vend, "LEFT", -6, 0)
+    teach.icon = teach:CreateTexture(nil, "ARTWORK")
+    teach.icon:SetSize(17, 20)
+    teach.icon:SetPoint("CENTER")
+    if ns.Teachers then ns.Teachers.SetIcon(teach.icon) end
+    teach:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    teach:SetScript("OnClick", function() if ns.Teachers then ns.Teachers.Toggle() end end)
+    TitleTip(teach, TX("Trainers", "Lehrer"),
+        TX("Trainers around you with the ranks and recipes they teach. Also /fk trainer.",
+            "Lehrer in deiner Umgebung mit den Rängen und Rezepten, die sie lehren. Auch /fk lehrer."))
+    chars:SetPoint("RIGHT", teach, "LEFT", -6, 0)
     chars:SetNormalTexture("Interface\\Icons\\INV_Misc_GroupNeedMore")
     chars:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     chars:SetScript("OnClick", function() if ns.Chars then ns.Chars.Toggle() end end)
@@ -1391,6 +1446,30 @@ local function TitleButtons()
         plate:SetPoint("LEFT", b, "LEFT", -4, 0)
     end
     PF.FieldkitPlaceToggle()
+    -- 14 Dec 2026 (Andreas): Blizzard's title ("Schmiedekunst") sits in the middle and our
+    -- buttons covered it: it now sits between the round portrait and our plate, centered
+    local function MoveTitle()
+        local tt = (PF.TitleContainer and PF.TitleContainer.TitleText) or PF.TitleText
+            or (PF.GetTitleText and PF:GetTitleText())
+        if not (tt and tt.ClearAllPoints) then return end
+        local box = PF.TitleContainer or PF
+        tt:ClearAllPoints()
+        if PF.TitleContainer then
+            tt:SetPoint("LEFT", box, "LEFT", 62, 0)
+        else
+            tt:SetPoint("TOPLEFT", PF, "TOPLEFT", 62, -5)
+        end
+        -- centered between the portrait and our plate (Andreas)
+        tt:SetJustifyH("CENTER")
+        if tt.SetWordWrap then tt:SetWordWrap(false) end
+        -- as wide as the room up to our plate (a long title is cut off with "...")
+        C_Timer.After(0, function()
+            local l, pl = tt:GetLeft(), plate:GetLeft()
+            if l and pl then tt:SetWidth(math.max(40, pl - l - 8)) end
+        end)
+    end
+    pcall(MoveTitle)
+    PF:HookScript("OnShow", function() pcall(MoveTitle) end)
 end
 local tev = CreateFrame("Frame")
 tev:RegisterEvent("PLAYER_LOGIN")

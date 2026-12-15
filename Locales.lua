@@ -150,7 +150,7 @@ local L = {
     OPT_HERBARROW = "Herb arrow",
     OPT_OREARROW = "Ore arrow",
     OPT_CITIES = "Herb and ore arrow also in cities",
-    TIP_CITIES = "Where your zone has no herbs or ore (a city, for example), the arrow points to the nearest one in another zone of the continent.\n\nOff: no herb or ore arrow there.",
+    TIP_CITIES = "On: in the capitals and wherever your zone has no herbs or ore, the arrow points to the nearest one in another zone of the continent.\n\nOff: in the six capitals gathering pauses; a trainer, vendor or forge you set still shows. It comes back when you leave the city.",
     AUTO_ARROW_ON = "%s learned: the arrow to the nearest spot is on (settings or /fk %s).",
     AUTO_ARROW_NOGM = "%s learned: for the arrow to the nearest spot, install GatherMate2.",
     TIP_OREARROW = "The Fieldkit arrow points to the nearest ore vein you can mine with your skill. With the herb arrow on as well, it takes whichever is nearer. A trainer or vendor you click comes first.\n\nSpots from GatherMate2 and its data package. GatherMate2 must be installed and enabled.\n\nRight-click on the arrow skips a vein. Also: /fk erz",
@@ -343,7 +343,7 @@ if GetLocale() == "deDE" then
     L.OPT_HERBARROW = "Kräuter-Arrow"
     L.OPT_OREARROW = "Erz-Arrow"
     L.OPT_CITIES = "Kräuter- und Erz-Arrow auch in Städten"
-    L.TIP_CITIES = "Wo deine Zone keine Kräuter oder Erze hat (zum Beispiel in einer Stadt), zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: dort kein Kräuter- oder Erz-Arrow."
+    L.TIP_CITIES = "An: in den Hauptstädten und wo deine Zone keine Kräuter oder Erze hat, zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: in den sechs Hauptstädten pausiert das Sammeln; ein Lehrer, Händler oder eine Schmiede, die du setzt, wird trotzdem angezeigt. Beim Verlassen der Stadt geht es weiter."
     L.AUTO_ARROW_ON = "%s gelernt: Der Arrow zum nächsten Fundort ist an (Einstellungen oder /fk %s)."
     L.AUTO_ARROW_NOGM = "%s gelernt: Für den Arrow zum nächsten Fundort installiere GatherMate2."
     L.TIP_OREARROW = "Der Fieldkit-Arrow zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst. Ist auch der Kräuter-Arrow an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein.\n\nRechtsklick auf den Arrow überspringt ein Vorkommen. Auch: /fk erz"
@@ -698,10 +698,10 @@ local FWDE = {
     SK_GATHER = "selbst sammeln", SK_TT_ALLBUY = "Alles gekauft",
     SK_PIECES = "%d Stück", SK_TT_FREE = "Gratis aus den Taschen",
     BOX_NOSKILL = "Keine Skill-Punkte mehr", BOX_SKILL = "Skill-Punkt", BOX_PERPOINT_G = "Pro Punkt (selbst gesammelt)",
-    BOX_PERPOINT = "Pro Punkt", BOX_FROMBAGS = "Aus Taschen", BOX_BTN_V = "Händler", BOX_BTN_T = "Trainer",
+    BOX_PERPOINT = "Pro Punkt", BOX_FROMBAGS = "Aus Taschen", BOX_BTN_V = "Händler", BOX_BTN_T = "Lehrer",
     BOX_BTN_TIP_V = "Händler, die dieses Rezept verkaufen, der nächste zuerst. Klick auf einen setzt den Arrow.",
-    BOX_BTN_TIP_T = "Trainer, die dieses Rezept lehren, der nächste zuerst. Klick auf einen setzt den Arrow.",
-    BOX_BTN_NONE_V = "Kein Händler verkauft dieses Rezept.", BOX_BTN_NONE_T = "Kein Trainer lehrt dieses Rezept.",
+    BOX_BTN_TIP_T = "Lehrer, die dieses Rezept lehren, der nächste zuerst. Klick auf einen setzt den Arrow.",
+    BOX_BTN_NONE_V = "Kein Händler verkauft dieses Rezept.", BOX_BTN_NONE_T = "Kein Lehrer lehrt dieses Rezept.",
     SRC_OTHER_CONT = "anderer Kontinent",
     TIP_TAB_skill = "Was du jetzt herstellst, um deinen Skill zu steigern, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
     OV_HELP = "Deine Berufe mit Skill und Rang. Klick auf einen Beruf: wofür er dir gerade gut ist.",
@@ -735,7 +735,7 @@ local SW = {
 }
 local SWDE = {
     SRC_BTN_T = "Lehrer", SRC_BTN_Q = "Quest", SRC_BTN_V = "Händler", SRC_BTN_D = "Drop",
-    SRC_WIN_T = "Trainer", SRC_WIN_Q = "Quests", SRC_WIN_V = "Händler", SRC_WIN_D = "Drops",
+    SRC_WIN_T = "Lehrer", SRC_WIN_Q = "Quests", SRC_WIN_V = "Händler", SRC_WIN_D = "Drops",
     SRC_LEARNAT_SHORT = "Lernbar ab", SRC_LEARNAT = "Lernbar ab Skill %d", SRC_NOTKNOWN = "Nicht gelernt", SRC_KNOWN = "Gelernt",
     SRC_Q_DONE = "erledigt", SRC_Q_LOG = "im Questlog", SRC_Q_OPEN = "offen", SRC_Q_SUB = "Questbelohnung",
     SRC_Q_ID = "Quest-ID %d", SRC_Q_GIVER = "Questgeber noch nicht in Fieldkits Daten.",

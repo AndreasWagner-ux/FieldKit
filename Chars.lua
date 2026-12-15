@@ -251,6 +251,7 @@ local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 -- 13 Dec 2026: "?" opens the help right at this window
 if ns.HelpButton then ns.HelpButton(f, "chars"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
+if ns.HomeButton then ns.HomeButton(f):SetPoint("RIGHT", close, "LEFT", -24, 0) end
 
 local search = CreateFrame("EditBox", "FieldkitCharsSearch", f, "SearchBoxTemplate")
 search:SetSize(W - 44, 22)

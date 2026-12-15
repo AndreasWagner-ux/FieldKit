@@ -615,6 +615,12 @@ helpBtn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 helpBtn:SetScript("OnLeave", GameTooltip_Hide)
+-- 15 Dec 2026: to the overview. Help.lua loads later, so the button is made at login
+local homeEv = CreateFrame("Frame")
+homeEv:RegisterEvent("PLAYER_LOGIN")
+homeEv:SetScript("OnEvent", function()
+    if ns.HomeButton then ns.HomeButton(bar, 14):SetPoint("RIGHT", helpBtn, "LEFT", -4, 0) end
+end)
 
 -- resize grip bottom right
 local grip = CreateFrame("Button", nil, win)
@@ -1332,6 +1338,14 @@ end
 -- Nearest vendor that sells an item: your own sightings first, then the bundled list
 -- (ns.VendorData, from ForeverDB, if present). Returns a waypoint table or nil.
 function G.NearestVendor(itemID)
+    -- 14 Dec 2026: the vendor window knows every vendor (data plus your visits), normal stock first
+    if ns.Vendors and ns.Vendors.NearestFor then
+        local n = ns.Vendors.NearestFor(itemID)
+        if n then
+            return { map = n.v.map, x = n.v.x, y = n.v.y, name = n.v.name, seen = n.v.seen, npc = n.v.npc, far = n.dist >= 1e6 }
+        end
+        return nil
+    end
     local cands = {}
     for npc, v in pairs(C.DB().vendorNpcs or {}) do
         if v.items and v.items[itemID] and v.map then
@@ -1384,13 +1398,35 @@ local function LearnVendorNpc()
     local map, x, y = PlayerSpot()
     if not map then return end
     db.vendorNpcs = db.vendorNpcs or {}
-    local v = { name = UnitName("npc"), map = map, x = x, y = y, items = {} }
+    local v = { name = UnitName("npc"), map = map, x = x, y = y, items = {}, prices = {}, t = time() }
+    -- 14 Dec 2026 (vendor window): does the vendor repair, which faction, prices per stack
+    if CanMerchantRepair then
+        local okR, can = pcall(CanMerchantRepair)
+        if okR then v.repair = can and true or false end
+    end
+    local fac = UnitFactionGroup and UnitFactionGroup("npc")
+    v.side = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or "B"
     local n = GetMerchantNumItems and GetMerchantNumItems() or 0
     for i = 1, n do
         local id = C.LinkID(GetMerchantItemLink(i))
-        if id then v.items[id] = true end
+        if id then
+            v.items[id] = true
+            local price, quantity
+            if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+                local okI, info = pcall(C_MerchantFrame.GetItemInfo, i)
+                if okI and info then price, quantity = info.price, info.stackCount end
+            end
+            if not price and GetMerchantItemInfo then
+                local _, _, p, q = GetMerchantItemInfo(i)
+                price, quantity = p, q
+            end
+            if price and price > 0 then v.prices[id] = { price, math.max(1, quantity or 1) } end
+        end
     end
-    if type(v.name) == "string" then db.vendorNpcs[npcID] = v end
+    if type(v.name) == "string" then
+        db.vendorNpcs[npcID] = v
+        if ns.Vendors and ns.Vendors.Dirty then ns.Vendors.Dirty() end
+    end
 end
 
 local function LearnVendor()
@@ -1452,6 +1488,10 @@ ev:SetScript("OnEvent", function(_, event)
         UpdateShown()
     elseif event == "MERCHANT_SHOW" then
         pcall(LearnVendor)
+        -- 14 Dec 2026: on a first visit the game loads the items a moment later; read again
+        C_Timer.After(1, function()
+            if MerchantFrame and MerchantFrame:IsShown() then pcall(LearnVendor) end
+        end)
         SoonRefresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if win:IsShown() then SoonRefresh(1) end

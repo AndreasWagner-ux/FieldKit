@@ -272,6 +272,11 @@ local function MakeWin()
         f.CloseButton = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         f.CloseButton:SetPoint("TOPRIGHT", -2, -2)
     end
+    if ns.HomeButton then
+        local home = ns.HomeButton(f, 16)
+        home:SetFrameLevel(f.CloseButton:GetFrameLevel() + 1)
+        home:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0)
+    end
     f.head = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     if not f.TitleText then f.head:SetPoint("TOP", 0, -8) end
     f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

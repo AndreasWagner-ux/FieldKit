@@ -406,6 +406,7 @@ title:SetPoint("TOP", 0, -16)
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 if ns.HelpButton then ns.HelpButton(f, "workbench"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
+if ns.HomeButton then ns.HomeButton(f):SetPoint("RIGHT", close, "LEFT", -24, 0) end
 
 local function Tip(w, head, text, extra)
     w:HookScript("OnEnter", function(self)
@@ -996,8 +997,10 @@ local function UpdateSecure()
         secure:SetAttribute("spell", spell)
         secure:ClearAllPoints()
         secure:SetAllPoints(openBtn)
-        secure:SetFrameStrata(f:GetFrameStrata())
-        secure:SetFrameLevel(openBtn:GetFrameLevel() + 5)
+        -- 14 Dec 2026: one strata above the workbench (HIGH), so window raises can never put
+        -- "Open recipe" on top of it again. It only covers the button and only while switching is needed.
+        secure:SetFrameStrata("DIALOG")
+        secure:SetFrameLevel(50)
         secure.x = x
         secure:Show()
     else
@@ -1226,11 +1229,24 @@ end
 openBtn:SetScript("OnClick", function()
     if not cur then return end
     -- right profession already open (else the secure button above took the click)
-    if NeedSwitch(cur) and not Opener(cur.key) then
-        FK().Print(TX("%s has no profession window.", "%s hat kein Berufefenster."):format(ProfName(cur.key)))
+    if NeedSwitch(cur) then
+        if not Opener(cur.key) then
+            FK().Print(TX("%s has no profession window.", "%s hat kein Berufefenster."):format(ProfName(cur.key)))
+            return
+        end
+        -- 14 Dec 2026: the secure button lay below (window was raised after it was placed).
+        -- Never open the recipe in the wrong profession: lift the secure button and ask for one more click.
+        UpdateSecure()
+        FK().Print(TX("Click \"Open recipe\" again to switch to %s.", "Klicke nochmal auf \"Rezept öffnen\", um auf %s umzuschalten."):format(ProfName(cur.key)))
         return
     end
     OpenNow(cur)
+end)
+-- 14 Dec 2026: the workbench is a toplevel window. Every click into it (e.g. on a recipe row)
+-- raises it and its buttons, and the secure button (a child of UIParent) ended up below
+-- "Open recipe". Lift it again as soon as the mouse comes onto the button.
+openBtn:HookScript("OnEnter", function()
+    if not InCombatLockdown() and not secure:IsShown() then UpdateSecure() end
 end)
 pinBtn:SetScript("OnClick", function()
     if not cur then return end
@@ -1413,6 +1429,10 @@ f:SetScript("OnUpdate", function(_, elapsed)
     if pumpT < 0.25 then return end
     pumpT = 0
     CheckSwitch()
+    -- keep the secure button above "Open recipe" after the window was raised (14 Dec 2026)
+    if not secure:IsShown() and not InCombatLockdown() and cur and f:IsShown() and openBtn:IsVisible() and NeedSwitch(cur) then
+        UpdateSecure()
+    end
     if pending or #queue > 0 then
         local before = pending
         Pump()

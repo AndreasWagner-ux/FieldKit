@@ -161,11 +161,27 @@ local function Decode(coord)
     return x, y
 end
 
+-- the six capitals (14 Dec 2026, Andreas): gathering pauses there unless "also in cities" is on;
+-- a target you set (trainer, vendor, forge) still shows
+local CAPITALS = { [1453] = true, [1455] = true, [1457] = true, [1454] = true, [1456] = true, [1458] = true }
+local function InCapital(map)
+    for _ = 1, 4 do
+        if not map or map == 0 then return false end
+        if CAPITALS[map] then return true end
+        local ok, info = pcall(C_Map.GetMapInfo, map)
+        map = ok and info and info.parentMapID or nil
+        -- stop at zone level: a city's parent is its zone, not a capital
+        if ok and info and info.mapType and info.mapType <= 3 then return false end
+    end
+    return false
+end
+
 local function PickHerb()
     if not (C_Map and C_Map.GetBestMapForUnit) then return end
     if not GM() then herbTarget = nil return end -- herb spots come from GatherMate2 only
     local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
     if not ok or type(map) ~= "number" then return end
+    if not S().gatherCities and InCapital(map) then herbTarget = nil return end
     local pc, px, py = PlayerWorld()
     local m = MapToWorld(map)
     if not (pc and m and m[1] == pc) then herbTarget = nil return end
@@ -294,13 +310,21 @@ local function Make()
     hint:Hide()
 
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self) if movable then self:StartMoving() end end)
+    -- 14 Dec 2026 (Andreas): Shift + drag moves it any time, as the leyline arrow and SquaredAway
+    frame:SetScript("OnDragStart", function(self)
+        if movable or (IsShiftKeyDown() and self:GetAlpha() > 0) then self:StartMoving() end
+    end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         SavePlace()
         Place()
     end)
     frame:SetScript("OnMouseUp", function(_, button)
+        -- 15 Dec 2026 (Andreas): Shift + right-click opens a small menu (was Ctrl + click)
+        if button == "RightButton" and IsShiftKeyDown() then
+            if ns.Arrow.Menu then ns.Arrow.Menu() end
+            return
+        end
         if button ~= "RightButton" then return end
         if not target and herbTarget then
             -- herb: skip this spawn for two minutes, take the next
@@ -326,6 +350,8 @@ local function Make()
         end
         GameTooltip:AddLine(t.herb and (L().ARROW_TIP_HERB or "Right-click: skip this one.")
             or (L().ARROW_TIP or "Right-click: remove."), 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(GetLocale() == "deDE" and "Umschalt + Ziehen: verschieben." or "Shift + drag: move.", 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(GetLocale() == "deDE" and "Umschalt + Rechtsklick: Menü." or "Shift + right-click: menu.", 0.5, 0.75, 1, true)
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -524,6 +550,187 @@ function ns.Arrow.GatherMateOn() return GM() ~= nil end
 
 function ns.Arrow.Refresh()
     if frame then Place() end
+end
+
+------------------------------------------------------------
+-- Menu on the arrow (14 Dec 2026, Andreas): Shift + right-click. Gathering only for the
+-- professions this character has, the nearest repair and trainers, Fieldkit's windows.
+------------------------------------------------------------
+do
+    local DE = GetLocale() == "deDE"
+    local function TX(en, de) return DE and de or en end
+    local CHECK = "Interface\\Buttons\\UI-CheckBox-Check"
+    local menu = CreateFrame("Frame", "FieldkitArrowMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    if menu.SetBackdrop then
+        menu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        menu:SetBackdropColor(0.06, 0.07, 0.09, 0.97)
+        menu:SetBackdropBorderColor(0.22, 0.26, 0.32, 1)
+    end
+    menu:Hide()
+    tinsert(UISpecialFrames, "FieldkitArrowMenu")
+    menu.title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    menu.title:SetPoint("TOPLEFT", 10, -8)
+    menu.title:SetText("|cff8fbf5aFieldkit|r")
+    menu.items, menu.lines = {}, {}
+
+    local function Item(i)
+        local b = menu.items[i]
+        if b then return b end
+        b = CreateFrame("Button", nil, menu)
+        b:SetHeight(20)
+        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        b.check = b:CreateTexture(nil, "ARTWORK")
+        b.check:SetSize(16, 16)
+        b.check:SetPoint("LEFT", 6, 0)
+        b.check:SetTexture(CHECK)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("LEFT", 7, 0)
+        b.t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        b.t:SetPoint("LEFT", 26, 0)
+        b:SetScript("OnClick", function(self)
+            if self.off then return end
+            if not self.stay then menu:Hide() end
+            self.fn()
+            if self.stay and menu:IsShown() then ns.Arrow.Menu(true) end
+        end)
+        menu.items[i] = b
+        return b
+    end
+    local function Line(i)
+        local l = menu.lines[i]
+        if l then return l end
+        l = menu:CreateTexture(nil, "ARTWORK")
+        l:SetHeight(1)
+        l:SetColorTexture(0.22, 0.26, 0.32, 1)
+        menu.lines[i] = l
+        return l
+    end
+
+    local function Win(name) return ns[name] and ns[name].Toggle end
+    local function ProfName(key)
+        local p = ns.Data and ns.Data.PROFS and ns.Data.PROFS[key]
+        local n = p and p.spell and ns.Src and ns.Src.SpellName and ns.Src.SpellName(p.spell)
+        return (n and n ~= "") and n or (p and p.names and (DE and p.names[2] or p.names[1])) or key
+    end
+    local function ProfIcon(key)
+        return ns.Src and ns.Src.ProfIcon and ns.Src.ProfIcon(key) or nil
+    end
+
+    local function Build()
+        local list = {}
+        local gm = GM() ~= nil
+        -- gathering: only what this character can gather
+        local any = false
+        for _, k in ipairs(KINDS) do
+            if ProfSkill(k.prof) then
+                any = true
+                local on = CharSet()[k.setting] == true
+                list[#list + 1] = {
+                    text = (k.prof == "herbalism" and TX("Gather herbs", "Kräuter sammeln") or TX("Gather ore", "Erz sammeln"))
+                        .. (gm and "" or ("  |cff999999" .. TX("(needs GatherMate2)", "(braucht GatherMate2)") .. "|r")),
+                    check = on, off = not gm, stay = true,
+                    fn = function() ns.Arrow.HerbMode(not on, k.setting) end,
+                }
+            end
+        end
+        if any then list[#list + 1] = { line = true } end
+        -- ways: repair and trainers of my professions
+        if ns.Vendors and ns.Vendors.ArrowRepair then
+            list[#list + 1] = { text = TX("Arrow to the nearest repair", "Pfeil zum nächsten Reparierer"), icon = "Interface\\Minimap\\Tracking\\Repair",
+                fn = function() ns.Vendors.ArrowRepair() end }
+        end
+        -- 14 Dec 2026: anvil, forge, cooking fire, only for the professions that need them
+        if ns.Vendors and ns.Vendors.ArrowStation then
+            for _, kind in ipairs(ns.Vendors.STATION_ORDER) do
+                local st = ns.Vendors.STATION[kind]
+                if ns.Vendors.StationWanted(kind) then
+                    list[#list + 1] = { text = st.to, icon = st.icon, fn = function() ns.Vendors.ArrowStation(kind) end }
+                end
+            end
+        end
+        local c = ns.Core.Char and ns.Core.Char()
+        if ns.Sources and ns.Sources.TrainerCommand and c and c.profs then
+            for _, key in ipairs((ns.Data and ns.Data.ORDER) or {}) do
+                if c.profs[key] then
+                    list[#list + 1] = { text = TX("Trainer: ", "Lehrer: ") .. ProfName(key), icon = ProfIcon(key),
+                        fn = function() ns.Sources.TrainerCommand(key) end }
+                end
+            end
+        end
+        list[#list + 1] = { line = true }
+        -- windows
+        local gs = ns.Core.DB and ns.Core.DB().settings
+        if ns.Vendors then list[#list + 1] = { text = TX("Vendors", "Händlerliste"), icon = "Interface\\GossipFrame\\VendorGossipIcon", fn = Win("Vendors") } end
+        if ns.Teachers then list[#list + 1] = { text = TX("Trainers", "Lehrerliste"), icon = ns.Teachers.ICON, fn = Win("Teachers") } end
+        if ns.Workbench then list[#list + 1] = { text = TX("Workbench", "Werkbank"), icon = "Interface\\Icons\\Trade_BlackSmithing", fn = Win("Workbench") } end
+        if ns.Book then list[#list + 1] = { text = TX("Recipe book", "Rezeptbuch"), icon = "Interface\\Icons\\INV_Misc_Book_09", fn = Win("Book") } end
+        if ns.Gather and ns.Gather.Toggle then
+            list[#list + 1] = { text = TX("Gathering list", "Sammelliste"), check = gs and gs.gatherShow and true or false, stay = true,
+                fn = function() ns.Gather.Toggle() end }
+        end
+        if ns.Overview then list[#list + 1] = { text = TX("Overview", "Übersicht"), icon = "Interface\\AddOns\\Fieldkit\\Fieldkit_logo", fn = Win("Overview") } end
+        if ns.Chars then list[#list + 1] = { text = TX("Professions of all characters", "Berufe aller Charakter"), icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", fn = Win("Chars") } end
+        if ns.ToggleSettings then list[#list + 1] = { text = TX("Setup", "Setup"), icon = "Interface\\Buttons\\UI-OptionsButton", fn = function() ns.ToggleSettings() end } end
+        -- remove the target (also a right-click on the arrow)
+        if target then
+            list[#list + 1] = { line = true }
+            list[#list + 1] = { text = TX("Remove the target", "Ziel entfernen"), fn = function()
+                if ns.Core.ClearWaypoint then ns.Core.ClearWaypoint() else ns.Arrow.Clear() end
+            end }
+        end
+        return list
+    end
+
+    -- keep: rebuild in place (after a switch), else open at the cursor
+    function ns.Arrow.Menu(keep)
+        local list = Build()
+        local y, nb, nl = -26, 0, 0
+        local w = 150
+        for _, it in ipairs(list) do
+            if it.line then
+                nl = nl + 1
+                local l = Line(nl)
+                l:ClearAllPoints()
+                l:SetPoint("TOPLEFT", 8, y - 4); l:SetPoint("RIGHT", menu, "RIGHT", -8, 0)
+                l:Show()
+                y = y - 9
+            else
+                nb = nb + 1
+                local b = Item(nb)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", 4, y); b:SetPoint("RIGHT", menu, "RIGHT", -4, 0)
+                b.t:SetText(it.text)
+                b.t:SetTextColor(it.off and 0.5 or 1, it.off and 0.5 or 1, it.off and 0.5 or 1)
+                b.fn, b.off, b.stay = it.fn or function() end, it.off, it.stay
+                b.check:SetShown(it.check == true)
+                b.icon:SetShown(it.check == nil and it.icon ~= nil)
+                if it.icon then b.icon:SetTexture(it.icon) end
+                b:Show()
+                w = math.max(w, b.t:GetStringWidth() + 40)
+                y = y - 20
+            end
+        end
+        for i = nb + 1, #menu.items do menu.items[i]:Hide() end
+        for i = nl + 1, #menu.lines do menu.lines[i]:Hide() end
+        menu:SetSize(w, -y + 6)
+        if not keep then
+            local x, cy = GetCursorPosition()
+            local sc = UIParent:GetEffectiveScale()
+            menu:ClearAllPoints()
+            menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / sc - 4, cy / sc + 4)
+        end
+        menu:Show()
+    end
+    -- a click anywhere else closes it
+    menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+    menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+    menu:SetScript("OnEvent", function(self)
+        C_Timer.After(0, function() if not self:IsMouseOver() then self:Hide() end end)
+    end)
 end
 
 ------------------------------------------------------------
