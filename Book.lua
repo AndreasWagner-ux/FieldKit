@@ -10,8 +10,8 @@ local D = ns.Data
 local B = {}
 ns.Book = B
 
-local W, H = 840, 600
-local LIST_W = 500
+local W, H = 820, 590 -- 15 Dec 2026 (Andreas): as big as the workbench
+local LIST_W = 490
 local ROW_H = 20
 local GOLD, GREY = "|cffffd100", "|cff999999"
 
@@ -387,7 +387,7 @@ for i = 1, NROWS do
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
                 ns.Vendors.AddNearestLines(GameTooltip, d.id)
-                GameTooltip:AddLine(GetLocale() == "deDE" and "Klick: Pfeil zum nächsten Händler." or "Click: arrow to the nearest vendor.", 0.5, 0.75, 1, true)
+                GameTooltip:AddLine(GetLocale() == "deDE" and "Klick: Richtungspfeil zum nächsten Händler." or "Click: arrow to the nearest vendor.", 0.5, 0.75, 1, true)
             end
             if d.kind == "recipe" or d.kind == "mat" then
                 if ns.AHOpen and ns.AHOpen() then
@@ -737,7 +737,7 @@ trainerBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if selProf then
         GameTooltip:SetText((DE and "Lehrer für " or "Trainers for ") .. ProfName(selProf), 1, 1, 1)
-        GameTooltip:AddLine(DE and "Alle Lehrer deiner Fraktion, der nächste zuerst. Ein Klick auf einen Lehrer setzt den Pfeil. Geht auch ohne den Beruf."
+        GameTooltip:AddLine(DE and "Alle Lehrer deiner Fraktion, der nächste zuerst. Ein Klick auf einen Lehrer setzt den Richtungspfeil. Geht auch ohne den Beruf."
             or "Every trainer of your faction, nearest first. Click one to set the Arrow. Works without the profession.", 1, 0.82, 0, true)
     else
         GameTooltip:SetText(DE and "Lehrer" or "Trainers", 1, 1, 1)
@@ -875,6 +875,7 @@ f:SetScript("OnShow", function()
     if search.Instructions then search.Instructions:SetText(T("BOOK_SEARCH", "Search all recipes and materials")) end
     clear:SetText(T("BOOK_CLEAR", "Clear list"))
     local pos = DB().settings.bookPos
+    if ns.Cascade and ns.Cascade(f) then pos = nil end
     if pos then f:ClearAllPoints(); f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) end
     MakeProfButtons()
     UpdateProfButtons()

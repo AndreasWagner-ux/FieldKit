@@ -43,7 +43,7 @@ local L = {
     MAT_TIP_VENDOR = "Sold by vendors.",
     MAT_TIP_PRICE = "Price seen at a vendor: %s",
     MAT_TIP_NEAREST = "Nearest vendor: %s, %s (%.0f, %.0f)",
-    MAT_TIP_ARROW = "Click: arrow to this vendor. Right-click: remove it.",
+    MAT_TIP_ARROW = "Click: arrow to this vendor.",
     MAT_TIP_NO_VENDOR = "No vendor known yet. Fieldkit remembers every vendor you open.",
     NOT_CONFIRMED = "(not confirmed)",
     VENDOR_TITLE = "Vendor",
@@ -240,7 +240,7 @@ if GetLocale() == "deDE" then
     L.MAT_TIP_VENDOR = "Gibt es beim Händler."
     L.MAT_TIP_PRICE = "Preis beim Händler gesehen: %s"
     L.MAT_TIP_NEAREST = "Nächster Händler: %s, %s (%.0f, %.0f)"
-    L.MAT_TIP_ARROW = "Klick: Arrow zu diesem Händler. Rechtsklick: entfernen."
+    L.MAT_TIP_ARROW = "Klick: Richtungspfeil zu diesem Händler."
     L.MAT_TIP_NO_VENDOR = "Noch kein Händler bekannt. Fieldkit merkt sich jeden Händler, den du öffnest."
     L.NOT_CONFIRMED = "(nicht bestätigt)"
     L.VENDOR_TITLE = "Händler"
@@ -274,9 +274,9 @@ if GetLocale() == "deDE" then
     L.GATHER_OFF = "%s ausgeschaltet"
     L.OPT_METERS = "Entfernung in Metern"
     L.OPT_YARDS = "Entfernung in Yards"
-    L.TIP_UNITS = "Wie der Fieldkit-Arrow die Entfernung zeigt: in Metern oder in Yards (der Einheit des Spiels)."
-    L.OPT_ARROWSIZE = "Arrow-Größe"
-    L.TIP_ARROWSIZE = "Größe des Fieldkit-Arrows."
+    L.TIP_UNITS = "Wie der Fieldkit-Richtungspfeil die Entfernung zeigt: in Metern oder in Yards (der Einheit des Spiels)."
+    L.OPT_ARROWSIZE = "Größe des Richtungspfeils"
+    L.TIP_ARROWSIZE = "Größe des Fieldkit-Richtungspfeils."
     L.OPT_AUTO = "Mit dem Berufsfenster öffnen"
     L.TIP_AUTO = "Das Fieldkit-Fenster geht von selbst neben dem Berufsfenster auf und mit ihm wieder zu."
     L.OPT_FK = "FieldKit-Button am Berufsfenster"
@@ -300,14 +300,14 @@ if GetLocale() == "deDE" then
     L.OPT_MATTIP = "Hinweis im Gegenstands-Tooltip"
     L.TIP_MATTIP = "Gegenstands-Tooltips zeigen, wie viel davon die Sammelliste noch braucht."
     L.OPT_TOMTOM = "TomTom-Wegpunkte"
-    L.OPT_ARROW = "Fieldkit-Arrow"
-    L.TIP_ARROW = "Ein Klick auf einen Lehrer oder Händler zeigt Fieldkits eigenen Arrow: das Icon des Ziels mit einem Arrow darum, die Entfernung und den Namen. Verschieben, solange dieses Fenster offen ist.\n\nRechtsklick darauf entfernt ihn."
+    L.OPT_ARROW = "Fieldkit-Richtungspfeil"
+    L.TIP_ARROW = "Ein Klick auf einen Lehrer oder Händler zeigt Fieldkits eigenen Richtungspfeil: das Icon des Ziels mit einem Zeiger darum, die Entfernung und den Namen. Verschieben, solange dieses Fenster offen ist.\n\nRechtsklick darauf entfernt ihn."
     L.OPT_ARROWSOUND = "Töne unterwegs"
     L.TIP_ARROWSOUND = "Ein kurzer Ton, wenn du vom Ziel wegdrehst (höher: nach rechts drehen, tiefer: nach links drehen), ein Klick, wenn du wieder richtig gehst, ein Klang bei der Ankunft."
     L.ARROW_DRAG = "Zum Verschieben ziehen"
     L.ARROW_TIP = "Rechtsklick: entfernen."
     L.ARROW_FAR = "andere Region"
-    L.ARROW_PREVIEW = "Fieldkit-Arrow"
+    L.ARROW_PREVIEW = "Fieldkit-Richtungspfeil"
     L.ARROW_THERE = "Angekommen: %s"
     L.ARROW_TIP_HERB = "Rechtsklick: diese überspringen."
     L.ARROW_ZONE = "Zone: %s"
@@ -340,16 +340,16 @@ if GetLocale() == "deDE" then
     L.GOLD_AFTERCUT_IS = "nach 5 %% AH-Gebühr: %s"
     L.GOLD_STACK = "20er-Stapel (nach Gebühr): %s"
     L.GOLD_NO_AH_TIP = "Kein Preis dafür: Beim letzten Scan war keins im Angebot. Such es im Auktionshaus, um nachzusehen."
-    L.OPT_HERBARROW = "Kräuter-Arrow"
-    L.OPT_OREARROW = "Erz-Arrow"
-    L.OPT_CITIES = "Kräuter- und Erz-Arrow auch in Städten"
-    L.TIP_CITIES = "An: in den Hauptstädten und wo deine Zone keine Kräuter oder Erze hat, zeigt der Arrow zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: in den sechs Hauptstädten pausiert das Sammeln; ein Lehrer, Händler oder eine Schmiede, die du setzt, wird trotzdem angezeigt. Beim Verlassen der Stadt geht es weiter."
-    L.AUTO_ARROW_ON = "%s gelernt: Der Arrow zum nächsten Fundort ist an (Einstellungen oder /fk %s)."
-    L.AUTO_ARROW_NOGM = "%s gelernt: Für den Arrow zum nächsten Fundort installiere GatherMate2."
-    L.TIP_OREARROW = "Der Fieldkit-Arrow zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst. Ist auch der Kräuter-Arrow an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein.\n\nRechtsklick auf den Arrow überspringt ein Vorkommen. Auch: /fk erz"
+    L.OPT_HERBARROW = "Kräuter-Richtungspfeil"
+    L.OPT_OREARROW = "Erz-Richtungspfeil"
+    L.OPT_CITIES = "Kräuter- und Erz-Richtungspfeil auch in Städten"
+    L.TIP_CITIES = "An: in den Hauptstädten und wo deine Zone keine Kräuter oder Erze hat, zeigt der Richtungspfeil zum nächsten Fundort in einer anderen Zone des Kontinents.\n\nAus: in den sechs Hauptstädten pausiert das Sammeln; ein Lehrer, Händler oder eine Schmiede, die du setzt, wird trotzdem angezeigt. Beim Verlassen der Stadt geht es weiter."
+    L.AUTO_ARROW_ON = "%s gelernt: Der Richtungspfeil zum nächsten Fundort ist an (Einstellungen oder /fk %s)."
+    L.AUTO_ARROW_NOGM = "%s gelernt: Für den Richtungspfeil zum nächsten Fundort installiere GatherMate2."
+    L.TIP_OREARROW = "Der Fieldkit-Richtungspfeil zeigt zum nächsten Erzvorkommen, das du mit deinem Skill abbauen kannst. Ist auch der Kräuter-Richtungspfeil an, nimmt er das, was näher ist. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein.\n\nRechtsklick auf den Richtungspfeil überspringt ein Vorkommen. Auch: /fk erz"
     L.GM_MISSING = "braucht GatherMate2, aktiviert"
-    L.TIP_HERBARROW = "Der Fieldkit-Arrow zeigt zum nächsten Kraut, das du mit deinem Skill sammeln kannst. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein, das Datenpaket GatherMate2_Data lädt Fieldkit selbst.\n\nRechtsklick auf den Arrow überspringt ein Kraut. Auch: /fk kraut"
-    L.TIP_TOMTOM = "Ein Klick auf einen Lehrer oder Händler setzt zusätzlich einen TomTom-Wegpunkt mit Name und Titel, für TomToms Markierungen auf Weltkarte und Minimap. Mit eingeschaltetem Fieldkit-Arrow zeigt TomTom keinen zweiten Arrow; ist er aus, zeigt TomToms Arrow den Weg. Geht nur, wenn das Addon TomTom installiert ist."
+    L.TIP_HERBARROW = "Der Fieldkit-Richtungspfeil zeigt zum nächsten Kraut, das du mit deinem Skill sammeln kannst. Ein angeklickter Lehrer oder Händler hat Vorrang.\n\nFundorte aus GatherMate2 und seinem Datenpaket. GatherMate2 muss installiert und aktiviert sein, das Datenpaket GatherMate2_Data lädt Fieldkit selbst.\n\nRechtsklick auf den Richtungspfeil überspringt ein Kraut. Auch: /fk kraut"
+    L.TIP_TOMTOM = "Ein Klick auf einen Lehrer oder Händler setzt zusätzlich einen TomTom-Wegpunkt mit Name und Titel, für TomToms Markierungen auf Weltkarte und Minimap. Mit eingeschaltetem Fieldkit-Richtungspfeil zeigt TomTom keinen zweiten Richtungspfeil; ist er aus, zeigt TomToms Richtungspfeil den Weg. Geht nur, wenn das Addon TomTom installiert ist."
     L.TOMTOM_MISSING = "TomTom nicht installiert"
     L.OPT_SOON = "\"Bald\" schaut voraus"
     L.TIP_SOON = "Wie viele Skillpunkte der Teil \"Soon\" in \"Learn next\" vorausschaut."
@@ -368,7 +368,7 @@ if GetLocale() == "deDE" then
         "|cff80c0ffDas Fieldkit-Fenster|r",
         "Öffnet sich neben dem Berufefenster. Klick auf einen Beruf zeigt \"Nützlich\" dafür, der Berufe-Tab oben die Übersicht.",
         "|cffffd100Übersicht|r: deine Berufe und dein Skill.  |cffffd100Nützlich|r: deine Rezepte, das Beste oben; ein Klick klappt die Materialien auf.",
-        "|cffffd100Lernen|r: was du als Nächstes lernst und wo; die Chips (Lehrer, Händler, Drop, Quest, Truhe) starten den Arrow.",
+        "|cffffd100Lernen|r: was du als Nächstes lernst und wo; die Chips (Lehrer, Händler, Drop, Quest, Truhe) starten den Richtungspfeil.",
         "|cffffd100Skillen|r: was du jetzt für Skill-Punkte herstellst, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
         "|cffffd100Gold|r: Gewinn im Auktionshaus, oder (Filter, Ansicht) der billigste Weg zum Skillen.",
         "Suche und Filter sitzen unter den Reitern. Ein Material mit \"dein Rezept >\" springt zum Rezept, das es herstellt, \"Zurück\" wieder zurück.",
@@ -402,7 +402,7 @@ local W = {
     TIP_SRC = "Where Fieldkit takes auction house prices from. Automatic: Fieldkit's own scan or Auctionator, whichever price is newer.",
     AUX_MISSING = "not installed",
     OPT_AUTOSCAN = "Scan when the auction house opens",
-    TIP_AUTOSCAN = "When you open the auction house, Fieldkit scans by itself (at most every 2 hours; the game allows a full scan every 15 minutes). Handy for a bank character.",
+    TIP_AUTOSCAN = "When you open the auction house, Fieldkit scans by itself (at most every 2 hours; the game allows a full scan every 15 minutes). Handy for a bank character. The scan button at the auction house is locked while this is on.",
     SCAN_STATUS = "Last scan: %s, %d prices (all your characters on this realm and faction)",
     SCAN_NONE = "No Fieldkit scan yet: at the auction house click \"Fieldkit: scan prices\" at the top right.",
     SCAN_BUTTON = "Fieldkit: scan prices", SCAN_RUNNING = "Scanning", SCAN_WAIT = "Waiting for the auction house ...",
@@ -412,6 +412,12 @@ local W = {
     SCAN_NO_ANSWER = "The auction house did not answer. A full scan works once every 15 minutes; try again later.",
     SCAN_TIP = "Reads every auction once and keeps the cheapest price per piece, for all your characters on this realm and faction.",
     SCAN_LAST = "Last scan: %s, %d prices",
+    SCAN_WAIT_SEC = "Waiting for the AH, %d s", SCAN_AGAIN = "Fieldkit: next scan in %d min",
+    SCAN_AUTO_ON = "Auto scan is on", SCAN_AUTO_NEXT = "Auto scan is on, next in %d min",
+    SCAN_AUTO_WAIT = "Auto scan: waiting for the AH, %d s", SCAN_AUTO_RUNNING = "Auto scan:",
+    SCAN_TIP_AUTO = "The automatic scan is on: Fieldkit scans by itself, there is nothing to click. You can switch it off in the setup under \"Prices\".",
+    SCAN_TIP_SLOW = "The game allows a full scan once every 15 minutes. How long the auction house takes to answer is up to the server.",
+    SCAN_NO_ANSWER_AUTO = "The auction house did not answer. Fieldkit tries again by itself in about 15 minutes, or the next time you open it after that.",
     TIP_AH = "Fieldkit: auction", TIP_AH_NOTE = "Fieldkit scan, %s",
     AGE_TODAY = "today", AGE_YESTERDAY = "yesterday", AGE_DAYS = "%d days ago",
     SEC_GENERAL = "General", SEC_GATHERING = "Gathering",
@@ -478,7 +484,7 @@ local WDE = {
     TIP_SRC = "Woher Fieldkit die Auktionshaus-Preise nimmt. Automatisch: Fieldkits eigener Scan oder Auctionator, je nachdem welcher Preis neuer ist.",
     AUX_MISSING = "nicht installiert",
     OPT_AUTOSCAN = "Scannen, wenn das Auktionshaus aufgeht",
-    TIP_AUTOSCAN = "Öffnest du das Auktionshaus, scannt Fieldkit von selbst (höchstens alle 2 Stunden; das Spiel erlaubt einen Komplett-Scan alle 15 Minuten). Praktisch für einen Bankcharakter.",
+    TIP_AUTOSCAN = "Öffnest du das Auktionshaus, scannt Fieldkit von selbst (höchstens alle 2 Stunden; das Spiel erlaubt einen Komplett-Scan alle 15 Minuten). Praktisch für einen Bankcharakter. Der Scan-Button im Auktionshaus ist dann gesperrt.",
     SCAN_STATUS = "Letzter Scan: %s, %d Preise (für alle deine Charaktere auf diesem Realm und dieser Fraktion)",
     SCAN_NONE = "Noch kein Fieldkit-Scan: im Auktionshaus oben rechts auf \"Fieldkit: Preise scannen\" klicken.",
     SCAN_BUTTON = "Fieldkit: Preise scannen", SCAN_RUNNING = "Scanne", SCAN_WAIT = "Warte auf das Auktionshaus ...",
@@ -488,6 +494,12 @@ local WDE = {
     SCAN_NO_ANSWER = "Das Auktionshaus hat nicht geantwortet. Ein Komplett-Scan geht nur alle 15 Minuten, versuch es später noch einmal.",
     SCAN_TIP = "Liest jede Auktion einmal und merkt sich den billigsten Stückpreis, für alle deine Charaktere auf diesem Realm und dieser Fraktion.",
     SCAN_LAST = "Letzter Scan: %s, %d Preise",
+    SCAN_WAIT_SEC = "Warte auf das AH, %d s", SCAN_AGAIN = "Fieldkit: Scan wieder in %d min",
+    SCAN_AUTO_ON = "Autoscan ist an", SCAN_AUTO_NEXT = "Autoscan ist an, nächster in %d min",
+    SCAN_AUTO_WAIT = "Autoscan: warte auf das AH, %d s", SCAN_AUTO_RUNNING = "Autoscan:",
+    SCAN_TIP_AUTO = "Der Autoscan ist eingeschaltet: Fieldkit scannt von selbst, du musst nichts drücken. Ausschalten kannst du ihn im Setup unter \"Preise\".",
+    SCAN_TIP_SLOW = "Das Spiel erlaubt einen Komplett-Scan alle 15 Minuten. Wie lange das Auktionshaus für die Antwort braucht, bestimmt der Server.",
+    SCAN_NO_ANSWER_AUTO = "Das Auktionshaus hat nicht geantwortet. Fieldkit versucht es in etwa 15 Minuten von selbst wieder, oder wenn du es danach das nächste Mal öffnest.",
     TIP_AH = "Fieldkit: Auktion", TIP_AH_NOTE = "Fieldkit-Scan, %s",
     AGE_TODAY = "heute", AGE_YESTERDAY = "gestern", AGE_DAYS = "vor %d Tagen",
     SEC_GENERAL = "Allgemein", SEC_GATHERING = "Sammeln",
@@ -506,7 +518,7 @@ local WDE = {
     USEFUL_NONE = "Noch keine Rezepte bekannt. Lern einen Beruf bei einem Lehrer, dann stehen hier seine Rezepte.",
     MAKE_NOW = "Du kannst jetzt %d herstellen. In deinen Taschen:",
     OPEN_PROF = "Öffne das Fenster %s, um %s herzustellen.",
-    LEARN_HELP = "Zahl = nötiger Skill. |cff40ff40Grün|r: jetzt lernen. |cffffd100Gelb|r: bald. |cffff8040Orange|r: nach dem nächsten Rang. |cff40ff40+|r = macht dich stärker. Die Kästchen zeigen, woher das Rezept kommt: Maus drauf für Details, Klick für den Arrow.",
+    LEARN_HELP = "Zahl = nötiger Skill. |cff40ff40Grün|r: jetzt lernen. |cffffd100Gelb|r: bald. |cffff8040Orange|r: nach dem nächsten Rang. |cff40ff40+|r = macht dich stärker. Die Kästchen zeigen, woher das Rezept kommt: Maus drauf für Details, Klick für den Richtungspfeil.",
     LEARN_OTHER = "Weitere Rezepte (Händler, Drops, Quests): %d", FOLD_OPEN = "(Klick zum Aufklappen)", FOLD_CLOSE = "(Klick zum Zuklappen)",
     LEARN_NOW = "Jetzt lernen", LEARN_SOON = "Bald (nächste %d Skillpunkte)", LEARN_LATER = "Nach dem nächsten Rang",
     LEARN_NOTHING = "In den nächsten %d Skillpunkten nichts Neues: stell weiter Rezepte aus \"Nützlich\" her.",
@@ -516,8 +528,8 @@ local WDE = {
     LEARN_NEXTRANK = "Braucht zuerst den nächsten Rang (deine Grenze ist %d).",
     SKILLUP = "Skill-Punkte",
     TRAINERS = "Lehrer:", MORE = "und %d weitere", NO_TRAINER = "Kein Lehrer für deine Fraktion bekannt.",
-    CLICK_ARROW_TO = "Klick: Arrow zu %s. Rechtsklick: entfernen.",
-    CLICK_ARROW_TRAINER = "Klick: Arrow zu diesem Lehrer. Rechtsklick: entfernen.",
+    CLICK_ARROW_TO = "Klick: Richtungspfeil zu %s. Rechtsklick: entfernen.",
+    CLICK_ARROW_TRAINER = "Klick: Richtungspfeil zu diesem Lehrer. Rechtsklick: entfernen.",
     NOT_CONFIRMED_SHORT = "(nicht bestätigt)",
     RANK_NEXT = "Nächster Rang: %s (Grenze %d)", RANK_READY = ", bereit zum Lernen",
     RANK_NEEDS = "Braucht Skill %d", RANK_LEVEL = "Stufe %d", RANK_YOU = "(du: %d)", OK = "ok",
@@ -525,7 +537,7 @@ local WDE = {
     DATA_MISSING = "Lehrer-Daten fehlen (TrainerData.lua).",
     DATA_LINE = "Daten von ForeverDB.net (https://foreverdb.net) und CMaNGOS, Spielversion %s.",
     CHIP_TRAINER = "Lehrer", CHIP_VENDOR = "Händler", CHIP_DROP = "Drop", CHIP_QUEST = "Quest", CHIP_OBJECT = "Truhe",
-    CHIP_HINT = "Klick: Arrow zum nächsten.",
+    CHIP_HINT = "Klick: Richtungspfeil zum nächsten.",
     SRC_VENDORS = "Verkauft von:", SRC_LIMITED = "begrenzter Vorrat", SRC_UNCONF = "in Forever noch nicht gesehen",
     SRC_DROPS = "Droppt bei:", SRC_WORLD = "Weltdrop: Gegner von Stufe %d bis %d",
     SRC_CHANCE_UNKNOWN = "Chance unbekannt", SRC_LEVEL = "Stufe %s",
@@ -631,7 +643,7 @@ local FW = {
     GOLD_SKILL_HEAD = "Cost of one skill point: materials divided by the chance. Own gathered materials cost nothing.",
     TT_CHANCE = "Chance for a skill point", TT_MATCOST = "Materials per craft", TT_PERPOINT = "Per skill point",
     SEC_SKY = "Skyborne", OPT_LEY = "Leyline / convergence arrow",
-    TIP_LEY = "Round arrow with your racial's icon to the nearest leyline (High Order) or elemental convergence (Windshaper), recently seen ones first.\n\nNeeds the addon Skyborne Leyline & Convergence Marker, enabled for this character.\n\nStays out of the way while your long buff has more than 10 minutes left.\n\nShift + drag moves it.\n\nWhile it is on in Squared Away it stays off here.",
+    TIP_LEY = "Round arrow with your racial's icon to the nearest leyline (High Order) or elemental convergence (Windshaper), recently seen ones first.\n\nNeeds the addon Skyborne Leyline & Convergence Marker, enabled for this character.\n\nIt stays on while your long buff runs: you can charge it again at any time.\n\nLeft-click casts your racial. Shift + drag moves it.\n\nWhile it is on in Squared Away it stays off here.",
     LEY_MISSING = "leyline addon missing", IN_SA = "on in Squared Away",
     MSG_IN_SA = "This is on in Squared Away. Switch it off there to use it in Fieldkit.",
 }
@@ -678,7 +690,7 @@ local FWDE = {
     BOOK_MAKES = "ergibt %d", BOOK_MATS = "Material", BOOK_SELLS = "Verkauf", BOOK_CART = "Einkaufsliste",
     BOOK_CART_EMPTY = "Leer. Klick links auf + vor einem Rezept.", BOOK_TOBUY = "Material", BOOK_HAVE_NEED = "hast / brauchst",
     BOOK_COST = "zu kaufen", BOOK_TOTAL = "Gesamt zu kaufen:", BOOK_ALL = "Alle", BOOK_ALL_TIP = "Alle Berufe",
-    CHIP_CLICK = "Klick: der Arrow zeigt den Weg.",
+    CHIP_CLICK = "Klick: der Richtungspfeil zeigt den Weg.",
     BOOK_SHARE = "Im Chat posten:", BOOK_CH_GENERAL = "Allgemeiner Chat", BOOK_CH_PARTY = "Gruppe", BOOK_CH_GUILD = "Gilde", BOOK_TIP_SHARE = "Umschalt + Klick: im Chat posten.",
     BOOK_QTY = "Herstellen", BOOK_ONLIST = "auf der Einkaufsliste", BOOK_QTY_HINT = "+ setzt es auf die Einkaufsliste", BOOK_BUY_N = "%d kaufen", BOOK_TOBUY_SUM = "Zu kaufen",
     TIP_JUNK = "Verkauft beim Händler von selbst alle grauen Gegenstände aus deinen Taschen.\n\nEine Zeile im Chat sagt, was es gebracht hat.",
@@ -699,8 +711,8 @@ local FWDE = {
     SK_PIECES = "%d Stück", SK_TT_FREE = "Gratis aus den Taschen",
     BOX_NOSKILL = "Keine Skill-Punkte mehr", BOX_SKILL = "Skill-Punkt", BOX_PERPOINT_G = "Pro Punkt (selbst gesammelt)",
     BOX_PERPOINT = "Pro Punkt", BOX_FROMBAGS = "Aus Taschen", BOX_BTN_V = "Händler", BOX_BTN_T = "Lehrer",
-    BOX_BTN_TIP_V = "Händler, die dieses Rezept verkaufen, der nächste zuerst. Klick auf einen setzt den Arrow.",
-    BOX_BTN_TIP_T = "Lehrer, die dieses Rezept lehren, der nächste zuerst. Klick auf einen setzt den Arrow.",
+    BOX_BTN_TIP_V = "Händler, die dieses Rezept verkaufen, der nächste zuerst. Klick auf einen setzt den Richtungspfeil.",
+    BOX_BTN_TIP_T = "Lehrer, die dieses Rezept lehren, der nächste zuerst. Klick auf einen setzt den Richtungspfeil.",
     BOX_BTN_NONE_V = "Kein Händler verkauft dieses Rezept.", BOX_BTN_NONE_T = "Kein Lehrer lehrt dieses Rezept.",
     SRC_OTHER_CONT = "anderer Kontinent",
     TIP_TAB_skill = "Was du jetzt herstellst, um deinen Skill zu steigern, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
@@ -713,8 +725,8 @@ local FWDE = {
     LEARN_KNOWN = "Schon gelernt: %d", LEARN_KNOWN_TIP = "Dieses Rezept kannst du. Klick: im Berufefenster öffnen.",
     GOLD_SKILL_HEAD = "Kosten für einen Skill-Punkt: Material geteilt durch die Chance. Selbst Gesammeltes kostet nichts.",
     TT_CHANCE = "Chance auf einen Skill-Punkt", TT_MATCOST = "Material pro Herstellung", TT_PERPOINT = "Pro Skill-Punkt",
-    SEC_SKY = "Skyborne", OPT_LEY = "Leylinien-/Konvergenz-Pfeil",
-    TIP_LEY = "Runder Pfeil mit dem Icon deiner Volksfähigkeit zur nächsten Leylinie (Hohe Ordnung) oder Elementar-Konvergenz (Windshaper), kürzlich gesehene zuerst.\n\nBraucht das Addon Skyborne Leyline & Convergence Marker, für diesen Charakter aktiv.\n\nSolange dein langer Buff noch mehr als 10 Minuten läuft, ist er ausgeblendet.\n\nUmschalt + Ziehen verschiebt ihn.\n\nIst er in Squared Away eingeschaltet, bleibt er hier aus.",
+    SEC_SKY = "Skyborne", OPT_LEY = "Leylinien-/Konvergenz-Richtungspfeil",
+    TIP_LEY = "Runder Richtungspfeil mit dem Icon deiner Volksfähigkeit zur nächsten Leylinie (Hohe Ordnung) oder Elementar-Konvergenz (Windshaper), kürzlich gesehene zuerst.\n\nBraucht das Addon Skyborne Leyline & Convergence Marker, für diesen Charakter aktiv.\n\nEr bleibt an, auch während dein langer Buff noch läuft: Du kannst ihn jederzeit wieder aufladen.\n\nLinksklick wirkt deine Volksfähigkeit. Umschalt + Ziehen verschiebt ihn.\n\nIst er in Squared Away eingeschaltet, bleibt er hier aus.",
     LEY_MISSING = "Leyline-Addon fehlt", IN_SA = "in Squared Away an",
     MSG_IN_SA = "Das ist in Squared Away eingeschaltet. Schalte es dort aus, um es in Fieldkit zu nutzen.",
 }
@@ -739,8 +751,8 @@ local SWDE = {
     SRC_LEARNAT_SHORT = "Lernbar ab", SRC_LEARNAT = "Lernbar ab Skill %d", SRC_NOTKNOWN = "Nicht gelernt", SRC_KNOWN = "Gelernt",
     SRC_Q_DONE = "erledigt", SRC_Q_LOG = "im Questlog", SRC_Q_OPEN = "offen", SRC_Q_SUB = "Questbelohnung",
     SRC_Q_ID = "Quest-ID %d", SRC_Q_GIVER = "Questgeber noch nicht in Fieldkits Daten.",
-    SRC_WORLDHEAD = "Weltdrop", SRC_ROW_HINT = "Klick: Arrow hierher. Rechtsklick: Arrow entfernen.",
-    SRC_BTN_HINT = "Klick: Liste öffnen.", SRC_CHIP_HINT = "Klick: Liste öffnen.", SRC_BTN_HINT2 = "Rechtsklick: Arrow zum nächsten.",
+    SRC_WORLDHEAD = "Weltdrop", SRC_ROW_HINT = "Klick: Richtungspfeil hierher. Rechtsklick: Richtungspfeil entfernen.",
+    SRC_BTN_HINT = "Klick: Liste öffnen.", SRC_CHIP_HINT = "Klick: Liste öffnen.", SRC_BTN_HINT2 = "Rechtsklick: Richtungspfeil zum nächsten.",
 }
 for k, v in pairs(SW) do L[k] = v end
 if GetLocale() == "deDE" then

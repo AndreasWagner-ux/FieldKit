@@ -9,7 +9,7 @@
 -- Leylines come and go at fixed spots (no addon can see which are up), so: recently seen ones first,
 -- an empty one is skipped for 30 minutes, and so is one you just used. The arrow stays on while the
 -- long buff runs (13 Dec 2026: it can be charged again at any time).
--- Shift + drag moves the arrow, right-click skips the leyline for ten minutes.
+-- Left-click casts the racial, Shift + drag moves the arrow, right-click skips the leyline for ten minutes.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -28,10 +28,11 @@ local DE = GetLocale() == "deDE" and {
     ["Not seen lately"] = "In letzter Zeit nicht gesehen",
     ["Right-click: skip this one for 10 minutes."] = "Rechtsklick: diesen 10 Minuten überspringen.",
     ["Shift + right-click: not there, never again."] = "Umschalt + Rechtsklick: nicht da, nie wieder zeigen.",
+    ["Click: cast %s."] = "Klick: %s wirken.",
     ["Shift + drag: move."] = "Umschalt + Ziehen: verschieben.",
-    ["The leyline arrow needs the addon Skyborne Leyline & Convergence Marker, enabled for this character."] = "Der Leylinien-Pfeil braucht das Addon Skyborne Leyline & Convergence Marker, für diesen Charakter aktiv.",
-    ["The leyline arrow is on in Squared Away. Switch it off there to use it in Fieldkit."] = "Der Leylinien-Pfeil ist in Squared Away eingeschaltet. Schalte ihn dort aus, um ihn in Fieldkit zu nutzen.",
-    ["Leyline arrow"] = "Leylinien-Pfeil", ["Elemental Convergence arrow"] = "Konvergenz-Pfeil",
+    ["The leyline arrow needs the addon Skyborne Leyline & Convergence Marker, enabled for this character."] = "Der Leylinien-Richtungspfeil braucht das Addon Skyborne Leyline & Convergence Marker, für diesen Charakter aktiv.",
+    ["The leyline arrow is on in Squared Away. Switch it off there to use it in Fieldkit."] = "Der Leylinien-Richtungspfeil ist in Squared Away eingeschaltet. Schalte ihn dort aus, um ihn in Fieldkit zu nutzen.",
+    ["Leyline arrow"] = "Leylinien-Richtungspfeil", ["Elemental Convergence arrow"] = "Konvergenz-Richtungspfeil",
     ["Attuned: %d min"] = "Eingestimmt: %d Min.", ["Charged: %d min"] = "Aufgeladen: %d Min.",
 } or {}
 local L = setmetatable({}, { __index = function(_, k) return DE[k] or k end })
@@ -256,6 +257,60 @@ local function Place()
     frame:SetPoint("TOP", UIParent, "TOP", c.leyX or 120, c.leyY or -150)
 end
 
+-- 15 Dec 2026 (Andreas): left-click on the arrow casts the racial. Only a secure button may cast,
+-- so an invisible one lies over the arrow. It belongs to UIParent and is placed by coordinates
+-- (the arrow stays a normal frame that may hide in a fight); the game locks its place in combat.
+local castBtn, SyncCast
+local function RacialName()
+    local id = Kind().spell
+    local n
+    if C_Spell and C_Spell.GetSpellName then n = C_Spell.GetSpellName(id)
+    elseif GetSpellInfo then n = GetSpellInfo(id) end
+    if n and not Secret(n) and n ~= "" then return n end
+end
+SyncCast = function()
+    if InCombatLockdown() or frame.moving then return end
+    local x, y = frame:GetCenter()
+    local spell = RacialName()
+    if not (frame:IsShown() and x and spell) then
+        if castBtn then castBtn:Hide() end
+        return
+    end
+    local b = castBtn
+    if not b then
+        b = CreateFrame("Button", "FieldkitLeyCast", UIParent, "SecureActionButtonTemplate")
+        castBtn = b
+        b:SetSize(frame:GetWidth(), frame:GetHeight())
+        b:SetFrameStrata(frame:GetFrameStrata())
+        b:SetFrameLevel(frame:GetFrameLevel() + 5)
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        b:RegisterForDrag("LeftButton")
+        b:SetAttribute("type1", "spell")
+        b:SetAttribute("unit1", "player")
+        b:SetAttribute("shift-type1", "none") -- Shift + drag moves the arrow
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        hl:SetBlendMode("ADD")
+        hl:SetSize(48, 48)
+        hl:SetPoint("CENTER", b, "TOP", 0, -32)
+        -- everything else goes on to the arrow: tooltip, right-click, moving
+        for _, s in ipairs({ "OnEnter", "OnLeave", "OnMouseUp", "OnDragStart", "OnDragStop" }) do
+            b:HookScript(s, function(_, ...)
+                local h = frame:GetScript(s)
+                if h then h(frame, ...) end
+                if s == "OnDragStop" then SyncCast() end
+            end)
+        end
+    end
+    if b.spell ~= spell then b.spell = spell; b:SetAttribute("spell1", spell) end
+    if b.x ~= x or b.y ~= y then
+        b.x, b.y = x, y
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+    end
+    b:Show()
+end
+
 local Update
 local function Make()
     frame = CreateFrame("Frame", "FieldkitLeyArrow", UIParent)
@@ -289,9 +344,13 @@ local function Make()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
+    frame:SetScript("OnDragStart", function(self)
+        if IsShiftKeyDown() and not InCombatLockdown() then self.moving = true; self:StartMoving() end
+    end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        if not self.moving then return end
+        self.moving = nil
         local x, top = self:GetCenter(), self:GetTop()
         local mid, st = UIParent:GetCenter(), UIParent:GetTop()
         if x and top then Char().leyX, Char().leyY = floor(x - mid + 0.5), floor(top - st + 0.5) end
@@ -333,6 +392,8 @@ local function Make()
         GameTooltip:AddLine((L["%d locations known"]):format(#nodes), 0.6, 0.6, 0.6)
         GameTooltip:AddLine(L["Locations: Skyborne Leyline & Convergence Marker by tr0tsky."], 0.6, 0.6, 0.6, true)
         GameTooltip:AddLine(" ")
+        local spell = RacialName()
+        if spell then GameTooltip:AddLine((L["Click: cast %s."]):format(spell), 0.3, 1, 0.3) end
         GameTooltip:AddLine(L["Right-click: skip this one for 10 minutes."], 0.5, 0.75, 1)
         GameTooltip:AddLine(L["Shift + right-click: not there, never again."], 0.5, 0.75, 1)
         GameTooltip:AddLine(L["Shift + drag: move."], 0.5, 0.75, 1)
@@ -347,6 +408,7 @@ local function Make()
         Update()
     end)
     Place()
+    C_Timer.NewTicker(0.5, SyncCast)
 end
 
 -- nearest known leyline on this continent: one seen lately counts as half as far,

@@ -640,7 +640,7 @@ do
         if any then list[#list + 1] = { line = true } end
         -- ways: repair and trainers of my professions
         if ns.Vendors and ns.Vendors.ArrowRepair then
-            list[#list + 1] = { text = TX("Arrow to the nearest repair", "Pfeil zum nächsten Reparierer"), icon = "Interface\\Minimap\\Tracking\\Repair",
+            list[#list + 1] = { text = TX("Arrow to the nearest repair", "Richtungspfeil zum nächsten Reparierer"), icon = "Interface\\Minimap\\Tracking\\Repair",
                 fn = function() ns.Vendors.ArrowRepair() end }
         end
         -- 14 Dec 2026: anvil, forge, cooking fire, only for the professions that need them

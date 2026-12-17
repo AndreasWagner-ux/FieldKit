@@ -879,7 +879,7 @@ for i = 1, 8 do
             if age then GameTooltip:AddLine(age, 0.6, 0.6, 0.6) end
         end
         if m.src == "vendor" then
-            GameTooltip:AddLine(TX("Click: Arrow to the nearest vendor.", "Klick: Arrow zum nächsten Händler."), 0.5, 0.75, 1, true)
+            GameTooltip:AddLine(TX("Click: Arrow to the nearest vendor.", "Klick: Richtungspfeil zum nächsten Händler."), 0.5, 0.75, 1, true)
         end
         GameTooltip:AddLine(TX("Shift + click: search at the auction house (or link in chat).",
             "Umschalt + Klick: im Auktionshaus suchen (oder Link in den Chat)."), 0.5, 0.75, 1, true)
@@ -907,7 +907,7 @@ for i = 1, 8 do
             if way then
                 FK().SetWaypoint({ map = way.map, x = way.x, y = way.y, name = way.name,
                     title = (ns.L and ns.L.VENDOR_TITLE) or TX("Vendor", "Händler"), icon = ItemIcon(m.id) })
-                FK().Print(TX("Arrow to %s (%s).", "Arrow zu %s (%s)."):format(way.name or "?", m.name))
+                FK().Print(TX("Arrow to %s (%s).", "Richtungspfeil zu %s (%s)."):format(way.name or "?", m.name))
             else
                 FK().Print(TX("No vendor known for %s.", "Kein Händler für %s bekannt."):format(m.name))
             end
@@ -988,10 +988,13 @@ local function Opener(key)
     if not id then return nil end
     return FK().SpellName(id) or id
 end
+-- 15 Dec 2026: another Fieldkit window over "Open recipe": no secure button there, its clicks
+-- belong to that window
+local function Covered() return ns.Covered and ns.Covered(f, openBtn) or false end
 local function UpdateSecure()
     if InCombatLockdown() then return end
     local x = cur
-    local spell = x and f:IsShown() and openBtn:IsVisible() and NeedSwitch(x) and Opener(x.key)
+    local spell = x and f:IsShown() and openBtn:IsVisible() and not Covered() and NeedSwitch(x) and Opener(x.key)
     if spell then
         secure:SetAttribute("type", "spell")
         secure:SetAttribute("spell", spell)
@@ -1430,8 +1433,12 @@ f:SetScript("OnUpdate", function(_, elapsed)
     pumpT = 0
     CheckSwitch()
     -- keep the secure button above "Open recipe" after the window was raised (14 Dec 2026)
-    if not secure:IsShown() and not InCombatLockdown() and cur and f:IsShown() and openBtn:IsVisible() and NeedSwitch(cur) then
-        UpdateSecure()
+    if not InCombatLockdown() then
+        if secure:IsShown() then
+            if Covered() then UpdateSecure() end
+        elseif cur and openBtn:IsVisible() and not Covered() and NeedSwitch(cur) then
+            UpdateSecure()
+        end
     end
     if pending or #queue > 0 then
         local before = pending
@@ -1507,12 +1514,15 @@ f:SetScript("OnShow", function()
     -- 13 Dec 2026 (Andreas): anchored top left at the profession window, exactly like the
     -- Fieldkit window, so the profession tabs on its right side stay free
     local PF = _G.ProfessionsFrame
-    f:ClearAllPoints()
-    if PF and PF:IsShown() then
+    if ns.Cascade and ns.Cascade(f) then
+        f.docked = false -- 15 Dec 2026: below the title bar of the window under it
+    elseif PF and PF:IsShown() then
+        f:ClearAllPoints()
         f.docked = true
         local ok, dx = pcall(FK().DockX, PF)
         f:SetPoint("TOPLEFT", PF, "TOPRIGHT", ok and dx or 0, 0)
     else
+        f:ClearAllPoints()
         f.docked = false
         local pos = S().wbPos
         if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("CENTER") end

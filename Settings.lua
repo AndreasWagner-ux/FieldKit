@@ -825,12 +825,18 @@ local function Build()
     bottom:SetWidth(COL_W * 2 + 14)
     bottomBar = bottom
 
-    win:SetScript("OnShow", function()
+    win:SetScript("OnShow", function(self)
+        -- 15 Dec 2026 (Andreas): always centered and modal, above every Fieldkit window
+        self:ClearAllPoints()
+        self:SetPoint("CENTER")
+        self:Raise()
+        if ns.Modal then ns.Modal(true) end
         ns.SettingsRefresh()
         if ns.Arrow then ns.Arrow.SetMovable(true) end
         if ns.LootText then ns.LootText.SetMovable(true) end
     end)
     win:SetScript("OnHide", function()
+        if ns.Modal then ns.Modal(false) end
         if ns.Arrow then ns.Arrow.SetMovable(false) end
         if ns.LootText then ns.LootText.SetMovable(false) end
     end)

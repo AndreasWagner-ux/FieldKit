@@ -38,6 +38,23 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.6
+
+No new files: a /reload is enough. If the version number still shows 0.6.5, restart the game once.
+
+- New: the **scan button at the auction house** fills up while the prices are read and counts the seconds while it waits for the server. It is locked while a scan runs, while the automatic scan is switched on, and while the game does not allow a full scan yet (once every 15 minutes). Its text and tooltip say why.
+- New: **delete from the gathering list**: one material, everything of one character, or the whole list. Use the x at the end of a row, the trash can in the title bar, or the right-click menu. Fieldkit asks first before it deletes a character or the whole list.
+- New: **left-click on the leyline arrow casts your racial** (Skyborne).
+- Changed: the automatic scan also starts while the auction house is already open, as soon as its 2 hours are over.
+- Changed: the overview and the recipe book are as big as the workbench. A window that opens over another one lies below its title bar, so every title bar stays visible.
+- Changed: the setup always opens in the center. The other Fieldkit windows are dimmed and locked while it is open.
+- Changed: "Workbench" in the overview leaves the overview open.
+- Changed: the info window (still German only) is corrected and complete, in the same order and with the same icons as the title bar.
+- Changed: the German texts say "Richtungspfeil" everywhere.
+- Fixed: the price scan skipped the first auction of the list.
+- Fixed: the price scan could wait longer than needed before it started to read.
+- Data: Fixes.lua now carries 123 corrections from the game, 9 more vendors are updated (repairs or not, position).
+
 ## Version 0.6.5
 
 **New files: restart the game once** (a /reload is not enough).

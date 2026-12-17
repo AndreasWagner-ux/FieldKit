@@ -689,16 +689,12 @@ search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
 f:SetScript("OnShow", function()
     f:Raise()
-    -- over the Fieldkit window, a little lower and to the right, so its title bar stays visible
-    local main = _G.FieldkitFrame
     local pos = FieldkitDB and FieldkitDB.settings and FieldkitDB.settings.charsPos
-    f:ClearAllPoints()
-    if main and main:IsShown() then
-        f:SetPoint("TOPLEFT", main, "TOPLEFT", 40, -44)
-    elseif pos then
-        f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-    else
-        f:SetPoint("CENTER", 0, 40)
+    -- below the title bar of the window under it (Help.lua), else where you left it
+    if not (ns.Cascade and ns.Cascade(f)) then
+        f:ClearAllPoints()
+        if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+        else f:SetPoint("CENTER", 0, 40) end
     end
     SaveInfo()
     Layout()

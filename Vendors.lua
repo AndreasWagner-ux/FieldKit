@@ -303,7 +303,7 @@ function V.ArrowRepair()
         return
     end
     ArrowTo(v, REPAIR_ICON)
-    FK().Print(TX("Arrow to %s (repairs%s).", "Arrow zu %s (repariert%s)."):format(v.name,
+    FK().Print(TX("Arrow to %s (repairs%s).", "Richtungspfeil zu %s (repariert%s)."):format(v.name,
         v.repair == "guess" and TX(", probably", ", vermutlich") or ""))
 end
 
@@ -339,7 +339,7 @@ function V.ArrowItem(id)
         return false
     end
     ArrowTo(n.v, ItemIcon(id))
-    FK().Print(TX("Arrow to %s (%s).", "Arrow zu %s (%s)."):format(n.v.name, ItemName(id)))
+    FK().Print(TX("Arrow to %s (%s).", "Richtungspfeil zu %s (%s)."):format(n.v.name, ItemName(id)))
     return true
 end
 
@@ -463,7 +463,7 @@ repBtn:SetScript("OnClick", function() S().vendRepair = not S().vendRepair; Refr
 Tip(repBtn, TX("Repairs", "Reparatur"),
     TX("On: only vendors that repair (seen or probably).", "An: nur Händler, die reparieren (gesehen oder vermutlich)."))
 
-local repArrow = Flat(TX("Arrow to the nearest repair", "Pfeil zum nächsten Reparierer"), 190)
+local repArrow = Flat(TX("Arrow to the nearest repair", "Richtungspfeil zum nächsten Reparierer"), DE and 250 or 190)
 repArrow:SetPoint("TOPLEFT", 22, -100)
 repArrow.icon = repArrow:CreateTexture(nil, "ARTWORK")
 repArrow.icon:SetSize(16, 16)
@@ -474,7 +474,7 @@ repArrow.text:SetPoint("LEFT", repArrow.icon, "RIGHT", 4, 0)
 repArrow:SetScript("OnClick", function() V.ArrowRepair() end)
 Tip(repArrow, TX("Nearest repair", "Nächster Reparierer"),
     TX("Sets the arrow to the nearest vendor of your faction who repairs. Also /fk reparatur.",
-        "Setzt den Pfeil zum nächsten Händler deiner Fraktion, der repariert. Auch /fk reparatur."))
+        "Setzt den Richtungspfeil zum nächsten Händler deiner Fraktion, der repariert. Auch /fk reparatur."))
 
 local count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 count:SetPoint("TOPRIGHT", -26, -106)
@@ -638,7 +638,7 @@ local function VendorTooltip(self, c)
     if v.side == "B" then GameTooltip:AddLine(TX("Neutral", "Neutral"), 0.7, 0.7, 0.7)
     elseif v.side ~= Faction() then GameTooltip:AddLine(TX("Other faction", "Andere Fraktion"), 1, 0.3, 0.3) end
     GameTooltip:AddLine(TX("Click: show what they sell.", "Klick: zeigt, was er verkauft."), 0.5, 0.75, 1, true)
-    GameTooltip:AddLine(TX("Right-click or arrow: set the arrow.", "Rechtsklick oder Pfeil: Pfeil setzen."), 0.5, 0.75, 1, true)
+    GameTooltip:AddLine(TX("Right-click or arrow: set the arrow.", "Rechtsklick oder Richtungspfeil: Richtungspfeil setzen."), 0.5, 0.75, 1, true)
     GameTooltip:Show()
 end
 
@@ -729,8 +729,8 @@ local function GetRow(i)
     end)
     r.arrow:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(TX("Arrow", "Pfeil"), 1, 1, 1)
-        GameTooltip:AddLine(TX("Sets the arrow to this vendor.", "Setzt den Pfeil zu diesem Händler."), 1, 0.82, 0, true)
+        GameTooltip:SetText(TX("Arrow", "Richtungspfeil"), 1, 1, 1)
+        GameTooltip:AddLine(TX("Sets the arrow to this vendor.", "Setzt den Richtungspfeil zu diesem Händler."), 1, 0.82, 0, true)
         GameTooltip:Show()
     end)
     r.arrow:SetScript("OnLeave", GameTooltip_Hide)
@@ -887,6 +887,7 @@ end)
 f:SetScript("OnShow", function()
     f:Raise()
     local p = S().vendPos
+    if ns.Cascade and ns.Cascade(f) then p = nil end
     if p then
         f:ClearAllPoints()
         f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
@@ -914,11 +915,11 @@ function V.Show() f:Show() end
 -- Wording (Andreas): "Schmiede" and "Amboss", never "Schmiedeesse".
 ------------------------------------------------------------
 local STATION = {
-    anvil = { name = TX("Anvil", "Amboss"), to = TX("Arrow to the nearest anvil", "Pfeil zum nächsten Amboss"),
+    anvil = { name = TX("Anvil", "Amboss"), to = TX("Arrow to the nearest anvil", "Richtungspfeil zum nächsten Amboss"),
         icon = "Interface\\Icons\\Trade_BlackSmithing", profs = { "blacksmithing", "engineering" } },
-    forge = { name = TX("Forge", "Schmiede"), to = TX("Arrow to the nearest forge", "Pfeil zur nächsten Schmiede"),
+    forge = { name = TX("Forge", "Schmiede"), to = TX("Arrow to the nearest forge", "Richtungspfeil zur nächsten Schmiede"),
         icon = "Interface\\Icons\\Spell_Fire_FlameBlades", profs = { "blacksmithing", "mining" } },
-    fire = { name = TX("Cooking fire", "Kochfeuer"), to = TX("Arrow to the nearest cooking fire", "Pfeil zum nächsten Kochfeuer"),
+    fire = { name = TX("Cooking fire", "Kochfeuer"), to = TX("Arrow to the nearest cooking fire", "Richtungspfeil zum nächsten Kochfeuer"),
         icon = "Interface\\Icons\\Spell_Fire_Fire", profs = { "cooking" } },
 }
 V.STATION_ORDER = { "anvil", "forge", "fire" }
@@ -1027,7 +1028,7 @@ function V.ArrowStation(kind)
         return false
     end
     FK().SetWaypoint({ map = map, x = x, y = y, name = st.name, title = ZoneName(map), icon = st.icon })
-    FK().Print(TX("Arrow to the nearest %s (%s).", "Pfeil: %s, %s entfernt."):format(st.name, DistText(n.dist)))
+    FK().Print(TX("Arrow to the nearest %s (%s).", "Richtungspfeil: %s, %s entfernt."):format(st.name, DistText(n.dist)))
     return true
 end
 
@@ -1080,7 +1081,7 @@ local function MakeStationButton(form)
         GameTooltip:AddLine(TX("This recipe needs close by: %s.", "Dieses Rezept braucht in der Nähe: %s."):format(STATION[stKind].name), 1, 1, 1, true)
         local n = V.NearestStation(stKind)
         if n then GameTooltip:AddDoubleLine(TX("Nearest", "Nächster"), DistText(n.dist), 1, 0.82, 0, 1, 1, 1) end
-        GameTooltip:AddLine(TX("Click: set the arrow.", "Klick: Pfeil setzen."), 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(TX("Click: set the arrow.", "Klick: Richtungspfeil setzen."), 0.5, 0.75, 1, true)
         GameTooltip:Show()
     end)
     stBtn:SetScript("OnLeave", GameTooltip_Hide)

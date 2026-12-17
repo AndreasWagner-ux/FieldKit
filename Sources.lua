@@ -382,6 +382,19 @@ end
 ------------------------------------------------------------
 local KIND = { T = "T", Q = "Q", V = "V", D = "D", O = "D" }
 
+-- already open: it stays where it is. Over a Fieldkit window: below its title bar (15 Dec 2026),
+-- else beside the window it was opened from
+local function PlaceWin(f, anchor)
+    if f:IsShown() then return end
+    if ns.Cascade and ns.Cascade(f) then
+        f.placed = true
+    elseif anchor then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
+        f.placed = true
+    end
+end
+
 -- returns true when a list was opened (false: nothing to list, the caller sets the Arrow)
 local function Open(key, spell, kind, anchor)
     kind = KIND[kind]
@@ -393,11 +406,7 @@ local function Open(key, spell, kind, anchor)
     if not (src and src[kind]) then return false end
     local f = MakeWin()
     if f:IsShown() and f.kind == kind and f.spell == spell then f:Hide(); return true end
-    if anchor and f.anchor ~= anchor then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
-        f.anchor, f.placed = anchor, true
-    end
+    PlaceWin(f, anchor)
     f.spell, f.near = spell, nil
     Fillwin(kind, src, name)
     return true
@@ -413,11 +422,7 @@ local function OpenNear(key, spell, kind, anchor)
     if not (src and src[kind]) then return false end
     local f = MakeWin()
     if f:IsShown() and f.kind == kind and f.spell == spell and f.near then f:Hide(); return true end
-    if anchor and f.anchor ~= anchor then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
-        f.anchor, f.placed = anchor, true
-    end
+    PlaceWin(f, anchor)
     f.spell, f.near = spell, true
     Fillwin(kind, src, name, true)
     return true
@@ -478,13 +483,9 @@ local function OpenProf(key, anchor)
     local list = ProfTrainers(key)
     local f = MakeWin()
     if f:IsShown() and f.kind == "T" and f.spell == "prof:" .. key then f:Hide(); return true end
-    if anchor and f.anchor ~= anchor then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 4, 0)
-        f.anchor, f.placed = anchor, true
-    end
+    PlaceWin(f, anchor)
     f.spell, f.near = "prof:" .. key, true
-    local src = { T = list, subText = #list > 0 and TX("Nearest first. Click: Arrow.", "Nächster zuerst. Klick: Pfeil.")
+    local src = { T = list, subText = #list > 0 and TX("Nearest first. Click: Arrow.", "Nächster zuerst. Klick: Richtungspfeil.")
         or TX("No trainer known for your faction.", "Kein Lehrer für deine Fraktion bekannt.") }
     Fillwin("T", src, ProfName(key), true)
     return true
@@ -521,7 +522,7 @@ local function TrainerCommand(word)
         return
     end
     S.SetWaypoint(e.way)
-    S.Print(TX("Arrow to %s (%s), %s trainer.", "Pfeil zu %s (%s), Lehrer für %s."):format(e.short, e.zone or "?", ProfName(key)))
+    S.Print(TX("Arrow to %s (%s), %s trainer.", "Richtungspfeil zu %s (%s), Lehrer für %s."):format(e.short, e.zone or "?", ProfName(key)))
 end
 
 ns.Sources = { Open = Open, OpenNear = OpenNear, Collect = Collect, OpenProf = OpenProf, TrainerCommand = TrainerCommand }

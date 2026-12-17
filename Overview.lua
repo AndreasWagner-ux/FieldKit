@@ -11,8 +11,7 @@ local D = ns.Data
 local OV = {}
 ns.Overview = OV
 
-local W = 560
-local H1, H2 = 468, 600
+local W, H = 820, 590 -- 15 Dec 2026 (Andreas): both pages as big as the workbench
 local GOLD, GREY, GREEN, ORANGE, YELLOW, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff8040", "|cffffff00", "|cff80c0ff"
 local SECONDARY = { "firstaid", "fishing", "cooking" }
 
@@ -72,7 +71,7 @@ end
 -- window
 ------------------------------------------------------------
 local f = CreateFrame("Frame", "FieldkitOverview", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-f:SetSize(W, H1)
+f:SetSize(W, H)
 f:SetPoint("CENTER")
 f:SetBackdrop({
     bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -143,45 +142,45 @@ end
 local page1 = CreateFrame("Frame", nil, f)
 page1:SetAllPoints()
 local function Label(text, y)
-    local l = page1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local l = page1:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     l:SetPoint("TOPLEFT", 24, y)
     l:SetText(text)
     return l
 end
 Label(TX("Main professions", "Hauptberufe"), -46)
-Label(TX("Secondary professions", "Nebenberufe"), -230)
+Label(TX("Secondary professions", "Nebenberufe"), -302)
 local hint1 = page1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint1:SetPoint("BOTTOM", 0, 20)
 hint1:SetText(TX("Click a profession: what you can learn next.", "Klick auf einen Beruf: was du als Nächstes lernen kannst."))
 
-local BADGE_H = 160 -- 14 Dec 2026: room for the next trainer
+local BADGE_H = 222 -- 15 Dec 2026: the two rows fill the window
 local function MakeBadge(w)
     local b = CreateFrame("Button", nil, page1, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(w, BADGE_H)
     b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(42, 42); b.icon:SetPoint("TOP", 0, -12)
+    b.icon:SetSize(60, 60); b.icon:SetPoint("TOP", 0, -16)
     b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -6)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -9)
     b.name:SetWidth(w - 16); b.name:SetWordWrap(false)
-    b.rank = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    b.rank:SetPoint("TOP", b.name, "BOTTOM", 0, -3)
+    b.rank = b:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    b.rank:SetPoint("TOP", b.name, "BOTTOM", 0, -5)
     b.rank:SetWidth(w - 16); b.rank:SetWordWrap(false)
     b.barBg, b.bar = Bar(b)
-    b.barBg:SetPoint("TOPLEFT", 14, -98); b.barBg:SetPoint("TOPRIGHT", -14, -98)
-    b.status = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.status:SetPoint("TOP", 0, -110)
+    b.barBg:SetPoint("TOPLEFT", 20, -134); b.barBg:SetPoint("TOPRIGHT", -20, -134)
+    b.status = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.status:SetPoint("TOP", 0, -150)
     b.status:SetWidth(w - 16); b.status:SetWordWrap(false)
-    b.trainer = Button(b, TX("Trainer Arrow", "Lehrer-Arrow"), 110)
-    b.trainer:SetHeight(20)
-    b.trainer:SetPoint("BOTTOM", 0, 10)
+    b.trainer = Button(b, TX("Trainer Arrow", "Richtungspfeil"), 110)
+    b.trainer:SetHeight(24)
+    b.trainer:SetPoint("BOTTOM", 0, 16)
     b.trainer:SetScript("OnClick", function(self)
         -- 14 Dec 2026: cap reached, the trainer of the next rank
         if self.way then
             FK().SetWaypoint(self.way)
-            FK().Print(TX("Arrow to %s.", "Arrow zu %s."):format(self.way.name or "?"))
+            FK().Print(TX("Arrow to %s.", "Richtungspfeil zu %s."):format(self.way.name or "?"))
             return
         end
         local key = self:GetParent().emptyKey
@@ -200,7 +199,7 @@ local function MakeBadge(w)
         end
         GameTooltip:AddDoubleLine(w.name or "?", zone, 1, 0.82, 0, 0.8, 0.8, 0.8)
         if self.dist and self.dist ~= "" then GameTooltip:AddDoubleLine(TX("Distance", "Entfernung"), self.dist, 0.8, 0.8, 0.8, 1, 1, 1) end
-        GameTooltip:AddLine(TX("Click: set the arrow.", "Klick: Pfeil setzen."), 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(TX("Click: set the arrow.", "Klick: Richtungspfeil setzen."), 0.5, 0.75, 1, true)
         GameTooltip:Show()
     end)
     b.trainer:SetScript("OnLeave", GameTooltip_Hide)
@@ -221,12 +220,12 @@ local SEC_W = math.floor((W - 44 - 24) / 3)
 local mainBadges, secBadges = {}, {}
 for i = 1, 2 do
     local b = MakeBadge(MAIN_W)
-    b:SetPoint("TOPLEFT", 22 + (i - 1) * (MAIN_W + 12), -62)
+    b:SetPoint("TOPLEFT", 22 + (i - 1) * (MAIN_W + 12), -64)
     mainBadges[i] = b
 end
 for i = 1, 3 do
     local b = MakeBadge(SEC_W)
-    b:SetPoint("TOPLEFT", 22 + (i - 1) * (SEC_W + 12), -246)
+    b:SetPoint("TOPLEFT", 22 + (i - 1) * (SEC_W + 12), -320)
     secBadges[i] = b
 end
 
@@ -283,7 +282,7 @@ local function FillBadge(b, key)
     b.rank:SetText((RANK_NAME[max] and (RANK_NAME[max] .. "  ") or "") .. rank .. " / " .. max)
     local text, r, g, bl = Status(key, pr)
     b.barBg:Show(); b.bar:Show()
-    SetBar(b.barBg, b.bar, max > 0 and rank / max or 0, r, g, bl, b.w - 28)
+    SetBar(b.barBg, b.bar, max > 0 and rank / max or 0, r, g, bl, b.w - 40)
     b.status:SetText(text)
     b.trainer:Hide()
     b.trainer.way, b.trainer.dist = nil, nil
@@ -302,7 +301,7 @@ local function FillBadge(b, key)
             local d = ns.Src and ns.Src.WayScore and ns.Src.WayScore(way)
             local dt = (d and ns.Vendors and ns.Vendors.DistText) and ns.Vendors.DistText(d) or ""
             b.trainer.way, b.trainer.dist, b.trainer.nextRank = way, dt, isNext
-            b.trainer:SetWidth(b.w - 20)
+            b.trainer:SetWidth(math.min(b.w - 24, 280))
             b.trainer:SetText((way.name or "?") .. (dt ~= "" and ("  |cffd0d0d0" .. dt .. "|r") or ""))
             b.trainer:Show()
         end
@@ -322,8 +321,8 @@ local function EmptyBadge(b, text, key)
     b.status:SetText("")
     -- a secondary one can be learned anywhere: Arrow to its trainer
     b.trainer.way, b.trainer.dist = nil, nil
-    b.trainer:SetWidth(110)
-    b.trainer:SetText(TX("Trainer Arrow", "Lehrer-Arrow"))
+    b.trainer:SetWidth(140)
+    b.trainer:SetText(TX("Trainer Arrow", "Richtungspfeil"))
     b.trainer:SetShown(key ~= nil)
     b:Show()
 end
@@ -356,18 +355,18 @@ rankBox:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Inter
 rankBox:SetBackdropColor(0.1, 0.08, 0.05, 0.9)
 rankBox:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
 local rank1 = rankBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-rank1:SetPoint("TOPLEFT", 10, -7); rank1:SetPoint("RIGHT", -120, 0); rank1:SetJustifyH("LEFT"); rank1:SetWordWrap(false)
+rank1:SetPoint("TOPLEFT", 10, -7); rank1:SetPoint("RIGHT", -126, 0); rank1:SetJustifyH("LEFT"); rank1:SetWordWrap(false)
 local rank2 = rankBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-rank2:SetPoint("TOPLEFT", rank1, "BOTTOMLEFT", 0, -3); rank2:SetPoint("RIGHT", -120, 0); rank2:SetJustifyH("LEFT"); rank2:SetWordWrap(false)
-local rankArrow = Button(rankBox, TX("Trainer Arrow", "Lehrer-Arrow"), 104)
+rank2:SetPoint("TOPLEFT", rank1, "BOTTOMLEFT", 0, -3); rank2:SetPoint("RIGHT", -126, 0); rank2:SetJustifyH("LEFT"); rank2:SetWordWrap(false)
+local rankArrow = Button(rankBox, TX("Trainer Arrow", "Richtungspfeil"), 112)
 rankArrow:SetHeight(20)
 rankArrow:SetPoint("RIGHT", -8, 0)
-Tip(rankArrow, TX("Trainer Arrow", "Lehrer-Arrow"), TX("Arrow to the nearest trainer of this profession.", "Arrow zum nächsten Lehrer dieses Berufs."))
+Tip(rankArrow, TX("Trainer Arrow", "Richtungspfeil"), TX("Arrow to the nearest trainer of this profession.", "Richtungspfeil zum nächsten Lehrer dieses Berufs."))
 
 -- the list
 local LIST_TOP = -144
 local LROW = 26
-local LIST_H = H2 + LIST_TOP - 50
+local LIST_H = H + LIST_TOP - 50
 local NROWS = math.floor(LIST_H / LROW)
 local listFrame = CreateFrame("Frame", nil, page2)
 listFrame:SetPoint("TOPLEFT", 22, LIST_TOP)
@@ -425,12 +424,12 @@ for i = 1, NROWS do
     row.icon:SetSize(22, 22); row.icon:SetPoint("CENTER", row.border)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 36, 0); row.name:SetWidth(W - 56 - 36 - 200)
+    row.name:SetPoint("LEFT", 36, 0); row.name:SetWidth(W - 56 - 36 - 310)
     row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
     row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.head:SetPoint("LEFT", 2, -2); row.head:SetPoint("RIGHT", -4, 0); row.head:SetJustifyH("LEFT")
     row.chip = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.chip:SetPoint("RIGHT", -50, 0); row.chip:SetWidth(150); row.chip:SetJustifyH("RIGHT"); row.chip:SetWordWrap(false)
+    row.chip:SetPoint("RIGHT", -50, 0); row.chip:SetWidth(250); row.chip:SetJustifyH("RIGHT"); row.chip:SetWordWrap(false)
     row.skill = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.skill:SetPoint("RIGHT", -6, 0); row.skill:SetWidth(40); row.skill:SetJustifyH("RIGHT")
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -456,7 +455,7 @@ for i = 1, NROWS do
         end
         if e.way then
             FK().SetWaypoint(e.way)
-            FK().Print(TX("Arrow to %s.", "Arrow zu %s."):format(e.way.name or "?"))
+            FK().Print(TX("Arrow to %s.", "Richtungspfeil zu %s."):format(e.way.name or "?"))
         end
     end)
     row:SetScript("OnEnter", function(self)
@@ -477,7 +476,7 @@ for i = 1, NROWS do
             AddTipLines(chip.lines)
         end
         if e.way then
-            GameTooltip:AddLine(TX("Click: Arrow. Right-click: remove the Arrow.", "Klick: Arrow. Rechtsklick: Arrow entfernen."), 0.5, 0.75, 1, true)
+            GameTooltip:AddLine(TX("Click: Arrow. Right-click: remove the Arrow.", "Klick: Richtungspfeil. Rechtsklick: Richtungspfeil entfernen."), 0.5, 0.75, 1, true)
         end
         GameTooltip:Show()
     end)
@@ -527,11 +526,11 @@ local benchBtn = Button(page2, TX("Workbench", "Werkbank"), 110)
 benchBtn:SetPoint("BOTTOMRIGHT", -22, 16)
 benchBtn:SetScript("OnClick", function()
     if not (state.key and ns.Workbench) then return end
-    f:Hide()
+    -- 15 Dec 2026: the overview stays open, the workbench lies below its title bar
     ns.Workbench.OpenFor(state.key)
 end)
 local ARROW_FIELD = { herbalism = "herbArrow", mining = "oreArrow" }
-local gatherBtn = Button(page2, "", 130)
+local gatherBtn = Button(page2, "", DE and 210 or 130)
 gatherBtn:SetPoint("RIGHT", benchBtn, "LEFT", -6, 0)
 gatherBtn:SetScript("OnClick", function()
     local field = ARROW_FIELD[state.key]
@@ -543,7 +542,7 @@ gatherBtn:SetScript("OnClick", function()
 end)
 local hint2 = page2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint2:SetPoint("BOTTOMLEFT", 24, 22)
-hint2:SetText(TX("Number = skill to learn it. Click: Arrow.", "Zahl = Skill zum Lernen. Klick: Arrow."))
+hint2:SetText(TX("Number = skill to learn it. Click: Arrow.", "Zahl = Skill zum Lernen. Klick: Richtungspfeil."))
 
 -- the old Learn tab's lines for one profession, sorted into tidy sections
 local function BuildItems(key, pr)
@@ -601,7 +600,6 @@ end
 ------------------------------------------------------------
 local function ShowPage1()
     local ch = FK().Char()
-    f:SetHeight(H1)
     page2:Hide(); page1:Show()
     title:SetText(TX("Fieldkit: Overview", "Fieldkit: Übersicht"))
     local main = {}
@@ -624,7 +622,6 @@ local function ShowPage2()
     local key = state.key
     local pr = key and ch.profs[key]
     if not pr then state.page = 1; return ShowPage1() end
-    f:SetHeight(H2)
     page1:Hide(); page2:Show()
     title:SetText("")
     local rank, max = pr.rank or 0, pr.max or 0
@@ -632,7 +629,7 @@ local function ShowPage2()
     hName:SetText(ProfName(key))
     hRank:SetText((RANK_NAME[max] and (RANK_NAME[max] .. "  ") or "") .. rank .. " / " .. max)
     local _, r, g, b = Status(key, pr)
-    SetBar(hBarBg, hBar, max > 0 and rank / max or 0, r, g, b, W - 22 - 22 - 50 - 22)
+    SetBar(hBarBg, hBar, max > 0 and rank / max or 0, r, g, b, W - 72 - 22)
 
     -- next rank: the first two text lines of the old tab, the first trainer for the Arrow
     local info = FK().RankInfo(key)
@@ -651,7 +648,7 @@ local function ShowPage2()
     rankArrow:SetScript("OnClick", function()
         if way then
             FK().SetWaypoint(way)
-            FK().Print(TX("Arrow to %s.", "Arrow zu %s."):format(way.name or "?"))
+            FK().Print(TX("Arrow to %s.", "Richtungspfeil zu %s."):format(way.name or "?"))
         elseif ns.Sources and ns.Sources.TrainerCommand then
             ns.Sources.TrainerCommand(ProfName(key))
         end
@@ -665,8 +662,8 @@ local function ShowPage2()
     local field = ARROW_FIELD[key]
     if field and ns.Arrow and ns.Arrow.HerbMode then
         local on = ch[field] == true
-        gatherBtn:SetText(key == "mining" and (on and TX("Ore Arrow off", "Erz-Arrow aus") or TX("Ore Arrow on", "Erz-Arrow an"))
-            or (on and TX("Herb Arrow off", "Kräuter-Arrow aus") or TX("Herb Arrow on", "Kräuter-Arrow an")))
+        gatherBtn:SetText(key == "mining" and (on and TX("Ore Arrow off", "Erz-Richtungspfeil aus") or TX("Ore Arrow on", "Erz-Richtungspfeil an"))
+            or (on and TX("Herb Arrow off", "Kräuter-Richtungspfeil aus") or TX("Herb Arrow on", "Kräuter-Richtungspfeil an")))
         gatherBtn:ClearAllPoints()
         if benchBtn:IsShown() then gatherBtn:SetPoint("RIGHT", benchBtn, "LEFT", -6, 0)
         else gatherBtn:SetPoint("BOTTOMRIGHT", -22, 16) end
@@ -696,6 +693,9 @@ end
 ev:SetScript("OnEvent", Soon)
 
 local function Place(host)
+    -- 15 Dec 2026: over another Fieldkit window: below its title bar (Help.lua)
+    if not host and ns.Cascade and ns.Cascade(f) then f.docked = false; return end
+    f.fkUndo, f.fkBase = nil, nil
     f:ClearAllPoints()
     host = host or (_G.ProfessionsFrame and ProfessionsFrame:IsShown() and ProfessionsFrame)
     if host and host:IsShown() then
@@ -735,6 +735,8 @@ function OV.ShowDocked(host)
         if f:IsShown() then Refresh() end
         return
     end
+    -- other Fieldkit windows lie on it: it stays where it is
+    if f:IsShown() and ns.OtherWindowOpen and ns.OtherWindowOpen(f) then Refresh(); return end
     Place(host)
     if f:IsShown() then Refresh() else f:Show() end
 end

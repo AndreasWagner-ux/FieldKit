@@ -160,9 +160,14 @@ local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg)
 end
 
-local function SetButton(text)
-    if button then button:SetText(text) end
-end
+-- 16 Dec 2026 (Andreas): the button shows what is going on by itself (see UpdateButton):
+-- it fills up while the prices are read and cannot be clicked while a scan runs, while the
+-- game does not allow one, or while the automatic scan is switched on.
+local progress = 0          -- 0 to 1 while reading
+local waitStart = 0         -- GetTime() of Fieldkit's own request
+local openedAt = 0          -- GetTime() when the auction house opened
+local lastEvent, readSoon = 0, false
+local UpdateButton
 
 local function Finish(found)
     local s = Store()
@@ -179,7 +184,7 @@ local function Finish(found)
     for _ in pairs(s.p) do total = total + 1 end
     s.n = total
     scanning = false
-    SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices")
+    UpdateButton()
     Print((L().SCAN_DONE or "%d prices saved (all your characters see them).")
         :format(n))
     if ns.Core and ns.Core.RefreshMain then ns.Core.RefreshMain() end
@@ -188,6 +193,7 @@ end
 
 -- read the result in small steps, so the game does not freeze
 local function Read(num, info)
+    progress = 0
     local found, i = {}, 1
     local f = CreateFrame("Frame")
     f:SetScript("OnUpdate", function(self)
@@ -200,7 +206,8 @@ local function Read(num, info)
             end
         end
         i = stop + 1
-        SetButton(("%s %d%%"):format(L().SCAN_RUNNING or "Scanning", math.floor(math.min(1, i / math.max(1, num)) * 100)))
+        progress = math.min(1, stop / math.max(1, num))
+        UpdateButton()
         if i > num then
             self:SetScript("OnUpdate", nil)
             Finish(found)
@@ -213,8 +220,9 @@ local waitList = false
 -- the server answers a full scan only once every 15 minutes, also when another addon
 -- (Auctionator) or our own automatic scan asked for it. The time of the last request is kept
 -- (also over a reload), a click before that says how long to wait, and a request without an
--- answer gives up after 30 seconds instead of waiting forever.
+-- answer gives up after 60 seconds instead of waiting forever (GiveUp, 16 Dec 2026).
 local REPLICATE_GAP = 900
+local AUTO_GAP = 7200 -- the automatic scan: at most every 2 hours
 local function LastReplicate() return S().lastReplicate or 0 end
 local function WaitMinutes()
     local left = REPLICATE_GAP - (time() - LastReplicate())
@@ -232,16 +240,9 @@ function P.Scan(quiet)
             return
         end
         waitList = true
-        SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
+        waitStart = GetTime()
+        UpdateButton()
         C_AuctionHouse.ReplicateItems()
-        local asked = time()
-        C_Timer.After(60, function()
-            if waitList and not scanning and LastReplicate() <= asked then
-                waitList = false
-                SetButton(L().SCAN_BUTTON or "Fieldkit: scan prices")
-                Print(L().SCAN_NO_ANSWER or "The auction house did not answer. A full scan works once every 15 minutes; try again later.")
-            end
-        end)
         return
     end
     if not (QueryAuctionItems and CanSendAuctionQuery) then return end
@@ -257,19 +258,110 @@ function P.Scan(quiet)
     scanning = true
     waitList = true
     lastAll = time()
-    SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
+    waitStart = GetTime()
+    UpdateButton()
     QueryAuctionItems("", nil, nil, 0, nil, nil, true, false, nil)
+end
+
+-- minutes until the automatic scan may run again (nil = now)
+local function AutoMinutes()
+    local s = Store()
+    local left = math.max(AUTO_GAP - (time() - (s and s.t or 0)), REPLICATE_GAP - (time() - LastReplicate()))
+    return left > 0 and math.ceil(left / 60) or nil
+end
+
+-- no answer for 60 seconds (counted from the last sign of life)
+local function GiveUp()
+    if not waitList or scanning or readSoon then return end
+    if GetTime() - math.max(waitStart, lastEvent) < 60 then return end
+    waitList = false
+    Print(S().autoScan and (L().SCAN_NO_ANSWER_AUTO or "The auction house did not answer. Fieldkit tries again by itself in about 15 minutes, or the next time you open it after that.")
+        or (L().SCAN_NO_ANSWER or "The auction house did not answer. A full scan works once every 15 minutes; try again later."))
+end
+
+-- text, fill and clickable or not, all from the current state
+function UpdateButton()
+    if not button then return end
+    local auto = S().autoScan
+    local text, font, enabled = nil, "GameFontDisable", false
+    local from, to = 0, 0 -- the filled part, 0 to 1
+    if scanning and not waitList then
+        font = "GameFontHighlight"
+        text = ("%s %d%%"):format(auto and (L().SCAN_AUTO_RUNNING or "Auto scan:") or (L().SCAN_RUNNING or "Scanning"), math.floor(progress * 100))
+        to = progress
+    elseif waitList then
+        -- nobody knows how long the server takes: a moving piece and the seconds, no made-up percent
+        font = "GameFontHighlight"
+        local since = math.max(0, GetTime() - waitStart)
+        text = (auto and (L().SCAN_AUTO_WAIT or "Auto scan: waiting for the AH, %d s") or (L().SCAN_WAIT_SEC or "Waiting for the AH, %d s")):format(since)
+        local pos = (since % 3) / 1.5
+        if pos > 1 then pos = 2 - pos end
+        from = pos * 0.8
+        to = from + 0.2
+    elseif auto then
+        local m = AutoMinutes()
+        text = m and (L().SCAN_AUTO_NEXT or "Auto scan is on, next in %d min"):format(m) or (L().SCAN_AUTO_ON or "Auto scan is on")
+    else
+        local m = MODERN and WaitMinutes()
+        if m then
+            text = (L().SCAN_AGAIN or "Fieldkit: next scan in %d min"):format(m)
+        else
+            text, font, enabled = L().SCAN_BUTTON or "Fieldkit: scan prices", "GameFontNormal", true
+        end
+    end
+    if button.fkFont ~= font then
+        button.fkFont = font
+        button.label:SetFontObject(font)
+    end
+    if button.fkText ~= text then
+        button.fkText = text
+        button.label:SetText(text)
+    end
+    if button:IsEnabled() ~= enabled then button:SetEnabled(enabled) end
+    local room = button:GetWidth() - 8
+    local w = (to - from) * room
+    if w >= 1 then
+        button.fill:ClearAllPoints()
+        button.fill:SetPoint("LEFT", button, "LEFT", 4 + from * room, 0)
+        button.fill:SetSize(w, button:GetHeight() - 7)
+        button.fill:Show()
+    else
+        button.fill:Hide()
+    end
 end
 
 local function MakeButton(host)
     if button and button:GetParent() == host then return end
     button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-    button:SetSize(210, 20)
+    button:SetSize(270, 22)
     -- like the FieldKit tab on the profession window: above the top right corner
     button:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", -30, 0)
     button:SetFrameLevel(host:GetFrameLevel() + 10)
-    button:SetText(L().SCAN_BUTTON or "Fieldkit: scan prices")
+    -- the tooltip must also come while the button is disabled: it says why
+    if button.SetMotionScriptsWhileDisabled then button:SetMotionScriptsWhileDisabled(true) end
+    -- the fill lies between the button's own textures and the text
+    button.fill = button:CreateTexture(nil, "ARTWORK")
+    button.fill:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    button.fill:SetVertexColor(0.25, 0.7, 0.2, 0.9)
+    button.fill:Hide()
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    button.label:SetPoint("CENTER", 0, 0)
     button:SetScript("OnClick", function() P.Scan(false) end)
+    local slow = 0
+    button:SetScript("OnUpdate", function(_, elapsed)
+        slow = slow + elapsed
+        if slow >= 0.5 then
+            slow = 0
+            GiveUp()
+            -- the automatic scan also comes when its time is up while the auction house is open
+            if S().autoScan and not scanning and not waitList and GetTime() - openedAt > 3 and not AutoMinutes() then
+                P.Scan(true)
+            end
+            UpdateButton()
+        elseif waitList and not scanning then
+            UpdateButton() -- the moving piece
+        end
+    end)
     button:SetScript("OnEnter", function(self)
         -- 10 Dec 2026 (Andreas: the tooltip covered the button): the button sits above the AH
         -- window, near the top of the screen, so ANCHOR_TOP got pushed down over the button.
@@ -277,6 +369,10 @@ local function MakeButton(host)
         GameTooltip:SetOwner(self, "ANCHOR_NONE")
         GameTooltip:SetText("Fieldkit")
         GameTooltip:AddLine(L().SCAN_TIP or "Reads every auction once and keeps the cheapest price per item, for all your characters on this realm and faction.", 1, 1, 1, true)
+        if S().autoScan then
+            GameTooltip:AddLine(L().SCAN_TIP_AUTO or "The automatic scan is on: Fieldkit scans by itself, there is nothing to click. You can switch it off in the setup under \"Prices\".", 1, 0.82, 0, true)
+        end
+        GameTooltip:AddLine(L().SCAN_TIP_SLOW or "The game allows a full scan once every 15 minutes. How long the auction house takes to answer is up to the server.", 0.7, 0.7, 0.7, true)
         local t, n = P.Status()
         if t then
             GameTooltip:AddLine((L().SCAN_LAST or "Last scan: %s, %d prices"):format(date("%d.%m. %H:%M", t), n), 0.6, 0.8, 1)
@@ -304,7 +400,6 @@ end
 -- REPLICATE_ITEM_LIST_UPDATE more than once for one full scan. Read only once per request:
 -- a request is Fieldkit's own scan or any other addon calling ReplicateItems (Auctionator).
 local requested = false
-local lastEvent, readSoon = 0, false
 if MODERN and hooksecurefunc then
     hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
         requested = true
@@ -316,18 +411,16 @@ ev:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
         local host = _G.AuctionHouseFrame or _G.AuctionFrame
         if host then MakeButton(host) end
-        if not scanning then waitList = false end
-        if not scanning then
-            local wait = WaitMinutes()
-            SetButton((L().SCAN_BUTTON or "Fieldkit: scan prices") .. (wait and (" (" .. wait .. " min)") or ""))
-        end
+        openedAt = GetTime()
+        UpdateButton()
         -- by itself when the AH opens (setting), at most every 2 hours
         local s = Store()
-        if S().autoScan and s and (time() - (s.t or 0)) > 7200 then
+        if S().autoScan and s and (time() - (s.t or 0)) > AUTO_GAP then
             C_Timer.After(1.5, function() P.Scan(true) end)
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" and waitList and not MODERN then
         waitList = false
+        scanning = true
         local num = GetNumAuctionItems("list")
         Read(num or 0, function(k) return GetAuctionItemInfo("list", k) end)
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" and requested and not scanning
@@ -341,8 +434,14 @@ ev:SetScript("OnEvent", function(_, event)
         lastEvent = GetTime()
         if readSoon then return end
         readSoon = true
+        -- 16 Dec 2026 (Andreas: it takes very long): if the client keeps sending the event
+        -- although the number of auctions has not changed for 5 seconds, the list is complete
+        local lastNum, since = -1, GetTime()
         local function Try()
-            if GetTime() - lastEvent < 2 then C_Timer.After(0.5, Try); return end
+            local now, count = GetTime(), C_AuctionHouse.GetNumReplicateItems() or 0
+            if count ~= lastNum then lastNum, since = count, now end
+            local complete = count > 0 and now - since >= 5
+            if now - lastEvent < 2 and not complete then C_Timer.After(0.5, Try); return end
             readSoon = false
             if scanning or not requested then return end
             local num = C_AuctionHouse.GetNumReplicateItems() or 0
@@ -350,8 +449,8 @@ ev:SetScript("OnEvent", function(_, event)
             requested = false
             waitList = false
             scanning = true
-            SetButton(L().SCAN_WAIT or "Waiting for the auction house ...")
-            Read(num, C_AuctionHouse.GetReplicateItemInfo)
+            -- 17 Dec 2026: this list is numbered from 0 to num - 1 (Read counts from 1 to num)
+            Read(num, function(k) return C_AuctionHouse.GetReplicateItemInfo(k - 1) end)
         end
         C_Timer.After(2, Try)
     end

@@ -188,9 +188,31 @@ local function Targets(key, tracked)
     return out, suggestion
 end
 
+------------------------------------------------------------
+-- Deleting from the list (15 Dec 2026, Andreas): one material, everything of one character, all.
+-- gather.skip[source][item] = true: this source no longer asks for the item. A source is a recipe
+-- on the list ("profession|name") or an item you make yourself ("via:<item>"). So a recipe added
+-- later still brings its own materials.
+-- gather.clear = { all = true } or { mats = {} }: deleted from another character's list while it
+-- was offline; done as soon as that character logs in.
+------------------------------------------------------------
+local function ViaKey(into) return "via:" .. into end
+local sources = {}   -- item -> { [source] = true }, from the last Build
+local mineTargets = {} -- this character's recipes on the list, from the last Build
+local settled = false -- some seconds after login: the game's tracked recipes are there
+local function Skipped(source, id)
+    local s = Data().skip
+    return s and s[source] and s[source][id] or false
+end
+local function ForgetSkip(key, name)
+    local s = Data().skip
+    if s then s[RecipeKey(key, name)] = nil end
+end
+
 -- Put a recipe on the list: tick the Blizzard "track recipe" box if the game
 -- has it, otherwise pin it in Fieldkit
 function G.Add(key, r)
+    ForgetSkip(key, r.name)
     local T = C_TradeSkillUI
     if r.recipeID and T and T.SetRecipeTracked and TrackRecipe(r.recipeID, true) then
         C_Timer.After(0.2, G.Refresh)
@@ -204,6 +226,7 @@ end
 
 -- Take a recipe off the list again
 function G.Remove(key, t)
+    ForgetSkip(key, t.r.name)
     local T = C_TradeSkillUI
     if t.r.recipeID and T and T.SetRecipeTracked then
         TrackRecipe(t.r.recipeID, false)
@@ -320,6 +343,86 @@ function G.Tree(list, byShare)
     return out
 end
 
+-- one material off this character's list. A recipe with nothing left to gather goes too.
+local function DropMat(id)
+    local from = sources[id]
+    if not from then return end
+    local d = Data()
+    d.skip = d.skip or {}
+    for source in pairs(from) do
+        d.skip[source] = d.skip[source] or {}
+        d.skip[source][id] = true
+    end
+    for _, t in ipairs(mineTargets) do
+        local left
+        for _, rg in ipairs(t.r.reagents) do
+            if not Skipped(RecipeKey(t.key, t.r.name), rg.ids[1]) then left = true; break end
+        end
+        if not left then G.Remove(t.key, t) end
+    end
+end
+local function DropAllMine()
+    for _, t in ipairs(mineTargets) do G.Remove(t.key, t) end
+    Data().skip = nil
+end
+-- block: this character's block or the one of another character
+function G.DeleteMat(block, id)
+    if not block.other then
+        DropMat(id)
+    else
+        local c = FieldkitDB.chars[block.other]
+        local g = c and c.gather
+        local sh = g and g.share
+        if not sh then return end
+        g.clear = g.clear or {}
+        g.clear.mats = g.clear.mats or {}
+        g.clear.mats[id] = true
+        sh.mats[id] = nil
+        -- what it could be made from goes with it
+        local again = true
+        while again do
+            again = false
+            for m in pairs(sh.mats) do
+                local p = sh.parent and sh.parent[m]
+                if p and not sh.mats[p] then sh.mats[m] = nil; again = true end
+            end
+        end
+        if not next(sh.mats) then g.share = nil end
+    end
+    G.Refresh()
+end
+function G.DeleteChar(ck) -- nil: this character
+    if not ck then
+        DropAllMine()
+    else
+        local g = FieldkitDB.chars[ck] and FieldkitDB.chars[ck].gather
+        if g then g.clear, g.share = { all = true }, nil end
+    end
+    G.Refresh()
+end
+function G.DeleteAll()
+    DropAllMine()
+    local me = C.Char()
+    for _, c in pairs(FieldkitDB.chars or {}) do
+        if c ~= me and not c.hidden and c.gather and c.gather.share then
+            c.gather.clear, c.gather.share = { all = true }, nil
+        end
+    end
+    G.Refresh()
+end
+-- after login: what another character deleted from this one's list
+local function ApplyClear(last)
+    local d = Data()
+    local todo = d.clear
+    if todo then
+        if todo.all then DropAllMine()
+        else for id in pairs(todo.mats or {}) do DropMat(id) end end
+        if last then d.clear = nil end
+    end
+    if last then settled = true end
+    G.Refresh()
+end
+
 -- blocks: { key, name, targets, lines = { {id, need, have, source, hint, for} }, done, collapsed }
 local function Build()
     local data = Data()
@@ -332,6 +435,8 @@ local function Build()
     local tracked = TrackedByProf()
     local blocks = {}
     wipe(lastNeeds)
+    wipe(sources)
+    local live = {} -- sources that still exist
 
     for _, key in ipairs(G.ProfKeys()) do
         if not data.off[key] then
@@ -344,6 +449,10 @@ local function Build()
                 local via = {}
                 local function Add(rg, times, what, into)
                     local id = rg.ids[1]
+                    local source = into and ViaKey(into) or RecipeKey(key, what)
+                    if Skipped(source, id) then return end -- deleted from the list
+                    sources[id] = sources[id] or {}
+                    sources[id][source] = true
                     if not need[id] then order[#order + 1] = id; need[id] = 0; forWhat[id] = {} end
                     if into then
                         if via[id] == nil then via[id] = into end
@@ -359,6 +468,7 @@ local function Build()
                     alt[id] = rg.ids
                 end
                 for _, t in ipairs(targets) do
+                    live[RecipeKey(key, t.r.name)] = true
                     for _, rg in ipairs(t.r.reagents) do Add(rg, t.amount, t.r.name) end
                 end
                 -- hand out what is in the bags, top to bottom; what is still missing
@@ -385,6 +495,7 @@ local function Build()
                 end
                 local lines = {}
                 for _, id in ipairs(order) do
+                    live[ViaKey(id)] = true
                     local n, h = need[id], have[id]
                     local tn = lastNeeds[id]
                     lastNeeds[id] = { need = (tn and tn.need or 0) + n, have = Count(id) }
@@ -479,6 +590,14 @@ local function Build()
             mine.done = #mine.targets > 0 and #order == 0
         end
     end
+    mineTargets = mine and mine.targets or {}
+    -- recipes that are no longer on the list: forget what was deleted for them
+    if settled and data.skip then
+        for source in pairs(data.skip) do if not live[source] then data.skip[source] = nil end end
+        if not next(data.skip) then data.skip = nil end
+    end
+    if mine and data.skip then mine.done = false end
+    if data.clear and data.clear.all then mine = nil end
 
     local share = { t = time(), mats = {}, recipes = {}, parent = {} }
     if mine then
@@ -551,6 +670,8 @@ end
 win:Hide()
 
 -- title bar: drag to move
+local DE = GetLocale() == "deDE"
+local function TX(en, de) return DE and de or en end
 local bar = CreateFrame("Frame", nil, win)
 bar:SetPoint("TOPLEFT", 1, -1)
 bar:SetPoint("TOPRIGHT", -1, -1)
@@ -620,6 +741,51 @@ local homeEv = CreateFrame("Frame")
 homeEv:RegisterEvent("PLAYER_LOGIN")
 homeEv:SetScript("OnEvent", function()
     if ns.HomeButton then ns.HomeButton(bar, 14):SetPoint("RIGHT", helpBtn, "LEFT", -4, 0) end
+end)
+
+-- 15 Dec 2026 (Andreas): delete everything, with a question first
+local blocksCache = {}
+local function Ask(text, fn)
+    StaticPopupDialogs["FIELDKIT_GATHER_DELETE"] = StaticPopupDialogs["FIELDKIT_GATHER_DELETE"] or {
+        text = "%s",
+        button1 = DELETE or TX("Delete", "Löschen"),
+        button2 = CANCEL or TX("Cancel", "Abbrechen"),
+        OnAccept = function(_, d) if d then d() end end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+    }
+    StaticPopup_Show("FIELDKIT_GATHER_DELETE", text, nil, fn)
+end
+local function AskChar(b)
+    local ck = b.other
+    Ask(TX("Delete everything of %s from the gathering list?\nThe recipes go off the list too.",
+        "Alles von %s von der Sammelliste löschen?\nAuch die Rezepte kommen von der Liste."):format(b.name), function() G.DeleteChar(ck) end)
+end
+local function AskAll()
+    if #blocksCache == 0 then return end
+    Ask(TX("Delete the whole gathering list, for all your characters?\nThe recipes go off the list too.",
+        "Die ganze Sammelliste löschen, für alle deine Charaktere?\nAuch die Rezepte kommen von der Liste."), G.DeleteAll)
+end
+local trash = CreateFrame("Button", nil, bar)
+trash:SetSize(14, 14)
+trash:SetPoint("RIGHT", helpBtn, "LEFT", -22, 0)
+trash.parts = {}
+for _, p in ipairs({ { 5, 0, 4, 1 }, { 1, -2, 12, 2 }, { 2, -5, 2, 9 }, { 6, -5, 2, 8 }, { 10, -5, 2, 9 }, { 2, -13, 10, 1 } }) do
+    local t = trash:CreateTexture(nil, "ARTWORK")
+    t:SetPoint("TOPLEFT", p[1], p[2]); t:SetSize(p[3], p[4])
+    t:SetColorTexture(0.75, 0.78, 0.82, 1)
+    trash.parts[#trash.parts + 1] = t
+end
+trash:SetScript("OnClick", function() GameTooltip:Hide(); AskAll() end)
+trash:SetScript("OnEnter", function(self)
+    for _, t in ipairs(self.parts) do t:SetColorTexture(1, 0.4, 0.4, 1) end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(TX("Delete the whole list", "Ganze Liste löschen"), 1, 1, 1)
+    GameTooltip:AddLine(TX("For all your characters. Fieldkit asks first.", "Für alle deine Charaktere. Fieldkit fragt vorher nach."), 1, 0.82, 0, true)
+    GameTooltip:Show()
+end)
+trash:SetScript("OnLeave", function(self)
+    for _, t in ipairs(self.parts) do t:SetColorTexture(0.75, 0.78, 0.82, 1) end
+    GameTooltip:Hide()
 end)
 
 -- resize grip bottom right
@@ -798,6 +964,9 @@ local function RowEnter(self)
     if e.type == "mat" or e.type == "cmat" or e.type == "bag" then
         GameTooltip:AddLine(L.TIP_SHIFT_AH, 0.5, 0.75, 1, true)
     end
+    if e.type == "mat" or e.type == "cmat" or (e.type == "header" and (e.block.self or e.block.other)) then
+        GameTooltip:AddLine(TX("Right-click: menu to delete.", "Rechtsklick: Menü zum Löschen."), 0.5, 0.75, 1, true)
+    end
     GameTooltip:Show()
 end
 
@@ -826,9 +995,86 @@ function ns.AHSearch(id)
     return false
 end
 
+-- the x at the end of a row: a material goes at once, a character after a question
+local function CanDelete(e)
+    return e and (e.type == "mat" or e.type == "cmat" or (e.type == "header" and (e.block.self or e.block.other))) and true or false
+end
+local function DeleteRow(e)
+    GameTooltip:Hide()
+    if e.type == "header" then AskChar(e.block) else G.DeleteMat(e.block, e.mat.id) end
+end
+
+-- right-click menu (same flat look as in the characters window)
+local menu
+local function OpenRowMenu(e)
+    if not menu then
+        menu = CreateFrame("Frame", "FieldkitGatherMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:SetClampedToScreen(true)
+        menu:EnableMouse(true)
+        if menu.SetBackdrop then
+            menu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+            menu:SetBackdropColor(0.06, 0.07, 0.09, 0.97)
+            menu:SetBackdropBorderColor(0.22, 0.26, 0.32, 1)
+        end
+        menu:Hide()
+        tinsert(UISpecialFrames, "FieldkitGatherMenu")
+        menu.title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        menu.title:SetPoint("TOPLEFT", 10, -8)
+        menu.items = {}
+        -- a click anywhere else closes it
+        menu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+        menu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+        menu:SetScript("OnEvent", function(self)
+            C_Timer.After(0, function() if not self:IsMouseOver() then self:Hide() end end)
+        end)
+        win:HookScript("OnHide", function() menu:Hide() end)
+    end
+    GameTooltip:Hide()
+    local b = e.block
+    local list = {}
+    if e.mat then
+        local id = e.mat.id
+        menu.title:SetText(GetInfo(id) or ("item " .. id))
+        if e.type == "mat" and e.mat.source == "vendor" and C.ClearWaypoint then
+            list[#list + 1] = { TX("Remove the arrow", "Richtungspfeil entfernen"), function() C.ClearWaypoint() end }
+        end
+        list[#list + 1] = { TX("Delete this material", "Dieses Material löschen"), function() G.DeleteMat(b, id) end }
+    else
+        menu.title:SetText(b.name)
+    end
+    list[#list + 1] = { TX("Delete everything of %s ...", "Alles von %s löschen ..."):format(b.name), function() AskChar(b) end }
+    list[#list + 1] = { "|cffff6060" .. TX("Delete the whole list ...", "Ganze Liste löschen ...") .. "|r", AskAll }
+    local w = menu.title:GetStringWidth() + 20
+    for i, it in ipairs(list) do
+        local m = menu.items[i]
+        if not m then
+            m = CreateFrame("Button", nil, menu)
+            m:SetHeight(20)
+            m:SetPoint("TOPLEFT", 4, -26 - (i - 1) * 20)
+            m:SetPoint("RIGHT", menu, "RIGHT", -4, 0)
+            m:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+            m.t = m:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            m.t:SetPoint("LEFT", 8, 0)
+            m:SetScript("OnClick", function(self) menu:Hide(); self.fn() end)
+            menu.items[i] = m
+        end
+        m.t:SetText(it[1]); m.fn = it[2]; m:Show()
+        w = math.max(w, m.t:GetStringWidth() + 24)
+    end
+    for i = #list + 1, #menu.items do menu.items[i]:Hide() end
+    menu:SetSize(math.max(150, w), 26 + #list * 20 + 6)
+    local x, y = GetCursorPosition()
+    local s = UIParent:GetEffectiveScale()
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s - 4, y / s + 4)
+    menu:Show()
+end
+
 local function RowClick(self, button)
     local e = self.e
     if not e then return end
+    if button == "RightButton" and CanDelete(e) then OpenRowMenu(e); return end
     if (e.type == "mat" or e.type == "cmat" or e.type == "bag") and IsModifiedClick and IsModifiedClick("CHATLINK") then
         if ns.AHSearch(e.mat.id) then return end
         local _, link = GetInfo(e.mat.id)
@@ -845,10 +1091,8 @@ local function RowClick(self, button)
         -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
         G.Remove(e.target.key or e.block.key, e.target)
     elseif e.type == "mat" and e.mat.source == "vendor" then
-        -- arrow to the nearest vendor (0.4.1); right-click removes it
-        if button == "RightButton" then
-            if C.ClearWaypoint then C.ClearWaypoint() end
-        else
+        -- arrow to the nearest vendor (0.4.1); the right-click menu removes it
+        do
             local v = G.NearestVendor(e.mat.id)
             if v and C.SetWaypoint then
                 local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
@@ -949,10 +1193,38 @@ local function GetRow(i)
     end
     row.minus = Step("-", -1)
     row.plus = Step("+", 1)
+    -- x to delete, shows while the mouse is on the row (15 Dec 2026)
+    local del = CreateFrame("Button", nil, row)
+    row.del = del
+    del:SetSize(14, ROW_H)
+    del:SetPoint("RIGHT", 0, 0)
+    del.text = del:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    del.text:SetPoint("CENTER")
+    del.text:SetText("x")
+    del.text:SetTextColor(0.7, 0.7, 0.7)
+    del:Hide()
+    del:SetScript("OnClick", function() if CanDelete(row.e) then DeleteRow(row.e) end end)
+    del:SetScript("OnEnter", function(self)
+        self.text:SetTextColor(1, 0.4, 0.4)
+        local e = row.e
+        if not e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(e.type == "header" and TX("Delete everything of %s", "Alles von %s löschen"):format(e.block.name)
+            or TX("Delete this material", "Dieses Material löschen"), 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    del:SetScript("OnLeave", function(self)
+        self.text:SetTextColor(0.7, 0.7, 0.7)
+        GameTooltip:Hide()
+        if not row:IsMouseOver() then self:Hide() end
+    end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", RowClick)
-    row:SetScript("OnEnter", RowEnter)
-    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:SetScript("OnEnter", function(self) self.del:SetShown(CanDelete(self.e)); RowEnter(self) end)
+    row:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        if not self:IsMouseOver() then self.del:Hide() end
+    end)
     row:EnableMouseWheel(true)
     row:SetScript("OnMouseWheel", RowWheel)
     rows[i] = row
@@ -963,8 +1235,6 @@ local function ItemText(id)
     local name = GetInfo(id)
     return name or ("item " .. id)
 end
-
-local blocksCache = {}
 
 Render = function()
     if not C or not C.Char() then return end
@@ -1022,7 +1292,8 @@ Render = function()
         row.hint:SetText("")
         row.cnt:SetText("")
         row.minus:Hide(); row.plus:Hide()
-        row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", -2, 0); row.cnt:SetWidth(52)
+        row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", -15, 0); row.cnt:SetWidth(52)
+        row.del:SetShown(CanDelete(e) and row:IsMouseOver())
         row.cnt:SetFontObject(GameFontHighlightSmall)
         if e.type == "header" then
             local b = e.block
@@ -1157,6 +1428,7 @@ Render = function()
         row.check:Hide()
         row.bg:Hide()
         row.minus:Hide(); row.plus:Hide()
+        row.del:Hide()
         row.tag:SetText("")
         row.hint:SetText("")
         row.cnt:SetText("")
@@ -1480,6 +1752,9 @@ ev:SetScript("OnEvent", function(_, event)
             pcall(MovePins)
             G.Refresh()
             UpdateShown()
+            -- deleted by another character: twice, the game's tracked recipes may come late
+            C_Timer.After(3, function() pcall(ApplyClear, false) end)
+            C_Timer.After(10, function() pcall(ApplyClear, true) end)
         end)
         return
     end

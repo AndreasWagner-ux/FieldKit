@@ -712,7 +712,7 @@ local function RowEnter(self)
             if i == 1 then GameTooltip:SetText(l[1], l[2], l[3], l[4]) else GameTooltip:AddLine(l[1], l[2], l[3], l[4], true) end
         end
         GameTooltip:AddLine(TX("Click: open the list.", "Klick: Liste öffnen."), 0.5, 0.75, 1, true)
-        if d.chip.way then GameTooltip:AddLine(TX("Right-click: Arrow to the nearest one.", "Rechtsklick: Arrow zum nächsten."), 0.5, 0.75, 1, true) end
+        if d.chip.way then GameTooltip:AddLine(TX("Right-click: Arrow to the nearest one.", "Rechtsklick: Richtungspfeil zum nächsten."), 0.5, 0.75, 1, true) end
         GameTooltip:Show()
     elseif d.kind == "head" then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -870,7 +870,7 @@ local function GetRow(i)
         if not (d and ns.Vendors and ns.Vendors.AddNearestLines(GameTooltip, d.id)) then
             GameTooltip:AddLine(TX("No vendor known.", "Kein Händler bekannt."), 0.7, 0.7, 0.7)
         end
-        GameTooltip:AddLine(TX("Click: arrow to this vendor.", "Klick: Pfeil zu diesem Händler."), 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(TX("Click: arrow to this vendor.", "Klick: Richtungspfeil zu diesem Händler."), 0.5, 0.75, 1, true)
         GameTooltip:Show()
     end)
     r.varrow:SetScript("OnLeave", GameTooltip_Hide)

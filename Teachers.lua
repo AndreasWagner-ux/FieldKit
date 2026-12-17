@@ -235,7 +235,7 @@ function M.ArrowNow()
         return
     end
     ArrowTo(t)
-    FK().Print(TX("Arrow to %s (%s).", "Arrow zu %s (%s)."):format(t.name, ProfName(t.key)))
+    FK().Print(TX("Arrow to %s (%s).", "Richtungspfeil zu %s (%s)."):format(t.name, ProfName(t.key)))
 end
 
 ------------------------------------------------------------
@@ -368,7 +368,7 @@ mineBtn:SetScript("OnClick", function() S().teachMine = not S().teachMine; picke
 Tip(mineBtn, TX("Only my professions", "Nur meine Berufe"),
     TX("On: only trainers for the professions of this character.", "An: nur Lehrer für die Berufe dieses Charakters."))
 
-local nowArrow = Flat(TX("Arrow: something new to learn", "Arrow: nächster Lehrer mit Neuem für mich"), DE and 264 or 200)
+local nowArrow = Flat(TX("Arrow: something new to learn", "Richtungspfeil: nächster Lehrer mit Neuem für mich"), DE and 310 or 200)
 nowArrow:SetPoint("TOPLEFT", 22, -132)
 nowArrow.icon = nowArrow:CreateTexture(nil, "ARTWORK")
 nowArrow.icon:SetSize(16, 16)
@@ -379,7 +379,7 @@ nowArrow.text:SetPoint("LEFT", nowArrow.icon, "RIGHT", 4, 0)
 nowArrow:SetScript("OnClick", function() M.ArrowNow() end)
 Tip(nowArrow, TX("Something new to learn", "Neues lernen"),
     TX("Sets the arrow to the nearest trainer of your faction where you can learn a rank or a recipe right now.",
-        "Setzt den Arrow zum nächsten Lehrer deiner Fraktion, bei dem du jetzt einen Rang oder ein Rezept lernen kannst."))
+        "Setzt den Richtungspfeil zum nächsten Lehrer deiner Fraktion, bei dem du jetzt einen Rang oder ein Rezept lernen kannst."))
 
 local count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 count:SetPoint("TOPRIGHT", -26, -138)
@@ -541,7 +541,7 @@ local function TeacherTooltip(self, c)
     if t.side == "B" then GameTooltip:AddLine(TX("Neutral", "Neutral"), 0.7, 0.7, 0.7)
     elseif not MySide(t) then GameTooltip:AddLine(TX("Other faction", "Andere Fraktion"), 1, 0.3, 0.3) end
     GameTooltip:AddLine(TX("Click: show what they teach.", "Klick: zeigt, was er lehrt."), 0.5, 0.75, 1, true)
-    GameTooltip:AddLine(TX("Right-click or arrow icon: set the arrow.", "Rechtsklick oder Arrow-Icon: Arrow setzen."), 0.5, 0.75, 1, true)
+    GameTooltip:AddLine(TX("Right-click or arrow icon: set the arrow.", "Rechtsklick oder Richtungspfeil-Icon: Richtungspfeil setzen."), 0.5, 0.75, 1, true)
     GameTooltip:Show()
 end
 
@@ -558,7 +558,7 @@ local function RecipeTooltip(self, d)
         local who = ns.Chars.WhoKnows(d.r[1])
         if who then GameTooltip:AddDoubleLine(TX("Known by", "Kennt"), who, 1, 0.82, 0, 0.25, 1, 0.25) end
     end
-    GameTooltip:AddLine(TX("Right-click: arrow to this trainer.", "Rechtsklick: Arrow zu diesem Lehrer."), 0.5, 0.75, 1, true)
+    GameTooltip:AddLine(TX("Right-click: arrow to this trainer.", "Rechtsklick: Richtungspfeil zu diesem Lehrer."), 0.5, 0.75, 1, true)
     GameTooltip:Show()
 end
 
@@ -614,8 +614,8 @@ local function GetRow(i)
     end)
     r.arrow:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Arrow", 1, 1, 1)
-        GameTooltip:AddLine(TX("Sets the arrow to this trainer.", "Setzt den Arrow zu diesem Lehrer."), 1, 0.82, 0, true)
+        GameTooltip:SetText(TX("Arrow", "Richtungspfeil"), 1, 1, 1)
+        GameTooltip:AddLine(TX("Sets the arrow to this trainer.", "Setzt den Richtungspfeil zu diesem Lehrer."), 1, 0.82, 0, true)
         GameTooltip:Show()
     end)
     r.arrow:SetScript("OnLeave", GameTooltip_Hide)
@@ -788,6 +788,7 @@ end)
 f:SetScript("OnShow", function()
     f:Raise()
     local p = S().teachPos
+    if ns.Cascade and ns.Cascade(f) then p = nil end
     if p then
         f:ClearAllPoints()
         f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
