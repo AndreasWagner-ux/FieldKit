@@ -1,0 +1,45 @@
+# Makes a release by itself when the version in Fieldkit.toc changes on main.
+# Can also be started by hand: Actions > Release > Run workflow.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [Fieldkit.toc]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^## Version: *//p' Fieldkit.toc | tr -d '\r ')
+          test -n "$version"
+          tag="v$version"
+          # older releases were tagged "v.0.6.5", newer ones "v0.6.6"
+          for t in "$tag" "v.$version"; do
+            if gh release view "$t" >/dev/null 2>&1; then
+              echo "$t is already released, nothing to do."
+              exit 0
+            fi
+          done
+          # release text: the section of this version in the README
+          tr -d '\r' < README.md | awk -v h="## Version $version" '
+            $0 == h { on = 1; next }
+            on && /^## / { exit }
+            on' > /tmp/notes.md
+          grep -q '[^[:space:]]' /tmp/notes.md || { echo "README has no section for $version"; exit 1; }
+          printf '\n**Installation:** unzip and copy the folder `Fieldkit` into `_forever_\\Interface\\AddOns`.\n' >> /tmp/notes.md
+          mkdir -p /tmp/build/Fieldkit
+          cp *.lua *.tga Fieldkit.toc README.md LICENSE /tmp/build/Fieldkit/
+          (cd /tmp/build && zip -qr "/tmp/Fieldkit-$version.zip" Fieldkit)
+          gh release create "$tag" "/tmp/Fieldkit-$version.zip" \
+            --target "$GITHUB_SHA" --title "Fieldkit $version" --notes-file /tmp/notes.md --latest
