@@ -12,10 +12,10 @@ local D = ns.Data
 local WB = {}
 ns.Workbench = WB
 
-local W, H = 820, 590
+local W, H = 820, 624
 local LIST_W = 440
 local ROW_H = 26
-local TOP = -150            -- top of the list and the detail panel
+local TOP = -184            -- top of the list and the detail panel
 local GOLD, GREY, GREEN, RED, ORANGE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff6060", "|cffff8040"
 local LIVE_TTL = 600        -- live AH data counts for 10 minutes
 
@@ -234,7 +234,7 @@ end
 local MODES = { "best", "skill", "gold", "easy", "raw" }
 local MODE_LABEL = {
     best = TX("Recommended", "Empfohlen"), skill = TX("Skill up", "Skillen"),
-    gold = TX("Gold", "Gold"), easy = TX("Easy", "Einfach"), raw = TX("Raw goods", "Rohware"),
+    gold = TX("Gold", "Gold"), easy = TX("Easy", "Einfach"), raw = TX("Materials", "Materialien"),
 }
 local MODE_TIP = {
     best = TX("Skill points first, at what a point really costs once you sell the item again. Then what makes gold.",
@@ -432,7 +432,8 @@ local Refresh            -- set below
 local ShowDetail         -- set below
 
 ------------------------------------------------------------
--- profession buttons (left) and mode buttons (right)
+-- profession buttons, below them the mode buttons (17 Dec 2026, Andreas: side by side they
+-- overlapped on a character with every profession)
 ------------------------------------------------------------
 local function CraftKeys()
     local c = FK().Char()
@@ -489,16 +490,32 @@ local function MakeProfButtons()
         else
             local pr = c.profs[key]
             b.icon:SetTexture(FK().ProfIcon(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
-            -- the chosen profession with its name, the others icon and skill only (room for the mode buttons)
             local rk = (pr.rank or 0) .. "/" .. (pr.max or 0)
-            b.text:SetText(key == state.key and (ProfName(key) .. "  " .. GREY .. rk .. "|r") or (GREY .. rk .. "|r"))
+            b.text:SetText(ProfName(key) .. "  " .. GREY .. rk .. "|r")
+            b.short = GREY .. rk .. "|r"
             b.tip = ProfName(key) .. "  " .. rk
         end
+        b:Show()
+    end
+    -- a row of its own: every profession with its name; only if that gets too wide, the ones
+    -- that are not chosen show icon and skill alone
+    local function Wide()
+        local w = -6
+        for i = 1, #keys do w = w + profBtns[i].text:GetStringWidth() + 42 end
+        return w
+    end
+    if Wide() > W - 44 then
+        for i = 1, #keys do
+            local b = profBtns[i]
+            if b.key ~= "all" and b.key ~= state.key then b.text:SetText(b.short) end
+        end
+    end
+    for i = 1, #keys do
+        local b = profBtns[i]
         b:SetWidth(b.text:GetStringWidth() + 36)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", x, -44)
         x = x + b:GetWidth() + 6
-        b:Show()
     end
     return keys
 end
@@ -519,18 +536,18 @@ local function UpdateButtons()
     end
 end
 
-for i = #MODES, 1, -1 do
+local MODE_W = math.floor((W - 44 - (#MODES - 1) * 6) / #MODES)
+for i = 1, #MODES do
     local mode = MODES[i]
     local b = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(68, 26)
+    b:SetSize(MODE_W, 26)
     b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.text:SetPoint("CENTER")
     b.text:SetText(MODE_LABEL[mode])
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     b.mode = mode
-    local right = -22 - (#MODES - i) * 72
-    b:SetPoint("TOPRIGHT", right, -44)
+    b:SetPoint("TOPLEFT", 22 + (i - 1) * (MODE_W + 6), -76)
     b:SetScript("OnClick", function()
         state.mode, state.offset = mode, 0
         S().wbMode = mode
@@ -570,7 +587,7 @@ end
 for i = 1, 3 do
     local c = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
     c:SetSize(CARD_W, 62)
-    c:SetPoint("TOPLEFT", 22 + (i - 1) * (CARD_W + 8), -78)
+    c:SetPoint("TOPLEFT", 22 + (i - 1) * (CARD_W + 8), -112)
     c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     c:SetBackdropColor(0.09, 0.07, 0.05, 0.95)
@@ -1358,7 +1375,7 @@ Refresh = function()
     MakeProfButtons()
     UpdateButtons()
     local raw = state.mode == "raw"
-    headName:SetText(raw and TX("Raw goods in your bags", "Rohware in deinen Taschen") or TX("Recipe", "Rezept"))
+    headName:SetText(raw and TX("Materials in your bags", "Materialien in deinen Taschen") or TX("Recipe", "Rezept"))
     headChance:SetText(raw and TX("Bags", "Taschen") or TX("Chance", "Chance"))
     headCost:SetText(raw and TX("AH each", "AH Stück") or TX("To buy", "Einkauf"))
     headLast:SetText(raw and TX("Worth", "Wert") or state.mode == "gold" and TX("Profit", "Gewinn")

@@ -38,6 +38,18 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.7
+
+No new files: a /reload is enough. If the version number still shows 0.6.6, restart the game once.
+
+- New: the **setup has tabs**: General, Prices, Learning, Guide, Gathering list, Professions and Skyborne (only with the racial). The window is much lower and keeps its size when you change tabs. The buttons Gathering list, Info and Reset windows are at the bottom of every tab.
+- Changed: **"Reset windows"** (was "Reset positions") puts every Fieldkit window back in the middle of the screen, the closed ones too. Before, it was only the old Fieldkit window and the gathering list.
+- Changed: crafting and gathering professions share one tab, and every profession is there only once. The switches now say what they do: "Gathering list shows what is missing" and "Gathering list shows what you have".
+- Changed: the **workbench** has two rows of buttons: your professions with their names, and the five views below them.
+- Changed: "Raw goods" in the workbench is now called "Materials".
+- Fixed: on a character with many professions, "Recommended" covered the First Aid button in the workbench.
+- Data: 7 vendors updated from the game (repairs or not, position).
+
 ## Version 0.6.6
 
 No new files: a /reload is enough. If the version number still shows 0.6.5, restart the game once.

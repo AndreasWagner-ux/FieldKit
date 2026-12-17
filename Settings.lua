@@ -196,6 +196,7 @@ local function Slider(parent, label, x, y, width, minV, maxV, get, set, show, ti
         if not loading then set(v) end
     end)
     Tip(s, label, tip)
+    holder.dy = 6 -- a little air above the label
     holder.Update = function()
         loading = true
         s:SetValue(get())
@@ -317,12 +318,6 @@ mm:SetScript("OnLeave", GameTooltip_Hide)
 ------------------------------------------------------------
 local win
 local items = {}    -- { widget, height, show = function() -> bool } in order
-local profChecks = {}
-local noProfs, noGather
-local gatherRows = {} -- per gathering profession: { title, checks }
--- 8 Dec 2026: fishing too, with its block of fish in the gathering list
-local GATHER_KEYS = { "herbalism", "skinning", "mining", "fishing" }
-
 -- 8 Dec 2026: card layout (Andreas picked "proposal 2"): two columns of cards, each card
 -- a framed panel with its title and a small status badge, one switch per row so no label
 -- is cut off. Cards that depend on the character's professions take only the room they need.
@@ -330,13 +325,13 @@ local COL_W = 420           -- width of a column (card width + gap)
 local CARD_W = 404          -- width of a card
 local PAD = 12              -- inner margin of a card
 local INNER = CARD_W - 2 * PAD
-local curCol = 1
+local side, group = 1, nil -- column of the next rows; rows of one block (professions)
 local bottomBar
 local cards = {}
 local curCard
 
-local function Add(widget, height, show, x)
-    local it = { w = widget, h = height, show = show, x = x or 0 }
+local function Add(widget, height, show)
+    local it = { w = widget, h = height, show = show, side = side, group = group or {} }
     if curCard then curCard.items[#curCard.items + 1] = it end
     return widget
 end
@@ -391,11 +386,12 @@ local function Pair(left, right, height, showLeft, showRight)
     if right then Row(right, height, showRight) end
 end
 
--- a card: framed panel with title (and an optional badge on the right)
-local function Section(text, badge)
-    local c = { col = curCol, items = {}, badge = badge }
+-- a card: framed panel with title (and an optional badge on the right), tab = text of its tab
+local function Section(text, badge, tab)
+    side, group = 1, nil
+    local c = { items = {}, badge = badge, tab = tab or text }
     local f = CreateFrame("Frame", nil, win, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    f:SetWidth(CARD_W)
+    f:SetWidth(COL_W * 2 - 6)
     f:SetFrameLevel(win:GetFrameLevel() + 1)
     if f.SetBackdrop then
         f:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
@@ -474,49 +470,160 @@ local function NotInSA(b, label, key, toggle)
     end)
 end
 
-local function Layout()
-    local ys = { -38, -38 }
-    for _, c in ipairs(cards) do
-        local col = c.col or 1
-        local x0 = 10 + (col - 1) * COL_W
-        local any = false
-        for _, it in ipairs(c.items) do
-            if not it.show or it.show() then any = true break end
+-- 17 Dec 2026 (Andreas): tabs like Squared Away's setup, one per card. Only the open card is
+-- shown, over the full width with its switches in two columns; the window is as tall as the
+-- tallest tab, so it does not jump. The buttons at the bottom belong to every tab.
+local FULL_W = COL_W * 2 - 6
+local TAB_TOP, TAB_H = -38, 30
+local activeTab = 1
+local tabBar
+local function CardUsed(c)
+    for _, it in ipairs(c.items) do
+        if not it.show or it.show() then return true end
+    end
+    return not c.hideEmpty
+end
+local function HideItems(c)
+    c.frame:Hide()
+    for _, it in ipairs(c.items) do it.w:Hide() end
+end
+-- places the rows of a card (draw = false: only measure), gives its height
+local function PlaceCard(c, top, draw)
+    local list, total = {}, 0
+    for _, it in ipairs(c.items) do
+        if not it.show or it.show() then
+            list[#list + 1] = it
+            total = total + it.h
+        elseif draw then
+            it.w:Hide()
         end
-        if not any and c.hideEmpty then
-            c.frame:Hide()
-            for _, it in ipairs(c.items) do it.w:Hide() end
+    end
+    local ys = { top - 32, top - 32 }
+    local side, used, last = 1, 0, nil
+    local block = {} -- height of each block
+    for _, it in ipairs(list) do block[it.group] = (block[it.group] or 0) + it.h end
+    for _, it in ipairs(list) do
+        if c.auto then
+            -- professions: blocks stay whole, the second column starts where both
+            -- columns come out closest to the same height
+            if side == 1 and last and it.group ~= last and used * 2 + block[it.group] > total then side = 2 end
+            used, last = used + it.h, it.group
         else
-            local top = ys[col]
-            local y = top - 30
-            for _, it in ipairs(c.items) do
-                it.w:ClearAllPoints()
-                if not it.show or it.show() then
-                    it.w:SetPoint("TOPLEFT", win, "TOPLEFT", x0 + PAD + (it.x or 0), y)
-                    it.w:SetFrameLevel(c.frame:GetFrameLevel() + 2)
-                    it.w:Show()
-                    y = y - it.h
-                else
-                    it.w:Hide()
-                end
-            end
-            y = y - 6
-            c.frame:ClearAllPoints()
-            c.frame:SetPoint("TOPLEFT", win, "TOPLEFT", x0, top)
-            c.frame:SetHeight(top - y)
-            c.frame:Show()
-            if c.Update then c.Update() end
-            ys[col] = y - 10
+            side = it.side
+        end
+        if draw then
+            it.w:ClearAllPoints()
+            it.w:SetPoint("TOPLEFT", win, "TOPLEFT", 10 + PAD + (side - 1) * (COL_W + 6), ys[side] - (it.w.dy or 0))
+            it.w:SetFrameLevel(c.frame:GetFrameLevel() + 2)
+            it.w:Show()
+        end
+        ys[side] = ys[side] - it.h
+    end
+    return top - math.min(ys[1], ys[2]) + 8
+end
+
+local function TabColors()
+    for i, b in ipairs(tabBar.tabs) do
+        local on = i == activeTab
+        if b.SetBackdropColor then b:SetBackdropColor(0.09, 0.11, 0.14, on and 1 or 0.5) end
+        if on then b.text:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3]) else b.text:SetTextColor(0.7, 0.7, 0.7) end
+        b.line:SetShown(on)
+    end
+end
+
+local function Layout()
+    if not CardUsed(cards[activeTab]) then activeTab = 1 end
+    -- tabs: as wide as their text, a card without anything for this character has none
+    local x = 0
+    for i, b in ipairs(tabBar.tabs) do
+        local used = CardUsed(cards[i])
+        b:SetShown(used)
+        if used then
+            local w = math.max(82, math.ceil(b.text:GetStringWidth()) + 24)
+            b:SetWidth(w)
+            b:ClearAllPoints()
+            b:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", x, 1)
+            x = x + w + 5
         end
     end
-    local y = math.min(ys[1], ys[2])
-    if bottomBar then
-        bottomBar:ClearAllPoints()
-        bottomBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y)
-        bottomBar:Show()
-        y = y - 62
+    TabColors()
+    local top = TAB_TOP - TAB_H - 10
+    local height = 0
+    for i, c in ipairs(cards) do
+        if CardUsed(c) then height = math.max(height, PlaceCard(c, top, false)) end
+        if i ~= activeTab then HideItems(c) end
     end
-    win:SetHeight(-y + 4)
+    local c = cards[activeTab]
+    c.frame:ClearAllPoints()
+    c.frame:SetPoint("TOPLEFT", win, "TOPLEFT", 10, top)
+    c.frame:SetHeight(height)
+    c.frame:Show()
+    PlaceCard(c, top, true)
+    if c.Update then c.Update() end
+    local y = top - height - 10
+    bottomBar:ClearAllPoints()
+    bottomBar:SetPoint("TOPLEFT", win, "TOPLEFT", 0, y)
+    bottomBar:Show()
+    win:SetHeight(-y + 62 + 4)
+end
+
+local function BuildTabs()
+    tabBar = CreateFrame("Frame", nil, win)
+    tabBar:SetSize(FULL_W, TAB_H)
+    tabBar:SetPoint("TOPLEFT", win, "TOPLEFT", 10, TAB_TOP)
+    local line = tabBar:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 1)
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", 0, 0)
+    tabBar.tabs = {}
+    for i, c in ipairs(cards) do
+        local b = CreateFrame("Button", nil, tabBar, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        b:SetSize(90, 28)
+        if b.SetBackdrop then
+            b:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+            b:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+        end
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        b.text:SetPoint("CENTER")
+        b.text:SetText(c.tab)
+        b.line = b:CreateTexture(nil, "OVERLAY")
+        b.line:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+        b.line:SetHeight(2)
+        b.line:SetPoint("BOTTOMLEFT", 0, 0)
+        b.line:SetPoint("BOTTOMRIGHT", 0, 0)
+        b:SetScript("OnEnter", function(self) if i ~= activeTab then self.text:SetTextColor(1, 1, 1) end end)
+        b:SetScript("OnLeave", TabColors)
+        b:SetScript("OnClick", function()
+            activeTab = i
+            ns.SettingsRefresh()
+        end)
+        tabBar.tabs[i] = b
+    end
+end
+
+-- "Reset windows" (17 Dec 2026): every Fieldkit window back to the middle, also the closed ones
+local function ResetWindows()
+    C().ResetMain()
+    ns.Gather.ResetPlace()
+    local s = S()
+    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos = nil, nil, nil, nil, nil, nil
+    local n = 0
+    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench" }) do
+        local w = _G[name]
+        -- beside the profession window it has its fixed place
+        if w and not (w:IsShown() and w.docked) and not (InCombatLockdown() and w:IsProtected()) then
+            w.fkUndo, w.fkBase, w.fkCascaded = nil, nil, nil
+            w:ClearAllPoints()
+            -- several open ones: each a title bar lower, so none hides another
+            if w:IsShown() then
+                w:SetPoint("CENTER", n * 40, -n * 40)
+                n = n + 1
+            else
+                w:SetPoint("CENTER")
+            end
+        end
+    end
 end
 
 local function Build()
@@ -527,9 +634,8 @@ local function Build()
         return b
     end
 
-    curCol = 1
-    -- Window
-    Section(L.SEC_WINDOW)
+    -- General
+    Section(L.SEC_WINDOW, nil, L.SEC_WINDOW)
     Pair(Chk(L.OPT_AUTO, function() return S().autoOpen end, function(v) S().autoOpen = v end, L.TIP_AUTO, true))
     Pair(Chk(L.OPT_FK, function() return S().showFK end, function(v) S().showFK = v; C().UpdateToggleButton() end, L.TIP_FK),
         Chk(L.OPT_MM, function() return S().minimap end, function(v) S().minimap = v; UpdateMinimap() end, L.TIP_MM))
@@ -539,6 +645,7 @@ local function Build()
         local b = _G.FieldkitProfitBox
         if b and not v then b:Hide() end
     end, L.TIP_PROFITBOX, true))
+    side = 2
     -- at a vendor: sell junk and repair (8 Dec 2026, also in SquaredAway). 10 Dec 2026: while
     -- Squared Away has one of them on, it is greyed here and a click says why
     local junk = Chk(L.OPT_JUNK, function() return S().autoJunk ~= false end, function(v) S().autoJunk = v end, L.TIP_JUNK)
@@ -553,7 +660,7 @@ local function Build()
     Section(L.SEC_PRICES, function()
         local v = S().priceSource or "auto"
         return v == "fieldkit" and L.OPT_SRC_FK or (v == "auctionator" and L.OPT_SRC_AUX or L.BADGE_AUTO)
-    end)
+    end, L.TAB_PRICES)
     local src = {}
     local function Src(value, label)
         local b = Chk(label, function() return (S().priceSource or "auto") == value end,
@@ -574,7 +681,9 @@ local function Build()
         C().RefreshMain()
     end)
     Pair(sAuto, sFk)
-    Pair(sAux, Chk(L.OPT_AUTOSCAN, function() return S().autoScan == true end, function(v) S().autoScan = v end, L.TIP_AUTOSCAN))
+    Pair(sAux)
+    side = 2
+    Pair(Chk(L.OPT_AUTOSCAN, function() return S().autoScan == true end, function(v) S().autoScan = v end, L.TIP_AUTOSCAN))
     do
         local holder = CreateFrame("Frame", nil, win)
         holder:SetSize(INNER, 30)
@@ -596,6 +705,7 @@ local function Build()
     -- Learning
     Section(L.SEC_LEARN)
     Pair(Chk(L.OPT_TRAINER, function() return S().trainerNote end, function(v) S().trainerNote = v end, L.TIP_TRAINER, true))
+    side = 2
     Add(Slider(win, L.OPT_SOON, 0, 0, INNER, 5, 50,
         function() return S().soon or 25 end,
         function(v) S().soon = v; C().RefreshMain() end,
@@ -612,17 +722,20 @@ local function Build()
         Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
             function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
     -- 14 Dec 2026 (Andreas): loot text above the character
+    side = 2
     Pair(Chk(GetLocale() == "deDE" and "Beute-Text über dem Charakter" or "Loot text above the character",
         function() return S().lootText ~= false end,
         function(v) S().lootText = v; if ns.LootText then ns.LootText.SetMovable(win:IsShown()) end end,
         GetLocale() == "deDE" and "Was du bekommst, schwebt kurz über deinem Charakter nach oben: grün für diesen Charakter, gelb für einen anderen deiner Charaktere, grau der Rest, mit der Anzahl in den Taschen. Solange das Setup offen ist, zeigt ein Rahmen den Startpunkt: ziehen zum Verschieben. Test: /fk beute"
             or "What you get floats up above your character: green for this character, yellow for another of your characters, grey for the rest, with the count in your bags. While the setup is open a frame shows the start point: drag to move. Test: /fk loot",
         true))
+    side = 1
     local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
     Needs(tt, L.OPT_TOMTOM, TomTomInstalled, L.TOMTOM_MISSING, function() S().tomtom = not (S().tomtom ~= false) end)
     Pair(tt)
     Pair(Chk(L.OPT_CITIES, function() return S().gatherCities == true end,
         function(v) S().gatherCities = v end, L.TIP_CITIES, true))
+    side = 2
     -- 8 Dec 2026: class trainer in the minimap tracking menu, per character
     Pair(Chk(L.OPT_CLASSTRAINER or "Class trainer on the minimap", function()
             if ns.Track then
@@ -640,6 +753,7 @@ local function Build()
             local t = C().Char().track; return not (t and t.proftrainer == false)
         end,
         function(v) if ns.Track then ns.Track.Set("proftrainer", v) end end, L.TIP_PROFTRAINER, true))
+    side = 1
     -- units: two checks that act like radio buttons
     local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
         function() S().units = "m" end, L.TIP_UNITS)
@@ -652,6 +766,99 @@ local function Build()
         function() return S().arrowSize or 100 end,
         function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
         function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 0)
+
+    -- Gathering list
+    Section(L.SEC_LIST, function() return S().gatherShow and L.BADGE_ON or L.BADGE_OFF end)
+    Pair(Chk(L.OPT_LIST, function() return S().gatherShow end, function(v) ns.Gather.Toggle(v) end, L.TIP_LIST),
+        Chk(L.OPT_COMBAT, function() return S().gatherCombat end, function(v) S().gatherCombat = v; ns.Gather.UpdateShown() end, L.TIP_COMBAT))
+    Pair(Chk(L.OPT_BANK, function() return S().bank end, function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK),
+        Chk(L.OPT_RESOLVE, function() return S().resolve end, function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE))
+    side = 2
+    Pair(Chk(L.OPT_SUGGEST, function() return S().suggest end, function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST),
+        Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP))
+    Add(Slider(win, L.OPT_STACK, 0, 0, INNER, 1, 20,
+        function() return S().stack or 10 end,
+        function(v) S().stack = v; ns.Gather.Refresh() end,
+        function(v) return tostring(v) end, L.TIP_STACK), 40, nil, 0)
+    -- (sliders are placed with an inset of 18)
+
+    -- Professions (17 Dec 2026, Andreas: one tab for crafting and gathering, every profession
+    -- once): name and skill, a bar, then its switches
+    Section(L.TAB_PROFS).auto = true
+    local function Crafts(key)
+        for _, k in ipairs(ns.Gather.ProfKeys()) do if k == key then return true end end
+        return false
+    end
+    local GATHERS = { herbalism = true, skinning = true, mining = true, fishing = true }
+    local function Gathers(key) return GATHERS[key] and C().Char().profs[key] ~= nil or false end
+    do
+        local holder = CreateFrame("Frame", nil, win)
+        holder:SetSize(INNER, 20)
+        local t = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        t:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
+        t:SetTextColor(0.6, 0.6, 0.6)
+        t:SetText(L.NO_PROFS_FOUND)
+        Add(holder, 22, function()
+            for _, key in ipairs(D.ORDER) do if Crafts(key) or Gathers(key) then return false end end
+            return true
+        end)
+    end
+    for _, key in ipairs(D.ORDER) do
+        group = key -- title, bar and switches stay together
+        local function CraftsIt() return Crafts(key) end
+        local function GathersIt() return Gathers(key) end
+        local function Has() return Crafts(key) or Gathers(key) end
+        local title = CreateFrame("Frame", nil, win)
+        title:SetSize(INNER, 30)
+        title.dy = 8 -- air above each profession
+        local t = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -2)
+        local rk = title:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        rk:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, -2)
+        local bar = SkillBar(title, INNER)
+        bar:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -17)
+        title.Update = function()
+            local pr = C().Char().profs[key]
+            t:SetText(pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
+            rk:SetText(pr and ((pr.rank or 0) .. " / " .. (pr.max or 0)) or "")
+            bar.Set(pr and pr.rank, pr and pr.max)
+        end
+        checks[#checks + 1] = title
+        Add(title, 40, Has)
+        -- show it in the gathering list: its recipes, and what you gathered and carry
+        local function ListChk(label, offKey, tip)
+            return Chk(label, function() return not C().Char().gather.off[offKey] end,
+                function(v)
+                    C().Char().gather.off[offKey] = (not v) or nil
+                    ns.Gather.Refresh()
+                end, tip)
+        end
+        Pair(ListChk(L.OPT_LIST_RECIPES, key, L.TIP_PROF), nil, 24, CraftsIt)
+        if GATHERS[key] then
+            Pair(ListChk(L.OPT_LIST_GATHERED, "gather_" .. key, L.TIP_SHOWINLIST_GATHER), nil, 24, GathersIt)
+        end
+        local field = key == "herbalism" and "herbArrow" or (key == "mining" and "oreArrow") or nil
+        if field then
+            local label = field == "herbArrow" and L.OPT_HERBARROW or L.OPT_OREARROW
+            local function Set(v)
+                if ns.Arrow then ns.Arrow.HerbMode(v, field == "oreArrow" and field or nil) else C().Char()[field] = v end
+            end
+            local arrow = Chk(label, function() return C().Char()[field] == true end, Set,
+                field == "herbArrow" and L.TIP_HERBARROW or L.TIP_OREARROW)
+            Needs(arrow, label, GMLoaded, L.GM_MISSING, function() Set(not (C().Char()[field] == true)) end)
+            Pair(arrow, nil, 24, GathersIt)
+            -- minimap tracking (Find Herbs / Find Minerals), per character: shows what the
+            -- minimap really does; a click switches the minimap search
+            Pair(Chk(L.OPT_TRACK, function()
+                    if ns.Track then
+                        local on = ns.Track.IsOn(key)
+                        if on ~= nil then return on end
+                    end
+                    local tr = C().Char().track; return not (tr and tr[key] == false)
+                end,
+                function(v) if ns.Track then ns.Track.Set(key, v) end end, L.TIP_TRACK), nil, 24, GathersIt)
+        end
+    end
 
     -- Skyborne: leyline arrow (10 Dec 2026, the same as Squared Away's), only for characters
     -- with the racial; needs Skyborne Leyline & Convergence Marker; off while on in Squared Away
@@ -679,128 +886,7 @@ local function Build()
         Pair(ley, nil, 24, Known)
     end
 
-    curCol = 2
-    -- Gathering list
-    Section(L.SEC_LIST, function() return S().gatherShow and L.BADGE_ON or L.BADGE_OFF end)
-    Pair(Chk(L.OPT_LIST, function() return S().gatherShow end, function(v) ns.Gather.Toggle(v) end, L.TIP_LIST),
-        Chk(L.OPT_COMBAT, function() return S().gatherCombat end, function(v) S().gatherCombat = v; ns.Gather.UpdateShown() end, L.TIP_COMBAT))
-    Pair(Chk(L.OPT_BANK, function() return S().bank end, function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK),
-        Chk(L.OPT_RESOLVE, function() return S().resolve end, function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE))
-    Pair(Chk(L.OPT_SUGGEST, function() return S().suggest end, function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST),
-        Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP))
-    Add(Slider(win, L.OPT_STACK, 0, 0, INNER, 1, 20,
-        function() return S().stack or 10 end,
-        function(v) S().stack = v; ns.Gather.Refresh() end,
-        function(v) return tostring(v) end, L.TIP_STACK), 40, nil, 0)
-    -- (sliders are placed with an inset of 18)
-
-    -- Professions (crafting): one block each in the gathering list
-    Section(L.SEC_PROFS)
-    noProfs = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    noProfs:SetTextColor(0.6, 0.6, 0.6)
-    noProfs:SetText(L.NO_PROFS)
-    do
-        local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(INNER, 20)
-        noProfs:SetParent(holder); noProfs:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
-        Add(holder, 22, function() return #ns.Gather.ProfKeys() == 0 end)
-    end
-    -- same look as the gatherers (8 Dec 2026, Andreas): name left in gold, skill right,
-    -- a full-width bar, the switch below
-    for i = 1, 12 do
-        local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(INNER, 56)
-        local t = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        t:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
-        local rk = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        rk:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -2)
-        local bar = SkillBar(holder, INNER)
-        bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -17)
-        local b = Chk(L.OPT_SHOWINLIST, function() return false end, function() end, L.TIP_PROF)
-        b:SetParent(holder); b:ClearAllPoints(); b:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -30)
-        b:SetWidth(INNER)
-        b.title, b.rank, b.bar = t, rk, bar
-        profChecks[i] = b
-        Add(holder, 58, function() return ns.Gather.ProfKeys()[i] ~= nil end)
-    end
-
-    -- Gatherers: herbalism, skinning, mining (only those you know)
-    Section(L.SEC_GATHER)
-    do
-        local holder = CreateFrame("Frame", nil, win)
-        holder:SetSize(INNER, 20)
-        noGather = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        noGather:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -2)
-        noGather:SetTextColor(0.6, 0.6, 0.6)
-        noGather:SetText(L.NO_GATHER)
-        Add(holder, 22, function()
-            local p = C().Char().profs
-            return not (p.herbalism or p.skinning or p.mining or p.fishing)
-        end)
-    end
-    -- minimap tracking switch (Find Herbs / Find Minerals), per character
-    local function TrackChk(key)
-        -- shows what the minimap really does; a click switches the minimap search
-        return Chk(L.OPT_TRACK, function()
-                if ns.Track then
-                    local on = ns.Track.IsOn(key)
-                    if on ~= nil then return on end
-                end
-                local t = C().Char().track; return not (t and t[key] == false)
-            end,
-            function(v)
-                if ns.Track then ns.Track.Set(key, v) end
-            end, L.TIP_TRACK)
-    end
-    for _, key in ipairs(GATHER_KEYS) do
-        local function Has() return C().Char().profs[key] ~= nil end
-        local title = CreateFrame("Frame", nil, win)
-        title:SetSize(INNER, 30)
-        local t = title:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        t:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -2)
-        local rk = title:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        rk:SetPoint("TOPRIGHT", title, "TOPRIGHT", 0, -2)
-        local bar = SkillBar(title, INNER)
-        bar:SetPoint("TOPLEFT", title, "TOPLEFT", 0, -17)
-        title.Update = function()
-            local pr = C().Char().profs[key]
-            if pr then
-                t:SetText(pr.name)
-                rk:SetText((pr.rank or 0) .. " / " .. (pr.max or 0))
-                bar.Set(pr.rank, pr.max)
-            end
-        end
-        checks[#checks + 1] = title
-        Add(title, 32, Has)
-        -- 8 Dec 2026: the switch shows the block with what you carry in the gathering list
-        local count = Chk(L.OPT_SHOWINLIST,
-            function() return not C().Char().gather.off["gather_" .. key] end,
-            function(v)
-                C().Char().gather.off["gather_" .. key] = (not v) or nil
-                ns.Gather.Refresh()
-            end, L.TIP_SHOWINLIST_GATHER)
-        if key == "herbalism" then
-            local herb = Chk(L.OPT_HERBARROW, function() return C().Char().herbArrow == true end,
-                function(v) if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end end, L.TIP_HERBARROW)
-            Needs(herb, L.OPT_HERBARROW, GMLoaded, L.GM_MISSING, function()
-                local v = not (C().Char().herbArrow == true)
-                if ns.Arrow then ns.Arrow.HerbMode(v) else C().Char().herbArrow = v end
-            end)
-            Pair(herb, count, 24, Has, Has)
-            Pair(TrackChk(key), nil, 24, Has)
-        elseif key == "mining" then
-            local ore = Chk(L.OPT_OREARROW, function() return C().Char().oreArrow == true end,
-                function(v) if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end end, L.TIP_OREARROW)
-            Needs(ore, L.OPT_OREARROW, GMLoaded, L.GM_MISSING, function()
-                local v = not (C().Char().oreArrow == true)
-                if ns.Arrow then ns.Arrow.HerbMode(v, "oreArrow") else C().Char().oreArrow = v end
-            end)
-            Pair(ore, count, 24, Has, Has)
-            Pair(TrackChk(key), nil, 24, Has)
-        elseif count then
-            Pair(count, nil, 24, Has)
-        end
-    end
+    BuildTabs()
 
     -- Buttons and credit
     local bottom = CreateFrame("Frame", nil, win)
@@ -813,10 +899,7 @@ local function Build()
     b2:SetScript("OnClick", function() ToggleInfo("settings") end)
     local b3 = Tip(FlatButton(bottom, L.BTN_RESET, 132), L.BTN_RESET, L.TIP_BTN_RESET)
     b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
-    b3:SetScript("OnClick", function()
-        C().ResetMain()
-        ns.Gather.ResetPlace()
-    end)
+    b3:SetScript("OnClick", ResetWindows)
     local credit = bottom:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     credit:SetPoint("TOPLEFT", 18, -36)
     credit:SetPoint("TOPRIGHT", -18, -36)
@@ -844,24 +927,6 @@ end
 
 function ns.SettingsRefresh()
     if not win or not win:IsShown() then return end
-    -- crafting profession switches
-    local keys = ns.Gather.ProfKeys()
-    local off = ns.Core.Char().gather.off
-    for i, b in ipairs(profChecks) do
-        local key = keys[i]
-        if key then
-            local pr = ns.Core.Char().profs[key]
-            b.title:SetText(pr and pr.name or D.PROFS[key].names[GetLocale() == "deDE" and 2 or 1])
-            b.rank:SetText(pr and ((pr.rank or 0) .. " / " .. (pr.max or 0)) or "")
-            b.bar.Set(pr and pr.rank, pr and pr.max)
-            b.get = function() return not off[key] end
-            b:SetScript("OnClick", function()
-                off[key] = (not off[key]) or nil
-                b.Update()
-                ns.Gather.Refresh()
-            end)
-        end
-    end
     for _, c in ipairs(checks) do
         if c.Update then c.Update() end
     end

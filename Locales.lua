@@ -72,12 +72,11 @@ local L = {
     SETTINGS = "Settings",
     SEC_WINDOW = "General",
     SEC_LIST = "Gathering list",
-    SEC_PROFS = "Professions (crafting)",
     SEC_HINTS = "Hints",
-    SEC_GATHER = "Gatherers",
     SEC_GUIDE = "Guide",
     SEC_LEARN = "Learning",
-    NO_GATHER = "No gathering profession learned.",
+    TAB_PRICES = "Prices",
+    TAB_PROFS = "Professions",
     OPT_COUNTGATHER = "Count as \"gather\"",
     TIP_COUNTGATHER = "On: the gathering list marks what this profession can gather as \"gather\" (green).\n\nOff: it is listed as \"auction house\", for a character that should not gather it itself.",
     GATHER_OFF = "%s switched off",
@@ -102,8 +101,7 @@ local L = {
     TIP_RESOLVE = "If you can make a material yourself (for example bars with Smelting), the list also shows what you need for it, for example the ore.",
     OPT_STACK = "Amount to make",
     TIP_STACK = "How many food, potions, bandages or stones the list plans for. Gear is always 1. Change single recipes with the mouse wheel in the list.",
-    TIP_PROF = "Show this profession on the gathering list. The box in the list header does the same.",
-    NO_PROFS = "No crafting profession found yet.",
+    TIP_PROF = "The gathering list shows the recipes of this profession that you put on it, with the materials you still need for them.\n\nWithout a recipe on the list there is nothing to show.",
     OPT_TRAINER = "Trainer reminder at the skill cap",
     TIP_TRAINER = "One line in the chat when a profession reaches its skill cap, so you know it is time for the trainer.",
     OPT_MATTIP = "Note in item tooltips",
@@ -166,8 +164,8 @@ local L = {
     TIP_BTN_LIST = "Show or hide the gathering list.",
     BTN_INFO = "Info",
     TIP_BTN_INFO = "Explains the Fieldkit window, the gathering list and the buttons.",
-    BTN_RESET = "Reset positions",
-    TIP_BTN_RESET = "Puts the Fieldkit window and the gathering list back in the middle of the screen, the list at its normal size.",
+    BTN_RESET = "Reset windows",
+    TIP_BTN_RESET = "Puts every Fieldkit window back in the middle of the screen, the closed ones too, and the gathering list to its normal size.\n\nThe Arrow and the loot text stay where they are.",
     CREDIT = "Recipe, trainer and vendor data from ForeverDB.net (https://foreverdb.net), Classic data from CMaNGOS",
     PANEL_TEXT = "Fieldkit has its own settings window.",
     PANEL_BUTTON = "Open settings",
@@ -263,12 +261,11 @@ if GetLocale() == "deDE" then
     L.SETTINGS = "Einstellungen"
     L.SEC_WINDOW = "Allgemein"
     L.SEC_LIST = "Sammelliste"
-    L.SEC_PROFS = "Berufe (Herstellen)"
     L.SEC_HINTS = "Hinweise"
-    L.SEC_GATHER = "Sammler"
     L.SEC_GUIDE = "Wegweiser"
     L.SEC_LEARN = "Lernen"
-    L.NO_GATHER = "Kein Sammelberuf gelernt."
+    L.TAB_PRICES = "Preise"
+    L.TAB_PROFS = "Berufe"
     L.OPT_COUNTGATHER = "Als \"Sammeln\" zählen"
     L.TIP_COUNTGATHER = "An: Die Sammelliste zeigt, was dieser Beruf sammeln kann, als \"Sammeln\" (grün).\n\nAus: Es steht als \"AH\" in der Liste, für einen Charakter, der es nicht selbst sammeln soll."
     L.GATHER_OFF = "%s ausgeschaltet"
@@ -293,8 +290,7 @@ if GetLocale() == "deDE" then
     L.TIP_RESOLVE = "Wenn du ein Material selbst herstellen kannst (zum Beispiel Barren durch Verhütten), zeigt die Liste auch, was du dafür brauchst, zum Beispiel das Erz."
     L.OPT_STACK = "Anzahl herstellen"
     L.TIP_STACK = "Für wie viel Essen, Tränke, Verbände oder Steine die Liste plant. Ausrüstung ist immer 1. Einzelne Rezepte änderst du mit dem Mausrad in der Liste."
-    L.TIP_PROF = "Diesen Beruf in der Sammelliste zeigen. Das Kästchen in der Kopfzeile der Liste macht dasselbe."
-    L.NO_PROFS = "Noch kein Herstellungsberuf gefunden."
+    L.TIP_PROF = "Die Sammelliste zeigt die Rezepte dieses Berufs, die du darauf gesetzt hast, mit den Materialien, die dir dafür noch fehlen.\n\nOhne Rezept auf der Liste steht dort nichts."
     L.OPT_TRAINER = "Lehrer-Erinnerung an der Skill-Grenze"
     L.TIP_TRAINER = "Eine Zeile im Chat, wenn ein Beruf seine Skill-Grenze erreicht, damit du weißt, dass es Zeit für den Lehrer ist."
     L.OPT_MATTIP = "Hinweis im Gegenstands-Tooltip"
@@ -358,8 +354,8 @@ if GetLocale() == "deDE" then
     L.TIP_BTN_LIST = "Sammelliste zeigen oder verstecken."
     L.BTN_INFO = "Info"
     L.TIP_BTN_INFO = "Erklärt das Fieldkit-Fenster, die Sammelliste und die Buttons."
-    L.BTN_RESET = "Positionen zurücksetzen"
-    L.TIP_BTN_RESET = "Setzt das Fieldkit-Fenster und die Sammelliste zurück in die Bildschirmmitte, die Liste in normaler Größe."
+    L.BTN_RESET = "Fenster zurücksetzen"
+    L.TIP_BTN_RESET = "Setzt alle Fieldkit-Fenster zurück in die Bildschirmmitte, auch die geschlossenen, und die Sammelliste auf ihre normale Größe.\n\nRichtungspfeil und Beute-Text bleiben, wo sie sind."
     L.CREDIT = "Rezept-, Lehrer- und Händlerdaten von ForeverDB.net (https://foreverdb.net), Classic-Daten von CMaNGOS"
     L.PANEL_TEXT = "Fieldkit hat ein eigenes Einstellungsfenster."
     L.PANEL_BUTTON = "Einstellungen öffnen"
@@ -422,8 +418,8 @@ local W = {
     AGE_TODAY = "today", AGE_YESTERDAY = "yesterday", AGE_DAYS = "%d days ago",
     SEC_GENERAL = "General", SEC_GATHERING = "Gathering",
     BADGE_ON = "Active", BADGE_OFF = "Off", BADGE_AUTO = "Automatic",
-    OPT_SHOWINLIST = "Show in the gathering list",
-    TIP_SHOWINLIST_GATHER = "A block in the gathering list with what you carry of this profession (herbs, leather, ore ...), with what it is worth at the auction house.",
+    OPT_LIST_RECIPES = "Gathering list shows what is missing", OPT_LIST_GATHERED = "Gathering list shows what you have",
+    TIP_SHOWINLIST_GATHER = "The gathering list shows what you already have of this profession (herbs, leather, ore ...), with what it is worth at the auction house. You need no recipe for it.\n\nWith \"Count the bank\" on, your bank counts too.",
     IN_BAGS = "in your bags", BAG_EMPTY = "nothing in your bags yet",
     BAG_TIP = "What you carry of this gathering profession. Switch the block off in the settings, or with the box here.",
     BAG_WORTH = "%d in your bags, after AH cut",
@@ -504,8 +500,8 @@ local WDE = {
     AGE_TODAY = "heute", AGE_YESTERDAY = "gestern", AGE_DAYS = "vor %d Tagen",
     SEC_GENERAL = "Allgemein", SEC_GATHERING = "Sammeln",
     BADGE_ON = "Aktiv", BADGE_OFF = "Aus", BADGE_AUTO = "Automatisch",
-    OPT_SHOWINLIST = "In Sammelliste anzeigen",
-    TIP_SHOWINLIST_GATHER = "Ein Block in der Sammelliste mit dem, was du von diesem Beruf dabeihast (Kräuter, Leder, Erz ...), samt Wert im Auktionshaus.",
+    OPT_LIST_RECIPES = "Sammelliste zeigt, was noch fehlt", OPT_LIST_GATHERED = "Sammelliste zeigt, was du schon hast",
+    TIP_SHOWINLIST_GATHER = "Die Sammelliste zeigt, was du von diesem Beruf schon hast (Kräuter, Leder, Erz ...), mit dem Wert im Auktionshaus. Dafür brauchst du kein Rezept.\n\nIst \"Bank mitzählen\" an, zählt auch deine Bank.",
     IN_BAGS = "in deinen Taschen", BAG_EMPTY = "noch nichts in den Taschen",
     BAG_TIP = "Was du von diesem Sammelberuf dabeihast. Abschalten in den Einstellungen oder mit dem Kästchen hier.",
     BAG_WORTH = "%d in deinen Taschen, nach AH-Gebühr",
