@@ -11,6 +11,13 @@ RAW, OUT = sys.argv[1], sys.argv[2]
 SLUGS = ["alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking", "tailoring",
          "mining", "cooking", "first-aid", "herbalism", "skinning", "fishing"]
 SLUG2KEY = {"first-aid": "firstaid"}
+# From Blizzard's hotfixes of 17 Dec 2026, not in the ForeverDB recipe data (by recipe itemId):
+# recipes that no longer bind when picked up, and quests to finish before buying the recipe.
+BIND_FIX = {i: 2 for i in (250174, 250175, 250176, 250177, 250178, 250180, 250183, 250189, 249488)}
+# all 18 leg recipes of Aisarra Nightmeadow (Guardians of Hyjal)
+NEEDS_QUEST = {i: (96344, "Friendly Advice") for i in (
+    273952, 273956, 273960, 273964, 273968, 273972, 273976, 273980, 273984,
+    273988, 273992, 273996, 274000, 274004, 274008, 274012, 274016, 276542)}
 INVIS = re.compile(r"[\u200b-\u200f\u2060-\u206f\ufeff]")
 
 
@@ -65,6 +72,7 @@ for slug in SLUGS:
         ri = (src.get("recipeItem") or {}).get("itemId") or 0
         c = cmrec.get(str(ri)) if ri else None
         bind = c["bind"] if c else None
+        bind = BIND_FIX.get(ri, bind)
         if bind is not None:
             stats["bind"] += 1
         # vendors (Forever data, zone coordinates)
@@ -138,6 +146,7 @@ for slug in SLUGS:
             "{ " + ", ".join(lstr(o) for o in objs[:3]) + " }" if objs else "nil",
             "{ " + ", ".join(quests) + " }" if quests else "nil",
             num(rep), num(repRank), "true" if r.get("newInForever") else "nil", lstr(cat) if cat else "nil",
+            "{ %d, %s }" % (NEEDS_QUEST[ri][0], lstr(NEEDS_QUEST[ri][1])) if ri in NEEDS_QUEST else "nil",
         ]
         while fields and fields[-1] == "nil":
             fields.pop()
@@ -177,7 +186,7 @@ head += ["    },",
          "    --   15 { vendor npcId, price (copper), limited stock (0 = unlimited), seen in Forever (1/0), ... },",
          "    --   16 { creature npcId, drop chance % (-1 unknown), ... } (best five), 17 { world drop min level, max level },",
          "    --   18 { object names }, 19 { questId, name, side, ... }, 20 reputation faction id, 21 reputation rank,",
-         "    --   22 new in Forever, 23 category } }",
+         "    --   22 new in Forever, 23 category, 24 { questId (0 = unknown), name } to finish first } }",
          "    profs = {"]
 txt = "\n".join(head) + "\n" + "\n".join(profs_out) + "\n    },\n}\n"
 open(OUT, "w").write(txt)

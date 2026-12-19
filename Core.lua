@@ -2321,6 +2321,10 @@ local function DataNotes(e, lines)
         local rr = e[21] and ns.L and ns.L.REP_RANK and ns.L.REP_RANK[e[21]]
         lines[#lines + 1] = { T("SRC_REP", "Needs reputation: %s"):format((fname or ("#" .. e[20])) .. (rr and (" " .. rr) or "")), 1, 0.5, 0.25, true }
     end
+    -- quest to finish before you can buy the recipe (19 Dec 2026)
+    if e[24] then
+        lines[#lines + 1] = { T("SRC_NEEDQUEST", "Needs the completed quest: %s"):format(ns.QuestTitle(e[24][1], e[24][2])), 1, 0.5, 0.25, true }
+    end
     if e[22] then lines[#lines + 1] = { T("NEW_IN_FOREVER", "new in Forever"), 0.56, 0.75, 0.35 } end
 end
 

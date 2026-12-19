@@ -38,6 +38,14 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.8
+
+No new files: a /reload is enough. If the version number still shows 0.6.7, restart the game once.
+
+- New: the tooltip of a recipe you have not learned says whether the recipe is tradeable or binds when picked up. Before, only the overview showed it.
+- New: recipes that need a completed quest say so. The 18 leg recipes of Aisarra Nightmeadow in Mount Hyjal need "Friendly Advice".
+- Data: eight cooking recipes (for example Flank au Poivre and Swiftstrike Steak) and Formula: Enchant Bracer - Agility are tradeable since the hotfixes of December 17.
+
 ## Version 0.6.7
 
 No new files: a /reload is enough. If the version number still shows 0.6.6, restart the game once.

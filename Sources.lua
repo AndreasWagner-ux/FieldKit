@@ -29,6 +29,7 @@ local function DataEntry(key, id)
 end
 
 local function QuestTitle(id, fallback)
+    if not id or id == 0 then return fallback or "?" end
     local q = C_QuestLog
     if q and q.GetTitleForQuestID then
         local ok, t = pcall(q.GetTitleForQuestID, id)
@@ -37,6 +38,7 @@ local function QuestTitle(id, fallback)
     end
     return fallback or ("Quest " .. id)
 end
+ns.QuestTitle = QuestTitle
 
 -- "done", "log" (in the quest log) or "open"
 local function QuestState(id)

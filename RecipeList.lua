@@ -655,6 +655,13 @@ local function RecipeTooltip(row, x)
         if e and e[9] then GameTooltip:AddDoubleLine(TX("Learn at skill", "Lernbar ab Skill"), tostring(e[9]), 1, 0.82, 0, 1, 1, 1) end
         local w = e and WayNames(Ways(curKey, x.spell, e)) or ""
         if w ~= "" then GameTooltip:AddDoubleLine(TX("Source", "Herkunft"), w, 1, 0.82, 0, 1, 1, 1) end
+        -- tradeable or not, and the quest to finish first (19 Dec 2026)
+        local L = ns.L or {}
+        if e and e[13] == 1 and L.SRC_BIND_BOP then GameTooltip:AddLine(L.SRC_BIND_BOP, 1, 0.5, 0.25, true)
+        elseif e and (e[13] == 2 or e[13] == 0) and L.SRC_BIND_BOE then GameTooltip:AddLine(L.SRC_BIND_BOE, 0.5, 0.75, 1, true) end
+        if e and e[24] and L.SRC_NEEDQUEST then
+            GameTooltip:AddLine(L.SRC_NEEDQUEST:format(ns.QuestTitle(e[24][1], e[24][2])), 1, 0.5, 0.25, true)
+        end
         -- another of my characters already knows it (11 Dec 2026)
         local who = ns.Chars and ns.Chars.WhoKnows(x.spell)
         if who then GameTooltip:AddDoubleLine(TX("Known by", "Kennt"), who, 1, 0.82, 0, 0.25, 1, 0.25) end
