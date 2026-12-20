@@ -4401,7 +4401,7 @@ do
         local C = C_Container
         if not (C and C.GetContainerNumSlots) then return end
         local list, total = {}, 0
-        for bag = 0, 4 do
+        for bag = 0, ns.LAST_BAG do
             for slot = 1, C.GetContainerNumSlots(bag) or 0 do
                 local info = C.GetContainerItemInfo(bag, slot)
                 if info and info.quality == 0 and not info.hasNoValue and not info.isLocked then

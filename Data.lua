@@ -2,6 +2,9 @@
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
+
+-- Number of the last bag you carry: Forever has a fifth bag slot, for crafting materials (20 Dec 2026)
+ns.LAST_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag or 4
 ns.Data = {}
 local D = ns.Data
 

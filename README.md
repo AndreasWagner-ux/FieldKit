@@ -43,6 +43,18 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.12
+
+Coming from 0.6.10 or 0.6.11, a /reload is enough. From an older version, restart the game once.
+
+### English
+
+- Fixed: the send list and the junk selling skipped the fifth bag (reagent bag, for example a leatherworking pouch).
+
+### Deutsch
+
+- Behoben: Die Versandliste und der Ramsch-Verkauf haben die fünfte Tasche ausgelassen (Reagenzientasche, zum Beispiel ein Kürschnersäckchen).
+
 ## Version 0.6.11
 
 Coming from 0.6.10, a /reload is enough. From an older version, restart the game once.

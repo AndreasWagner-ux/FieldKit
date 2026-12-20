@@ -167,7 +167,7 @@ local atMail = false
 local function Bags()
     local C, items, order = C_Container, {}, {}
     if not (C and C.GetContainerNumSlots) then return items, order end
-    for bag = 0, 4 do
+    for bag = 0, ns.LAST_BAG do
         for slot = 1, C.GetContainerNumSlots(bag) or 0 do
             local info = C.GetContainerItemInfo(bag, slot)
             local id = info and info.itemID
