@@ -153,6 +153,23 @@ local hint1 = page1:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint1:SetPoint("BOTTOM", 0, 20)
 hint1:SetText(TX("Click a profession: what you can learn next.", "Klick auf einen Beruf: was du als Nächstes lernen kannst."))
 
+-- page 2 of this profession. The profession window may close and open again while it switches,
+-- and the overview with it: for a moment it comes back on this page.
+function OV.Choose(key)
+    state.page, state.key, state.offset = 2, key, 0
+    state.back = GetTime() + 2
+    Refresh()
+end
+
+-- another profession was chosen in Blizzard's window
+function OV.Follow(key)
+    local c = FK().Char()
+    if f:IsShown() and state.page == 2 and state.key ~= key and c and c.profs and c.profs[key] then
+        state.key, state.offset = key, 0
+        Refresh()
+    end
+end
+
 local BADGE_H = 222 -- 15 Dec 2026: the two rows fill the window
 local function MakeBadge(w)
     local b = CreateFrame("Button", nil, page1, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -205,11 +222,13 @@ local function MakeBadge(w)
     b.trainer:SetScript("OnLeave", GameTooltip_Hide)
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     b:GetHighlightTexture():SetAlpha(0.25)
-    b:SetScript("OnClick", function(self)
-        if self.key then
-            state.page, state.key, state.offset = 2, self.key, 0
-            Refresh()
-        end
+    b:SetScript("OnClick", function(self) if self.key then OV.Choose(self.key) end end)
+    -- 20 Dec 2026 (Andreas): the profession window switches with it (Workbench.lua, ProfSwitch).
+    -- The strip with the trainer button is not part of the badge.
+    b:SetScript("OnEnter", function(self)
+        local low = self.trainer:IsShown() and 46 or 0
+        self:SetHitRectInsets(0, 0, 0, low)
+        if ns.ProfSwitch then ns.ProfSwitch.Cover(self, f, self.key, OV.Choose, nil, low) end
     end)
     b.w = w
     return b
@@ -712,9 +731,11 @@ end
 f:SetScript("OnShow", function()
     f:Raise()
     -- always start on the badges
-    state.page, state.offset = 1, 0
+    state.page, state.offset = (state.back and GetTime() < state.back) and 2 or 1, 0
+    state.back = nil
     Refresh()
 end)
+f:HookScript("OnHide", function() if ns.ProfSwitch then ns.ProfSwitch.Uncover() end end)
 
 function OV.Toggle()
     if f:IsShown() then f:Hide(); return end
@@ -724,8 +745,17 @@ end
 -- 15 Dec 2026 (Andreas): from the Fieldkit icon in every other window: always page 1, on top
 function OV.Home()
     if f:IsShown() then f:Hide() end
+    state.back = nil
     Place()
     f:Show()
+end
+-- the badges again, without moving a window that is open
+function OV.First()
+    state.back = nil
+    if not f:IsShown() then return OV.Home() end
+    state.page, state.offset = 1, 0
+    if not (ns.OtherWindowOpen and ns.OtherWindowOpen(f)) then f:Raise() end
+    Refresh()
 end
 -- with the profession window (auto open): docked beside it
 function OV.ShowDocked(host)

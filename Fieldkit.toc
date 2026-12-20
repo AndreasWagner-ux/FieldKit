@@ -4,7 +4,7 @@
 ## Author: Andreaswagner-ux
 ## Category: Nexus - Addons for work and play
 ## IconTexture: Interface\AddOns\Fieldkit\Fieldkit_logo.tga
-## Version: 0.6.9
+## Version: 0.6.10
 ## Dependencies: NexusDB
 ## SavedVariables: FieldkitDB
 ## OptionalDeps: GatherMate2, TomTom, SkyborneLeyLineConvergenceMarker, SquaredAway
@@ -31,3 +31,4 @@ Chars.lua
 Vendors.lua
 Teachers.lua
 LootText.lua
+Send.lua

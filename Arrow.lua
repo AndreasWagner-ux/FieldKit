@@ -65,19 +65,23 @@ local function PlayerWorld()
     return World(map, x * 100, y * 100)
 end
 
+-- saved in the screen's units: the frame's own ones are bigger or smaller with the arrow size
+-- (20 Dec 2026, Andreas: at 120 % it jumped away from where it was dropped)
+local function Size() return (S().arrowSize or 100) / 100 end
 local function SavePlace()
+    local k = Size()
     local x, top = frame:GetCenter(), frame:GetTop()
     local middle, screenTop = UIParent:GetCenter(), UIParent:GetTop()
     if x and top and middle and screenTop then
-        S().arrowX, S().arrowY = floor(x - middle + 0.5), floor(top - screenTop + 0.5)
+        S().arrowX, S().arrowY = floor(x * k - middle + 0.5), floor(top * k - screenTop + 0.5)
     end
 end
 
 local function Place()
-    local scale = (S().arrowSize or 100) / 100
+    local scale = Size()
     frame:SetScale(scale)
     frame:ClearAllPoints()
-    frame:SetPoint("TOP", UIParent, "TOP", S().arrowX or 0, S().arrowY or -150)
+    frame:SetPoint("TOP", UIParent, "TOP", (S().arrowX or 0) / scale, (S().arrowY or -150) / scale)
 end
 
 ---------------------------------------------------------------------------
@@ -608,7 +612,10 @@ end)
 function ns.Arrow.SetMovable(on)
     movable = on and ns.Arrow.IsOn() or false
     Wake()
-    if frame then hint:SetShown(movable) end
+    if frame then
+        hint:SetShown(movable)
+        frame:SetFrameStrata(movable and "FULLSCREEN" or "MEDIUM") -- over the setup, so you always see it there
+    end
 end
 
 -- is GatherMate2 there? (the herb and ore spots come from it)

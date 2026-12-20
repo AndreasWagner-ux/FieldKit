@@ -473,13 +473,10 @@ local function MakeProfButtons()
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 GameTooltip:SetText(self.tip or "", 1, 1, 1)
                 GameTooltip:Show()
+                ns.ProfSwitch.Cover(self, f, self.key, WB.Choose, self.tip)
             end)
             b:SetScript("OnLeave", GameTooltip_Hide)
-            b:SetScript("OnClick", function(self)
-                state.key, state.sel, state.offset = self.key, nil, 0
-                S().wbProf = self.key
-                Refresh()
-            end)
+            b:SetScript("OnClick", function(self) WB.Choose(self.key) end)
             profBtns[i] = b
         end
         b.key = key
@@ -1059,6 +1056,104 @@ local function CheckSwitch()
     end
 end
 
+-- 20 Dec 2026 (Andreas): a click on a profession (workbench, overview) also opens it in
+-- Blizzard's window. As above, only a secure button may do that: it lies over the profession while
+-- the mouse is on it, unless that profession is open already. In combat only Fieldkit switches.
+function WB.Choose(key)
+    state.key, state.sel, state.offset = key, nil, 0
+    S().wbProf = key
+    Refresh()
+end
+local profSecure = CreateFrame("Button", "FieldkitProfSwitch", UIParent, "SecureActionButtonTemplate")
+profSecure:RegisterForClicks("AnyUp", "AnyDown")
+profSecure:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+profSecure:GetHighlightTexture():SetAlpha(0.25)
+profSecure:SetFrameStrata("DIALOG")
+profSecure:SetFrameLevel(50)
+profSecure:Hide()
+local PS = {}
+ns.ProfSwitch = PS
+function PS.Uncover()
+    if InCombatLockdown() or not profSecure:IsShown() then return end
+    profSecure:SetAttribute("type", nil)
+    profSecure:Hide()
+end
+-- b = the button in the window win, key = its profession, choose(key) = what a click does in
+-- Fieldkit, bottom = height at its lower end that stays free (a button of its own)
+function PS.Cover(b, win, key, choose, tip, bottom)
+    if InCombatLockdown() then return end
+    local PF = _G.ProfessionsFrame
+    local onBook = PF and PF:IsShown() and PF.BookPage and PF.BookPage:IsShown() -- its page with all professions
+    local spell = key and key ~= "all" and (onBook or NeedSwitch({ key = key }))
+        and not (ns.Covered and ns.Covered(win, b)) and Opener(key)
+    if not spell then PS.Uncover() return end
+    profSecure.key, profSecure.choose, profSecure.tip = key, choose, tip
+    profSecure:SetAttribute("type", "spell")
+    profSecure:SetAttribute("spell", spell)
+    profSecure:ClearAllPoints()
+    profSecure:SetPoint("TOPLEFT", b, "TOPLEFT")
+    profSecure:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, bottom or 0)
+    profSecure:Show()
+end
+profSecure:SetScript("OnEnter", function(self)
+    if not self.tip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(self.tip, 1, 1, 1)
+    GameTooltip:AddLine(TX("Also opens the profession window.", "Öffnet auch das Berufefenster."), 1, 0.82, 0, true)
+    GameTooltip:Show()
+end)
+profSecure:SetScript("OnLeave", function() GameTooltip:Hide(); PS.Uncover() end)
+profSecure:SetScript("PostClick", function(self, _, down)
+    if down then return end -- pressing and letting go both arrive
+    local key, choose = self.key, self.choose
+    PS.Uncover()
+    PS.hold, PS.key = GetTime() + 1.5, key
+    if choose then choose(key) end
+end)
+
+-- and the other way (20 Dec 2026, Andreas): another profession chosen in Blizzard's window, the
+-- workbench and page 2 of the overview follow ("All" stays "All"). With only the overview open the
+-- workbench opens with it. Opening the profession window alone is not a choice.
+do
+    local last, book, t = nil, false, 0 -- the profession at the last look; its page with all professions was open
+    local watch = CreateFrame("Frame")
+    watch:SetScript("OnUpdate", function(_, el)
+        t = t + el
+        if t < 0.2 then return end
+        t = 0
+        local PF = _G.ProfessionsFrame
+        if not (PF and PF:IsShown()) then last, book = nil, false return end
+        -- a click in Fieldkit switches right now: wait until it is through
+        if PS.hold and GetTime() < PS.hold then return end
+        if PF.BookPage and PF.BookPage:IsShown() then
+            -- its tab "Professions": back to the overview, the workbench makes room
+            if not book and last and ns.Overview and (f:IsShown() or ns.Overview.IsShown()) then
+                f:Hide()
+                ns.Overview.First()
+            end
+            book, PS.hold = true, nil
+            return
+        end
+        local key = FK().OpenProfKey()
+        if not key then return end
+        local mine = PS.hold and key == PS.key -- the change came from that click
+        PS.hold = nil
+        if key == last and not book then return end
+        local chosen = not mine and (last ~= nil or book)
+        last, book = key, false
+        local craft = false
+        for _, k in ipairs(CraftKeys()) do if k == key then craft = true end end
+        if f:IsShown() then
+            if craft and state.key ~= "all" and state.key ~= key then WB.Choose(key) end
+        elseif chosen and craft and ns.Overview and ns.Overview.IsShown()
+            and not ns.OtherWindowOpen(_G.FieldkitOverview) then
+            WB.force = key
+            f:Show()
+        end
+        if ns.Overview and ns.Overview.Follow then ns.Overview.Follow(key) end
+    end)
+end
+
 local function BuyList(x)
     local out = {}
     for _, m in ipairs(x.mats) do
@@ -1502,6 +1597,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
         -- last moment before combat locks secure frames
         secure:SetAttribute("type", nil)
         secure:Hide()
+        PS.Uncover()
     elseif event == "PLAYER_REGEN_ENABLED" then
         UpdateSecure()
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_CLOSE" or event == "TRADE_SKILL_LIST_UPDATE" then
@@ -1549,6 +1645,7 @@ end)
 
 f:SetScript("OnHide", function()
     switchTo = nil
+    PS.Uncover()
     if not InCombatLockdown() then secure:SetAttribute("type", nil); secure:Hide() end
 end)
 

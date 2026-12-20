@@ -27,6 +27,7 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
 - `/fk chars` show or hide "Professions of all characters"
+- `/fk send` (or `/fk versand`) show or hide the send list
 - `/fk trainer` (or `/fk lehrer`) show or hide the trainer window
 - `/fk trainer <profession>` (or `/fk lehrer`) arrow to the nearest trainer of that profession, also without the profession
 - `/fk vendors` (or `/fk haendler`) show or hide the vendor window, `/fk vendors <text>` with a search for a vendor or an item
@@ -41,6 +42,30 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.10
+
+New file: restart the game once, a /reload is not enough. Coming from 0.6.8 or older, copy all folders from the zip.
+
+### English
+
+- New: **send list.** In "Professions of all characters", a letter icon at a profession chooses who gets materials. At the mailbox, and beside your open bags, a list then shows what fits which character, whatever their skill is. "Into letter" attaches it and fills in the name, sending is always your own click.
+- The tooltip in the send list names the recipes an item is needed for. An orange dot means one of your own professions uses it too. Potions, elixirs, food and drink only go into a letter if you click them.
+- Both lists have a switch in the setup under General. `/fk send` opens the list anywhere.
+- New: **the overview, the workbench and Blizzard's profession window follow each other**, in both directions: choose a profession in one, and the others change too.
+- New in the setup: the size of the arrow back to 100 % with one click, and a button that brings a lost arrow back.
+- Changed: metres or yards is one switch now.
+- Fixed: at a size other than 100 %, the arrow did not stay where you dropped it.
+
+### Deutsch
+
+- Neu: **Versandliste.** In "Berufe aller Charakter" wählst du mit dem Brief-Icon an einem Beruf, wer Materialien bekommt. Am Briefkasten und neben deinen offenen Taschen zeigt dann eine Liste, was zu welchem Charakter passt, egal wie hoch sein Skill ist. "In den Brief" legt alles hinein und trägt den Namen ein, abschicken musst du immer selbst.
+- Der Tooltip in der Versandliste nennt die Rezepte, für die ein Item gebraucht wird. Ein oranger Punkt heißt: Das braucht auch einer deiner eigenen Berufe. Tränke, Elixiere, Essen und Getränke kommen nur in den Brief, wenn du sie anklickst.
+- Beide Listen haben einen Schalter im Setup unter Allgemein. `/fk versand` öffnet die Liste überall.
+- Neu: **Übersicht, Werkbank und Blizzards Berufefenster folgen einander**, in beide Richtungen: Wählst du in einem einen Beruf, wechseln die anderen mit.
+- Neu im Setup: Größe des Richtungspfeils mit einem Klick auf 100 %, und ein Button, der einen verlorenen Richtungspfeil wiederherstellt.
+- Geändert: Meter oder Yards ist jetzt ein einziger Schalter.
+- Behoben: Bei einer anderen Größe als 100 % blieb der Richtungspfeil nicht dort, wo du ihn losgelassen hast.
 
 ## Version 0.6.9
 

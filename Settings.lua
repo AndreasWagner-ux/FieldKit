@@ -372,15 +372,6 @@ local function SkillBar(parent, width)
     return f
 end
 
--- two short switches side by side on one row (e.g. meters / yards)
-local function Side(left, right, height)
-    local row = CreateFrame("Frame", nil, win)
-    row:SetSize(INNER, height or 24)
-    local half = math.floor(INNER / 2)
-    left:SetParent(row); left:ClearAllPoints(); left:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0); left:SetWidth(half - 6)
-    right:SetParent(row); right:ClearAllPoints(); right:SetPoint("TOPLEFT", row, "TOPLEFT", half, 0); right:SetWidth(half)
-    return Add(row, height or 24)
-end
 local function Pair(left, right, height, showLeft, showRight)
     Row(left, height, showLeft)
     if right then Row(right, height, showRight) end
@@ -606,6 +597,7 @@ end
 local function ResetWindows()
     C().ResetMain()
     ns.Gather.ResetPlace()
+    if ns.Send then ns.Send.ResetPlace() end
     local s = S()
     s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos = nil, nil, nil, nil, nil, nil
     local n = 0
@@ -655,6 +647,18 @@ local function Build()
     Pair(junk, repair)
     -- 13 Dec 2026 (Andreas): bags open with the mailbox
     Pair(Chk(L.OPT_MAILBAGS, function() return S().mailBags ~= false end, function(v) S().mailBags = v end, L.TIP_MAILBAGS, true))
+    -- 20 Dec 2026 (Andreas): what my other characters can use (Send.lua)
+    do
+        local de = GetLocale() == "deDE"
+        Pair(Chk(de and "Versandliste am Briefkasten" or "Send list at the mailbox", function() return S().sendMail ~= false end,
+                function(v) S().sendMail = v end,
+                de and "Zeigt am Briefkasten, was aus deinen Taschen deine anderen Charaktere brauchen können. Wer was bekommt, wählst du in \"Berufe aller Charakter\" mit dem Brief-Icon an einem Beruf."
+                    or "Shows at the mailbox what your other characters can use from your bags. Choose who gets what in \"Professions of all characters\" with the letter at a profession."),
+            Chk(de and "Versandliste an der Tasche" or "Send list beside the bags", function() return S().sendBag ~= false end,
+                function(v) S().sendBag = v end,
+                de and "Dieselbe Liste neben den offenen Taschen, damit du unterwegs siehst, was du verschicken kannst. Im Kampf, beim Händler, im Auktionshaus, beim Handeln und an der Bank bleibt sie weg."
+                    or "The same list beside your open bags, so you see on the way what you can send. It stays away in combat, at vendors, the auction house, trades and the bank."))
+    end
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
     Section(L.SEC_PRICES, function()
@@ -764,18 +768,37 @@ local function Build()
         end,
         function(v) if ns.Track then ns.Track.Set("proftrainer", v) end end, L.TIP_PROFTRAINER, true))
     side = 1
-    -- units: two checks that act like radio buttons
-    local meter = Chk(L.OPT_METERS, function() return S().units == "m" end,
-        function() S().units = "m" end, L.TIP_UNITS)
-    local yards = Chk(L.OPT_YARDS, function() return S().units ~= "m" end,
-        function() S().units = "yd" end, L.TIP_UNITS)
-    meter:SetScript("OnClick", function() S().units = "m"; meter.Update(); yards.Update() end)
-    yards:SetScript("OnClick", function() S().units = "yd"; meter.Update(); yards.Update() end)
-    Side(meter, yards)
+    -- one switch for the unit, the same as in Where to Train? (20 Dec 2026, Andreas)
+    Pair(Chk(L.OPT_METERS, function() return S().units == "m" end,
+        function(v) S().units = v and "m" or "yd" end, L.TIP_UNITS, true))
     Add(Slider(win, L.OPT_ARROWSIZE, 0, 0, INNER, 50, 200,
         function() return S().arrowSize or 100 end,
         function(v) S().arrowSize = v; if ns.Arrow then ns.Arrow.Refresh() end end,
         function(v) return v .. " %" end, L.TIP_ARROWSIZE), 40, nil, 0)
+    -- 20 Dec 2026 (Andreas): one click back to the normal size, one back to the first place
+    do
+        local row = CreateFrame("Frame", nil, win)
+        row:SetSize(INNER, 22)
+        local w = 120
+        local size = Tip(FlatButton(row, DE and "Größe auf 100 %" or "Size to 100 %", w), DE and "Größe auf 100 %" or "Size to 100 %",
+            DE and "Der Richtungspfeil bekommt wieder seine normale Größe. Er bleibt, wo er ist."
+                or "The arrow gets its normal size back. It stays where it is.")
+        size:SetPoint("LEFT")
+        size:SetScript("OnClick", function()
+            S().arrowSize = 100
+            if ns.Arrow then ns.Arrow.Refresh() end
+            ns.SettingsRefresh()
+        end)
+        local place = Tip(FlatButton(row, DE and "Richtungspfeil wiederherstellen" or "Restore the arrow", INNER - 8 - w), DE and "Richtungspfeil wiederherstellen" or "Restore the arrow",
+            DE and "Setzt den Richtungspfeil wieder an seinen ersten Platz: oben in der Mitte des Bildschirms. Hilft, wenn du ihn nicht mehr findest."
+                or "Puts the arrow back to its first place: at the top, in the middle of the screen. Helps when you cannot find it any more.")
+        place:SetPoint("RIGHT")
+        place:SetScript("OnClick", function()
+            S().arrowX, S().arrowY = nil, nil
+            if ns.Arrow then ns.Arrow.Refresh() end
+        end)
+        Add(row, 30)
+    end
 
     -- Gathering list
     Section(L.SEC_LIST, function() return S().gatherShow and L.BADGE_ON or L.BADGE_OFF end)
@@ -1013,8 +1036,11 @@ do
     -- Baganator's backpack windows: "Baganator_SingleViewBackpackViewFrame<group>" and the
     -- category view; the group name is not fixed, so look them up by name
     local bagaFrames
-    local function BagaShown()
-        if not bagaFrames then
+    local lastLook = -100
+    local function BagaShown(quick)
+        -- found none yet: look again (quick = often asked: at most every 5 seconds)
+        if not bagaFrames or (#bagaFrames == 0 and not (quick and GetTime() - lastLook < 5)) then
+            lastLook = GetTime()
             bagaFrames = {}
             for k, v in pairs(_G) do
                 if type(k) == "string" and k:find("^Baganator_.*BackpackViewFrame") and type(v) == "table" and v.IsShown then
@@ -1025,18 +1051,23 @@ do
         -- IsVisible, not IsShown: child frames carry the same name start and count as
         -- "shown" even while the bag window itself is closed (13 Dec 2026: bags never opened)
         for _, fr in ipairs(bagaFrames) do
-            if fr.IsVisible and fr:IsVisible() then return true end
+            if fr.IsVisible and fr:IsVisible() then return fr end
         end
         return false
     end
     local function BlizzOpen()
         local cb = _G.ContainerFrameCombinedBags
-        if cb and cb:IsShown() then return true end
+        if cb and cb:IsShown() then return cb end
         for i = 1, 13 do
             local c = _G["ContainerFrame" .. i]
-            if c and c:IsShown() then return true end
+            if c and c:IsShown() then return c end
         end
         return false
+    end
+    -- the open bag window, for the send list beside it (Send.lua)
+    function ns.BagFrame()
+        if Baganator() then return BagaShown(true) or nil end
+        return BlizzOpen() or nil
     end
     local function AnyOpen()
         if Baganator() then return BagaShown() end
@@ -1046,7 +1077,7 @@ do
         if AnyOpen() then return end -- already open: leave them as they are
         if Baganator() then
             pcall(ToggleAllBags)
-            opened = BagaShown()
+            opened = BagaShown() and true or false
         elseif OpenAllBags then
             pcall(OpenAllBags, _G.MailFrame)
             opened = true

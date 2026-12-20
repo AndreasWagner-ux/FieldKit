@@ -568,6 +568,38 @@ local function GetRow(i)
         local d = self:GetParent().d
         if d and d.kind == "char" then CH.SetHidden(d.ck, not d.hidden) end
     end)
+    -- 20 Dec 2026 (Andreas): letter: send this character materials for the profession (Send.lua)
+    r.mail = CreateFrame("Button", nil, r)
+    r.mail:SetSize(18, 18)
+    r.mail:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    r.mail.tex = r.mail:CreateTexture(nil, "ARTWORK")
+    r.mail.tex:SetAllPoints()
+    r.mail.tex:SetTexture("Interface\\Minimap\\Tracking\\Mailbox")
+    r.mail:Hide()
+    r.mail:SetScript("OnEnter", function(self)
+        local d = self:GetParent().d
+        if not d then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if d.kind == "char" then
+            GameTooltip:SetText(TX("Send %s materials", "%s Materialien schicken"):format(ShortName(d.ck)), 1, 1, 1)
+            GameTooltip:AddLine(TX("Click: all professions that make something, on or off.",
+                "Klick: alle Berufe, die etwas herstellen, an oder aus."), 1, 0.82, 0, true)
+        else
+            GameTooltip:SetText(TX("Send %s materials for %s", "%s Materialien für %s schicken"):format(ShortName(d.ck), ProfName(d.key, d.pr)), 1, 1, 1)
+            GameTooltip:AddLine(ns.Send.IsOn(d.ck, d.key) and TX("On. Click: off.", "An. Klick: aus.") or TX("Off. Click: on.", "Aus. Klick: an."), 1, 0.82, 0, true)
+        end
+        GameTooltip:AddLine(TX("What fits from your bags then shows at the mailbox and beside your bags, whatever the skill.",
+            "Was aus deinen Taschen passt, steht dann am Briefkasten und neben deinen Taschen, egal wie hoch der Skill ist."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    r.mail:SetScript("OnLeave", GameTooltip_Hide)
+    r.mail:SetScript("OnClick", function(self)
+        local d = self:GetParent().d
+        if not d then return end
+        ns.Send.Toggle(d.ck, d.kind == "prof" and d.key or nil)
+        Fill()
+        self:GetScript("OnEnter")(self)
+    end)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnEnter", function(self)
         local d = self.d
@@ -595,6 +627,18 @@ Fill = function()
         local d = (i <= n) and shown[offset + i] or nil
         row.d = d
         row.bg:Hide(); row.icon:Hide(); row.bar:Hide(); row.barBg:Hide()
+        -- "all" and on: bright, "some": half, off: grey
+        local st
+        if d and ns.Send and not d.hidden then
+            if d.kind == "char" then st = ns.Send.State(d.ck)
+            elseif d.kind == "prof" and ns.Send.Can(d.key) then st = ns.Send.IsOn(d.ck, d.key) and "all" or "none" end
+        end
+        row.mail:SetShown(st ~= nil)
+        if st then
+            row.mail:ClearAllPoints(); row.mail:SetPoint("LEFT", d.kind == "char" and 2 or 10, 0)
+            row.mail.tex:SetDesaturated(st == "none")
+            row.mail.tex:SetAlpha(st == "all" and 1 or st == "some" and 0.7 or 0.35)
+        end
         row:SetAlpha(1)
         row.right:ClearAllPoints(); row.right:SetPoint("RIGHT", -4, 0)
         local other = d and d.kind == "char" and d.ck ~= MyKey()
@@ -621,7 +665,7 @@ Fill = function()
                 local info = d.c.info or {}
                 row.bg:Show()
                 row.left:SetFontObject("GameFontNormal")
-                row.left:SetPoint("LEFT", 4, 0)
+                row.left:SetPoint("LEFT", d.hidden and 4 or 24, 0)
                 row.left:SetText(ClassColor(info.class) .. ShortName(d.ck) .. (info.surname and (" " .. info.surname) or "") .. "|r"
                     .. (info.level and ("  " .. GREY .. TX("level ", "Stufe ") .. info.level .. "|r") or ""))
                 local t = info.t
@@ -637,29 +681,29 @@ Fill = function()
             elseif d.kind == "prof" then
                 row.icon:Show()
                 row.icon:SetTexture(FK().ProfIcon(d.key))
-                row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 12, 0)
-                row.left:SetPoint("LEFT", 32, 0)
+                row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 32, 0)
+                row.left:SetPoint("LEFT", 52, 0)
                 row.left:SetText((needle and "" or (GREY .. (d.open and "- " or "+ ") .. "|r")) .. ProfName(d.key, d.pr))
                 local rank, mx = d.pr.rank or 0, d.pr.max or 0
                 row.right:SetText(GOLD .. rank .. "|r" .. (mx > 0 and (GREY .. " / " .. mx .. "|r") or ""))
                 if mx > 0 then
                     row.barBg:Show(); row.bar:Show()
                     row.barBg:ClearAllPoints()
-                    row.barBg:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 32, 0)
+                    row.barBg:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 52, 0)
                     row.barBg:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -4, 0)
-                    local w = math.max(1, (row:GetWidth() - 36) * math.min(1, rank / mx))
+                    local w = math.max(1, (row:GetWidth() - 56) * math.min(1, rank / mx))
                     row.bar:ClearAllPoints()
-                    row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 32, 0)
+                    row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 52, 0)
                     row.bar:SetWidth(w)
                     if rank >= mx then row.bar:SetColorTexture(1, 0.82, 0, 0.9) else row.bar:SetColorTexture(0.25, 0.6, 1, 0.9) end
                 end
             elseif d.kind == "recipe" then
                 row.left:SetFontObject("GameFontHighlightSmall")
-                row.left:SetPoint("LEFT", 48, 0)
+                row.left:SetPoint("LEFT", 68, 0)
                 row.left:SetText((KIND_HEX[d.r.kind] or "|cffffffff") .. (d.r.name or "?") .. "|r")
             elseif d.kind == "note" then
                 row.left:SetFontObject("GameFontDisableSmall")
-                row.left:SetPoint("LEFT", 32, 0)
+                row.left:SetPoint("LEFT", 52, 0)
                 row.left:SetText(d.text)
                 row:EnableMouse(false)
             end
