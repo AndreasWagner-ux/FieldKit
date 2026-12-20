@@ -3,7 +3,9 @@
 -- arrow circling it in the direction to walk, the yards and the name below. Short sounds
 -- when you turn away from the target (higher = turn right, lower = turn left), a click when
 -- you are back on course and a chime on arrival, then the arrow clears itself.
--- Movable while Fieldkit's settings are open. Right-click on it removes it.
+-- Shift + drag moves it, a right-click removes the target, Shift + right-click opens a menu.
+-- 20 Dec 2026 (Andreas): without a target Fieldkit's round icon stays, paler, so the menu can
+-- always be opened; as a ghost the arrow leads to your corpse.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -253,6 +255,65 @@ local function PickHerb()
     offCourse = false
 end
 
+-- Where your corpse lies: the game knows it, for the zone you are in or the maps above it.
+-- If it does not say, the place where you died (not known in dungeons).
+local deathSpot, corpse
+local corpseNext = 0
+local function Corpse()
+    local now = GetTime()
+    if now < corpseNext then return corpse end
+    corpseNext = now + 1
+    local cont, wx, wy
+    local D = C_DeathInfo
+    if D and D.GetCorpseMapPosition and C_Map and C_Map.GetBestMapForUnit then
+        local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
+        for _ = 1, 4 do
+            if not ok or type(map) ~= "number" or map == 0 then break end
+            local okP, pos = pcall(D.GetCorpseMapPosition, map)
+            if okP and pos and pos.GetXY then
+                local x, y = pos:GetXY()
+                if type(x) == "number" and (x ~= 0 or y ~= 0) then cont, wx, wy = World(map, x * 100, y * 100) end
+            end
+            if cont then break end
+            local okI, info = pcall(C_Map.GetMapInfo, map)
+            map = okI and info and info.parentMapID
+        end
+    end
+    if not cont and deathSpot then cont, wx, wy = deathSpot[1], deathSpot[2], deathSpot[3] end
+    corpse = cont and { corpse = true, cont = cont, wx = wx, wy = wy, icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+        name = GetLocale() == "deDE" and "Deine Leiche" or "Your corpse" } or nil
+    return corpse
+end
+
+-- does the arrow have anything to do at all? Then the frame runs, even while it is invisible
+local function Needed()
+    return target or movable or GatherOn() or (S().arrow ~= false and (S().arrowIdle ~= false or S().arrowCorpse ~= false))
+end
+
+-- what it looks like: t = target, herb or corpse, "idle" or "move"
+local shown
+local function Dress(t)
+    if shown ~= t then
+        shown = t
+        if t == "idle" then
+            icon:SetTexture("Interface\\AddOns\\Fieldkit\\Fieldkit_minimap")
+            icon:SetTexCoord(0, 1, 0, 1)
+        else
+            icon:SetTexture(t == "move" and "Interface\\Icons\\INV_Misc_Map_01" or t.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- cut the icon's own frame edge
+        end
+        name:SetText(type(t) == "table" and t.name or "")
+        offCourse, lastPos = false, nil
+    end
+    frame:SetAlpha(t == "idle" and 0.55 or 1)
+    frame:EnableMouse(true)
+end
+local function Away() -- invisible, but it keeps looking
+    shown = nil
+    frame:SetAlpha(0)
+    frame:EnableMouse(false)
+end
+
 local Update -- forward
 
 local function Make()
@@ -325,7 +386,7 @@ local function Make()
             if ns.Arrow.Menu then ns.Arrow.Menu() end
             return
         end
-        if button ~= "RightButton" then return end
+        if button ~= "RightButton" or type(shown) ~= "table" or shown.corpse then return end
         if not target and herbTarget then
             -- herb: skip this spawn for two minutes, take the next
             herbSkipped[herbTarget.key] = GetTime() + HERB_SKIP
@@ -337,9 +398,19 @@ local function Make()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetScript("OnEnter", function(self)
-        local t = target or herbTarget
+        local de = GetLocale() == "deDE"
+        local t = shown
         if not t then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        if type(t) ~= "table" then
+            GameTooltip:AddLine(de and "Fieldkit-Richtungspfeil" or "Fieldkit arrow", 1, 1, 1)
+            GameTooltip:AddLine(de and "Kein Ziel. Wähle eins im Menü oder klicke einen Lehrer oder Händler an."
+                or "No target. Choose one in the menu or click a trainer or vendor.", 1, 0.82, 0, true)
+            GameTooltip:AddLine(de and "Umschalt + Rechtsklick: Menü." or "Shift + right-click: menu.", 0.5, 0.75, 1, true)
+            GameTooltip:AddLine(de and "Umschalt + Ziehen: verschieben." or "Shift + drag: move.", 0.5, 0.75, 1, true)
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:AddLine(t.title and (t.name .. ", " .. t.title) or t.name, 1, 1, 1)
         -- the zone it is in (6 Dec 2026)
         if t.map and C_Map and C_Map.GetMapInfo then
@@ -348,8 +419,10 @@ local function Make()
                 GameTooltip:AddLine((L().ARROW_ZONE or "Zone: %s"):format(info.name), 1, 0.82, 0)
             end
         end
-        GameTooltip:AddLine(t.herb and (L().ARROW_TIP_HERB or "Right-click: skip this one.")
-            or (L().ARROW_TIP or "Right-click: remove."), 0.5, 0.75, 1, true)
+        if not t.corpse then
+            GameTooltip:AddLine(t.herb and (L().ARROW_TIP_HERB or "Right-click: skip this one.")
+                or (L().ARROW_TIP or "Right-click: remove."), 0.5, 0.75, 1, true)
+        end
         GameTooltip:AddLine(GetLocale() == "deDE" and "Umschalt + Ziehen: verschieben." or "Shift + drag: move.", 0.5, 0.75, 1, true)
         GameTooltip:AddLine(GetLocale() == "deDE" and "Umschalt + Rechtsklick: Menü." or "Shift + right-click: menu.", 0.5, 0.75, 1, true)
         GameTooltip:Show()
@@ -367,41 +440,42 @@ local function Make()
 end
 
 function Update()
-    local t = target
-    -- 13 Dec 2026 (Andreas): like the leyline arrow, the herb and ore arrow is away while you
-    -- are dead or a ghost (it comes back by itself when you are alive again)
-    if not t and GatherOn() and UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then
-        frame:SetAlpha(0)
-        herbTarget = nil
+    if not Needed() then
+        shown = nil
+        frame:Hide()
         return
     end
-    if not t and GatherOn() then
+    local t = target
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") and not movable then
+        -- dead: away (13 Dec 2026, Andreas); as a ghost: to your corpse. Your own target waits.
+        herbTarget = nil
+        local ghost = UnitIsGhost and UnitIsGhost("player")
+        t = ghost and S().arrow ~= false and S().arrowCorpse ~= false and Corpse() or nil
+        if not t then Away() return end
+    elseif not t and GatherOn() then
         local now = GetTime()
         if now >= herbNext then
             herbNext = now + 2
             PickHerb()
         end
         t = herbTarget
-        if t then
-            icon:SetTexture(t.icon or "Interface\\Icons\\INV_Misc_Herb_01")
-            name:SetText(t.name)
-        end
     end
-    if t or movable then frame:SetAlpha(1) end
     if not t then
-        -- no target: only shown (as a preview to move) while the settings are open
-        if movable then
-            arrow:Hide()
+        arrow:Hide()
+        if movable then -- a preview to move while the settings are open
+            Dress("move")
             dist:SetText(L().ARROW_PREVIEW or "Fieldkit arrow")
             dist:SetTextColor(1, 0.82, 0)
-            name:SetText("")
-        elseif GatherOn() then
-            frame:SetAlpha(0) -- invisible, but keeps looking for herbs and ore
+        elseif S().arrow ~= false and S().arrowIdle ~= false and not InCombatLockdown()
+            and not (IsInInstance and IsInInstance()) and not (UnitOnTaxi and UnitOnTaxi("player")) then
+            Dress("idle")
+            dist:SetText("")
         else
-            frame:Hide()
+            Away()
         end
         return
     end
+    Dress(t)
     local pc, px, py = PlayerWorld()
     if not (pc and t.cont and pc == t.cont) then
         -- other continent (or no position, e.g. in an instance): no direction
@@ -430,7 +504,7 @@ function Update()
             Play("back")
             return
         end
-    elseif yards <= ARRIVED then
+    elseif not t.corpse and yards <= ARRIVED then
         Play("there")
         if ns.Core.Print then ns.Core.Print((L().ARROW_THERE or "Arrived: %s"):format(t.name)) end
         if ns.Core.ClearWaypoint then ns.Core.ClearWaypoint(true) end
@@ -483,66 +557,58 @@ end
 function ns.Arrow.Set(w)
     if not frame then Make() end
     local cont, wx, wy = World(w.map, w.x, w.y)
-    target = { map = w.map, x = w.x, y = w.y, name = w.name or "?", title = w.title, cont = cont, wx = wx, wy = wy }
-    icon:SetTexture(w.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-    name:SetText(target.name)
-    offCourse, lastPos = false, nil
+    target = { map = w.map, x = w.x, y = w.y, name = w.name or "?", title = w.title, cont = cont, wx = wx, wy = wy, icon = w.icon }
     Place()
     frame:Show()
     Update()
 end
 
+-- show or hide the frame after a change
+local function Wake()
+    if not (ns.Core and ns.Core.DB and ns.Core.DB()) then return end
+    if not Needed() then
+        if frame then shown = nil; frame:Hide() end
+        return
+    end
+    if not frame then Make() end
+    Place()
+    frame:Show()
+    Update()
+end
+ns.Arrow.Wake = Wake
+
 function ns.Arrow.Clear()
     target = nil
-    if not frame then return end
-    if GatherOn() then
-        herbTarget, herbNext = nil, 0
-        frame:Show()
-    else
-        frame:Hide()
-    end
+    herbTarget, herbNext = nil, 0
+    Wake()
 end
 
 -- herb mode on or off (settings switch, /fk kraut)
 function ns.Arrow.HerbMode(on, setting)
     CharSet()[setting or "herbArrow"] = on and true or false
     herbTarget, herbNext = nil, 0
-    if GatherOn() then
-        if not frame then Make() end
-        Place()
-        frame:Show()
-    elseif frame and not target and not movable then
-        frame:Hide()
-    end
+    Wake()
 end
 
--- start herb mode after login if it was on
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-ev:SetScript("OnEvent", function()
-    herbTarget, herbNext, mapCache = nil, 0, {}
-    if ns.Core and ns.Core.DB and ns.Core.DB() and GatherOn() then
-        if not frame then Make() end
-        Place()
-        frame:Show()
+ev:RegisterEvent("PLAYER_DEAD")
+ev:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_DEAD" then
+        local cont, wx, wy = PlayerWorld()
+        deathSpot = cont and { cont, wx, wy } or nil
+        corpse, corpseNext = nil, 0
+        return
     end
+    herbTarget, herbNext, mapCache = nil, 0, {}
+    Wake()
 end)
 
 -- movable while the settings window is open
 function ns.Arrow.SetMovable(on)
-    movable = on and true or false
-    if movable and not ns.Arrow.IsOn() then movable = false end
-    if not frame then
-        if not movable then return end
-        Make()
-    end
-    if movable and not target then
-        icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-        Place()
-        frame:Show()
-    end
-    hint:SetShown(movable)
-    Update()
+    movable = on and ns.Arrow.IsOn() or false
+    Wake()
+    if frame then hint:SetShown(movable) end
 end
 
 -- is GatherMate2 there? (the herb and ore spots come from it)

@@ -114,7 +114,7 @@ local function Build()
     allAt = GetTime()
     all = {}
     local TD = ns.TrainerData
-    local mine = FieldkitDB and FieldkitDB.trainerSeen or {}
+    local mine = ns.DB.TrainerVisits()
     local function Add(npc, key, p)
         local n, m = TD and TD.trainers[npc], mine[npc]
         local map = (m and m.map) or (n and n[2])
@@ -123,7 +123,7 @@ local function Build()
         all[#all + 1] = {
             npc = npc, key = key, id = npc .. key, map = map, x = x, y = y,
             name = (m and m.name) or (n and n[1]) or ("NPC " .. npc),
-            side = n and n[5] or "B", seen = (m or (n and n[6])) and true or false, own = m,
+            side = n and n[5] or m and m.side or "B", seen = (m or (n and n[6])) and true or false, own = m,
             ranks = p.ranks, max = p.max, recipes = p.recipes,
         }
     end
@@ -133,13 +133,11 @@ local function Build()
     end
     -- teachers you visited that the data does not have: what they showed you
     for npc, m in pairs(mine) do
-        local keys = {}
-        for _, s in pairs(m.services or {}) do if s.prof and D.PROFS[s.prof] then keys[s.prof] = true end end
-        for key in pairs(keys) do
+        for key in pairs(m.shown or {}) do
             if not (known[npc] and known[npc][key]) then
                 local list = {}
                 for _, r in ipairs(TD and TD.profs[key] and TD.profs[key].recipes or {}) do
-                    if m.services[RecipeName(r):lower()] then list[#list + 1] = r end
+                    if m.teach and m.teach[r[1]] then list[#list + 1] = r end
                 end
                 Add(npc, key, { ranks = {}, recipes = list })
             end
@@ -167,7 +165,7 @@ end
 
 -- skill and cost: what this teacher showed you, else the data
 local function SkillCost(t, r)
-    local s = t.own and t.own.services and t.own.services[RecipeName(r):lower()]
+    local s = t.own and t.own.teach and t.own.teach[r[1]] and ns.DB.SeenSpell(r[1])
     return (s and s.skill and s.skill > 0 and s.skill) or r[2] or 0, (s and s.cost) or r[3] or 0
 end
 

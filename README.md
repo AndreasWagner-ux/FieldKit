@@ -4,9 +4,13 @@ A small profession helper for WoW Forever. It shows your professions and skill, 
 
 Fieldkit opens next to the profession window automatically.
 
+## Installation
+
+Copy all folders of the zip (`Fieldkit`, `NexusDB`, `NexusDB_Professions`, `NexusDB_Vendors`, `NexusDB_Classes`) into `World of Warcraft\_forever_\Interface\AddOns`. [NexusDB](https://github.com/AndreasWagner-ux/NexusDB) holds the game data, Fieldkit does not load without it.
+
 ## Optional addons
 
-Fieldkit works on its own. Two addons add to it if you have them:
+Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to it if you have them:
 
 - **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
@@ -37,6 +41,26 @@ Fieldkit works on its own. Two addons add to it if you have them:
 - `/fk reset` reset the window position
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.9
+
+New folders: restart the game once, a /reload is not enough. When you update, you can delete `RecipeData.lua`, `TrainerData.lua`, `RankData.lua`, `VendorData.lua`, `StationData.lua` and `Fixes.lua` from the folder `Fieldkit`, they are no longer used.
+
+### English
+
+- New: the game data now comes from **NexusDB**, a shared database that is in the same zip. What you see at trainers and vendors counts for every addon that uses it. What Fieldkit already remembered moves over by itself at the first login.
+- New: **the arrow is always there.** Without a target a pale round icon stays, so you can always open its menu (Shift + right-click). Without a target it goes away in combat, in dungeons, raids and battlegrounds and on a flight path.
+- New: **as a ghost, the arrow leads to your corpse.** Afterwards your last target is back. Both have a switch in the setup under Guide.
+- Data: recipes and trainers of game version 1.60.1.71542, with more trainers and corrected skills, most of them in Tailoring.
+- Changed: a vendor price with a reputation discount no longer replaces the full price.
+
+### Deutsch
+
+- Neu: Die Spieldaten kommen jetzt aus **NexusDB**, einer gemeinsamen Datenbank, die in derselben Zip liegt. Was du bei Lehrern und Händlern siehst, gilt für alle Addons, die sie benutzen. Was sich Fieldkit schon gemerkt hat, wird beim ersten Login von selbst übernommen.
+- Neu: **Der Richtungspfeil ist immer da.** Ohne Ziel bleibt ein blasses rundes Icon stehen, damit du sein Menü immer öffnen kannst (Umschalt + Rechtsklick). Ohne Ziel verschwindet es im Kampf, in Dungeons, Schlachtzügen und Schlachtfeldern und auf dem Flugmeister.
+- Neu: **Als Geist zeigt der Richtungspfeil zu deiner Leiche.** Danach gilt dein voriges Ziel wieder. Beides hat einen Schalter im Setup unter Wegweiser.
+- Daten: Rezepte und Lehrer der Spielversion 1.60.1.71542, mit mehr Lehrern und korrigierten Skills, die meisten in Schneiderei.
+- Geändert: Ein Händlerpreis mit Ruf-Rabatt ersetzt nicht mehr den vollen Preis.
 
 ## Version 0.6.8
 
@@ -291,7 +315,7 @@ A big update: Fieldkit moves into the profession window. **New files: restart th
 
 ## Data
 
-Trainer recipes, ranks, trainer locations and vendors: Data from ForeverDB.net (https://foreverdb.net).
+The data is in NexusDB. Trainer recipes, ranks, trainer locations and vendors: Data from ForeverDB.net (https://foreverdb.net).
 Forges, anvils and cooking fires: Classic positions from the CMaNGOS Classic DB (https://github.com/cmangos/classic-db, GPL-3.0), plus the ones you use in the game.
 Herb and ore spots: from GatherMate2 and GatherMate2_Data if you have them installed; Fieldkit itself bundles none.
 

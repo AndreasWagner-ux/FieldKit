@@ -2,7 +2,10 @@
 ## Title: |cff8fbf5aFieldkit|r [Forever]
 ## Notes: Your professions, the recipes that matter to your character, what to learn next and what to gather.
 ## Author: Andreaswagner-ux
-## Version: 0.6.8
+## Category: Nexus - Addons for work and play
+## IconTexture: Interface\AddOns\Fieldkit\Fieldkit_logo.tga
+## Version: 0.6.9
+## Dependencies: NexusDB
 ## SavedVariables: FieldkitDB
 ## OptionalDeps: GatherMate2, TomTom, SkyborneLeyLineConvergenceMarker, SquaredAway
 ## X-License: GPL-3.0-or-later
@@ -10,12 +13,7 @@
 Locales.lua
 Data.lua
 GatherData.lua
-TrainerData.lua
-RankData.lua
-VendorData.lua
-StationData.lua
-RecipeData.lua
-Fixes.lua
+Nexus.lua
 Prices.lua
 Rate.lua
 Core.lua

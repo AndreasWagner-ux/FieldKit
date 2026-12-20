@@ -721,6 +721,16 @@ local function Build()
             end, L.TIP_ARROW),
         Chk(L.OPT_ARROWSOUND, function() return S().arrowSound ~= false end,
             function(v) S().arrowSound = v end, L.TIP_ARROWSOUND))
+    -- 20 Dec 2026 (Andreas): always there, for its menu; as a ghost to the corpse
+    local DE = GetLocale() == "deDE"
+    Pair(Chk(DE and "Immer anzeigen" or "Always show it", function() return S().arrowIdle ~= false end,
+            function(v) S().arrowIdle = v; if ns.Arrow then ns.Arrow.Wake() end end,
+            DE and "Ohne Ziel bleibt ein blasses rundes Icon stehen, damit du sein Menü immer öffnen kannst (Umschalt + Rechtsklick). Im Kampf, in Dungeons, Schlachtzügen und Schlachtfeldern, beim Fliegen mit dem Flugmeister und wenn du tot bist, verschwindet es von selbst."
+                or "Without a target a pale round icon stays, so you can always open its menu (Shift + right-click). In combat, in dungeons, raids and battlegrounds, on a flight path and while you are dead it goes away by itself."),
+        Chk(DE and "Als Geist zur Leiche" or "As a ghost to the corpse", function() return S().arrowCorpse ~= false end,
+            function(v) S().arrowCorpse = v; if ns.Arrow then ns.Arrow.Wake() end end,
+            DE and "Bist du gestorben und als Geist unterwegs, zeigt der Richtungspfeil den Weg zu deiner Leiche. Danach gilt dein voriges Ziel wieder."
+                or "When you died and walk as a ghost, the arrow shows the way to your corpse. Afterwards your last target is back."))
     -- 14 Dec 2026 (Andreas): loot text above the character
     side = 2
     Pair(Chk(GetLocale() == "deDE" and "Beute-Text über dem Charakter" or "Loot text above the character",

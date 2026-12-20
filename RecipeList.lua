@@ -299,7 +299,7 @@ local function Collect(key)
             end
         end
         -- 11 Dec 2026: the skill a trainer really showed beats ForeverDB's value
-        local seen = FK().SeenSkill and FK().SeenSkill(key, x.name)
+        local seen = FK().SeenSkill and FK().SeenSkill(x.spell)
         if seen and (not x.skill or seen < x.skill) then x.skill = seen end
         -- learned, but the data says a higher skill: it was at most your skill
         if x.known and x.skill and x.skill > rank then x.skill, x.est = rank, true end

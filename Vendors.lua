@@ -22,7 +22,7 @@ local function TX(en, de) return DE and de or en end
 local function FK() return ns.FK end
 local function S() return FieldkitDB.settings end
 local function VD() return ns.VendorData or { npcs = {}, stock = {}, names = {} } end
-local function Mine() return (FieldkitDB and FieldkitDB.vendorNpcs) or {} end
+local function Mine() return ns.DB.VendorVisits() end
 
 local REPAIR_ICON = "Interface\\Minimap\\Tracking\\Repair"
 local ARROW_ICON = "Interface\\Minimap\\MiniMap-QuestArrow"
@@ -177,7 +177,7 @@ local function Build()
     allAt = GetTime()
     all = {}
     local data, mine = VD(), Mine()
-    local seenPrice = FieldkitDB and FieldkitDB.vendorSeen or {}
+    local seenPrice = ns.DB.VendorPrices()
     local done = {}
     for npc, n in pairs(data.npcs or {}) do
         local m = mine[npc]
@@ -910,8 +910,8 @@ function V.Show() f:Show() end
 
 ------------------------------------------------------------
 -- Anvils, forges and cooking fires (14 Dec 2026, Andreas): the nearest one with the arrow.
--- Classic positions from CMaNGOS (StationData.lua) plus the places Fieldkit saw in Forever:
--- whenever you craft a recipe that needs one, your position is kept (FieldkitDB.stationSeen).
+-- Classic positions from CMaNGOS (NexusDB) plus the places Fieldkit saw in Forever:
+-- whenever you craft a recipe that needs one, your position is kept in NexusDB.
 -- Wording (Andreas): "Schmiede" and "Amboss", never "Schmiedeesse".
 ------------------------------------------------------------
 local STATION = {
@@ -1000,7 +1000,7 @@ function V.NearestStation(kind)
     end
     local list = ns.StationData and ns.StationData[kind] or {}
     for i = 1, #list, 3 do Try(list[i], list[i + 1], list[i + 2], false) end
-    for _, p in ipairs(FieldkitDB and FieldkitDB.stationSeen and FieldkitDB.stationSeen[kind] or {}) do Try(p[1], p[2], p[3], true) end
+    for _, p in ipairs(ns.DB.StationVisits(kind)) do Try(p[1], p[2], p[3], true) end
     return best
 end
 
@@ -1038,17 +1038,10 @@ local function Learn(spellID)
     if not reqs then return end
     local pc, px, py = PlayerWorld()
     if not pc then return end
-    FieldkitDB.stationSeen = FieldkitDB.stationSeen or {}
     for _, r in ipairs(reqs) do
         local kind = StationKind(r.name)
         if kind then
-            local list = FieldkitDB.stationSeen[kind] or {}
-            FieldkitDB.stationSeen[kind] = list
-            local near = false
-            for _, p in ipairs(list) do
-                if p[1] == pc and (p[2] - px) ^ 2 + (p[3] - py) ^ 2 < 25 * 25 then near = true; break end
-            end
-            if not near then list[#list + 1] = { pc, math.floor(px * 10 + 0.5) / 10, math.floor(py * 10 + 0.5) / 10, time() } end
+            ns.DB.SeeStation(kind, pc, px, py)
         end
     end
 end

@@ -179,6 +179,8 @@ local function KeyFor(name)
     end
 end
 
+ns.KeyFor = KeyFor
+
 local function InitDB()
     FieldkitDB = FieldkitDB or {}
     FieldkitDB.settings = FieldkitDB.settings or {}
@@ -471,65 +473,19 @@ local warnedUnmapped = false
 
 -- Yellow, green and grey from the game (11 Dec 2026, Andreas): the profession window shows the
 -- real colour of every learned recipe at your skill. Each sighting narrows where the colour
--- changes: orange at skill R means yellow starts above R, yellow at R means it starts at R or
--- below, and so on. Saved for the account (FieldkitDB.colorSeen), so every character gains.
+-- changes; NexusDB keeps that for all characters and puts it into the recipes.
 local COLOR_STEP = { optimal = 0, medium = 1, easy = 2, trivial = 3 }
-local function ApplyColors()
-    local cs = FieldkitDB and FieldkitDB.colorSeen
-    if not cs then return end
-    for key, list in pairs(cs) do
-        local data = RD and RD.profs and RD.profs[key]
-        for id, c in pairs(list) do
-            local e = data and data[id]
-            if e and e[6] and e[7] and e[8] then
-                local function Clamp(v, lo, hi)
-                    if lo and v < lo then v = lo end
-                    if hi and v > hi then v = hi end
-                    return v
-                end
-                e[6] = Clamp(e[6], c.yLo, c.yHi)
-                e[7] = Clamp(e[7], c.gLo, c.gHi)
-                e[8] = Clamp(e[8], c.grLo, c.grHi)
-                if e[5] and e[6] < e[5] then e[6] = e[5] end
-                if e[7] < e[6] then e[7] = e[6] end
-                if e[8] < e[7] then e[8] = e[7] end
-            end
-        end
-    end
-    if ns.RecipeList and ns.RecipeList.Invalidate then ns.RecipeList.Invalidate() end
-end
 local function LearnColors(key, list)
     local pr = char and char.profs and char.profs[key]
     local rank = pr and pr.rank
     if not rank or rank <= 0 then return end
-    FieldkitDB.colorSeen = FieldkitDB.colorSeen or {}
-    local cs = FieldkitDB.colorSeen
-    cs[key] = cs[key] or {}
-    local function Lo(c, f, v) if not c[f] or v > c[f] then c[f] = v end end
-    local function Hi(c, f, v) if not c[f] or v < c[f] then c[f] = v end end
+    local seen = {}
     for _, r in ipairs(list) do
-        local step = r.recipeID and COLOR_STEP[r.kind]
-        if step then
-            local c = cs[key][r.recipeID] or {}
-            -- the colour of each threshold: below it (lower step) or at / above it
-            if step < 1 then Lo(c, "yLo", rank + 1) else Hi(c, "yHi", rank) end
-            if step < 2 then Lo(c, "gLo", rank + 1) else Hi(c, "gHi", rank) end
-            if step < 3 then Lo(c, "grLo", rank + 1) else Hi(c, "grHi", rank) end
-            -- a sighting that contradicts older ones (skill read a moment too early, or Forever
-            -- changed the recipe): start that threshold over from this sighting
-            for _, t in ipairs({ "y", "g", "gr" }) do
-                local lo, hi = c[t .. "Lo"], c[t .. "Hi"]
-                if lo and hi and lo > hi then
-                    c[t .. "Lo"], c[t .. "Hi"] = nil, nil
-                    if step < ({ y = 1, g = 2, gr = 3 })[t] then c[t .. "Lo"] = rank + 1 else c[t .. "Hi"] = rank end
-                end
-            end
-            cs[key][r.recipeID] = c
-        end
+        if r.recipeID then seen[r.recipeID] = COLOR_STEP[r.kind] end
     end
-    ApplyColors()
+    if next(seen) then ns.DB.SeeColors(rank, seen) end
+    if ns.RecipeList and ns.RecipeList.Invalidate then ns.RecipeList.Invalidate() end
 end
-ns.ApplyColors = ApplyColors
 
 local function ScanModern()
     local T = C_TradeSkillUI
@@ -1990,8 +1946,7 @@ end
 f:SetScript("OnShow", function() Refresh() end)
 
 ------------------------------------------------------------
--- Learn next: trainer recipes and ranks (data: ForeverDB.net, TrainerData.lua)
--- plus what Fieldkit saw itself at trainers (FieldkitDB.trainerSeen)
+-- Learn next: trainer recipes and ranks (data and your own trainer visits: NexusDB, see Nexus.lua)
 ------------------------------------------------------------
 local TD = ns.TrainerData
 -- how many skill points ahead "Soon" looks (settings window, 0.4.0)
@@ -2070,7 +2025,7 @@ local function PickTrainers(ids, max)
     -- nearest on your continent first (5 Dec 2026: a trainer you had visited in
     -- Darnassus beat the ones in Stormwind, and no arrow works across continents)
     local pc, px, py = PlayerWorld()
-    local seenAt = FieldkitDB.trainerSeen or {}
+    local seenAt = ns.DB.TrainerVisits()
     local list, done = {}, {}
     for _, sid in ipairs(ids) do
         local id = math.abs(sid)
@@ -2126,23 +2081,8 @@ local function RecipeName(r)
     return (n and n ~= "") and n or r[9]
 end
 
--- What Fieldkit saw at trainers for this recipe (by localized name): skill, cost, trainer ids
-local function SeenAtTrainers(key, name)
-    local skill, cost, ids = nil, nil, {}
-    local low = name and name:lower()
-    for id, t in pairs(FieldkitDB.trainerSeen or {}) do
-        local s = t.services and low and t.services[low]
-        if s and (not s.prof or s.prof == key) then
-            skill = s.skill or skill
-            cost = s.cost or cost
-            ids[#ids + 1] = id
-        end
-    end
-    return skill, cost, ids
-end
-
 ------------------------------------------------------------
--- 0.6.0: skill bar, source chips, faction icon (data: RecipeData.lua)
+-- 0.6.0: skill bar, source chips, faction icon (data: NexusDB)
 ------------------------------------------------------------
 local RDP = ns.RecipeData and ns.RecipeData.profs or {}
 local RDN = ns.RecipeData and ns.RecipeData.npcs or {}
@@ -2359,7 +2299,7 @@ end
 
 local function RecipeEntry(key, r, pname, rank, max, fac)
     local name = RecipeName(r)
-    local skill, cost, seenIds = SeenAtTrainers(key, name)
+    local skill, cost, seenIds = ns.SeenAtTrainers(r[1])
     local learnAt = skill or r[2]
     local ids = {}
     for _, id in ipairs(seenIds) do ids[#ids + 1] = id end
@@ -2545,7 +2485,7 @@ LearnLines = function()
         " ",
     }
     if not TD then
-        lines[#lines + 1] = GREY .. T("DATA_MISSING", "Trainer data missing (TrainerData.lua).") .. "|r"
+        lines[#lines + 1] = GREY .. T("DATA_MISSING", "Trainer data missing (NexusDB).") .. "|r"
         return lines
     end
     f.loading = false
@@ -2719,7 +2659,7 @@ end
 local function PricesAvailable() return ns.Prices and ns.Prices.Available() end
 
 local function VendorPrice(id)
-    local seen = db and db.vendorSeen and db.vendorSeen[id]
+    local seen = ns.DB.VendorPrices()[id]
     if seen and seen > 0 then return seen end
     -- 14 Dec 2026: vendor prices from ForeverDB (Vendors.lua)
     local vd = ns.Vendors and ns.Vendors.Price and ns.Vendors.Price(id)
@@ -3312,12 +3252,12 @@ end
 -- One table, no new locals: the main chunk is close to Lua's 200-local limit.
 ns.Src = {
     PickTrainers = PickTrainers, ZoneName = ZoneName, Money = Money, SetWaypoint = SetWaypoint,
-    ClearWaypoint = ClearWaypoint, Known = Known, SeenAtTrainers = SeenAtTrainers, RecipeName = RecipeName,
+    ClearWaypoint = ClearWaypoint, Known = Known, RecipeName = RecipeName,
     ProfIcon = ProfIcon, Faction = Faction, VendorWay = VendorWay, CreatureWay = CreatureWay,
     WayScore = WayScore, Chance = Chance, SpellName = SpellName, Print = Print,
     Char = function() return char end,
-    -- skill a trainer really showed for this recipe (by its localized name), if any
-    SeenSkill = function(key, name) return (SeenAtTrainers(key, name)) end,
+    -- skill a trainer really showed for this recipe, if any
+    SeenSkill = function(spell) return (ns.SeenAtTrainers(spell)) end,
     -- 11 Dec 2026: what the old "Useful" tab had, for the new list
     TrackRecipe = TrackRecipe,
     TrackedSet = TrackedSet,
@@ -3664,7 +3604,7 @@ local function ShowBox(id)
         -- cannot start above your skill.
         local rank = pr and pr.rank or 0
         local o = d[5]
-        local seen = key and r.name and SeenAtTrainers(key, r.name)
+        local seen = ns.SeenAtTrainers(r.recipeID)
         if seen and seen < o then o = seen end
         if r.kind and r.recipeID and Known(key, r.recipeID) and rank < o then o = rank end
         box.skv = { o, math.max(o, d[6]), math.max(o, d[7]), math.max(o, d[8]), rank }
@@ -3809,148 +3749,6 @@ local function HookProfitBox()
     end)
 end
 ns.ProfitBox = { Hook = HookProfitBox, Show = ShowBox }
-
--- At a trainer: remember what this trainer really teaches (name, skill, level, cost)
-local function RecordTrainer()
-    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
-    local guid = UnitGUID and UnitGUID("npc")
-    local id = guid and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
-    if not id then return end
-    -- Blizzard's trainer window hides recipes you cannot learn yet. Show all of them for
-    -- the moment we read the list, then put the filter back (5 Dec 2026: "Einfache
-    -- Schlammpackung" needs more skill in Forever than ForeverDB says, and was never read).
-    local filters = {}
-    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
-        for _, kind in ipairs({ "available", "unavailable", "used" }) do
-            local okF, on = pcall(GetTrainerServiceTypeFilter, kind)
-            if okF then
-                filters[kind] = on
-                if not on then pcall(SetTrainerServiceTypeFilter, kind, 1) end
-            end
-        end
-    end
-    local function Restore()
-        for kind, on in pairs(filters) do
-            if not on then pcall(SetTrainerServiceTypeFilter, kind, 0) end
-        end
-    end
-    local ok, n = pcall(GetNumTrainerServices)
-    if not ok or not n or n == 0 then Restore() return end
-    FieldkitDB.trainerSeen = FieldkitDB.trainerSeen or {}
-    local t = FieldkitDB.trainerSeen[id] or {}
-    t.name = UnitName("npc") or t.name
-    t.map = PlayerMap() or t.map
-    if t.map and C_Map and C_Map.GetPlayerMapPosition then
-        local okP, pos = pcall(C_Map.GetPlayerMapPosition, t.map, "player")
-        if okP and pos and pos.GetXY then
-            local x, y = pos:GetXY()
-            if x and y then t.x, t.y = x * 100, y * 100 end
-        end
-    end
-    t.time = time()
-    t.services = t.services or {}
-    for i = 1, n do
-        local okI, name, _, kind = pcall(GetTrainerServiceInfo, i)
-        if okI and name and kind ~= "header" then
-            local s = {}
-            if GetTrainerServiceSkillReq then
-                local okS, skillName, skillLevel = pcall(GetTrainerServiceSkillReq, i)
-                if okS then
-                    s.skill = tonumber(skillLevel)
-                    s.prof = KeyFor(skillName)
-                end
-            end
-            if GetTrainerServiceLevelReq then
-                local okL, lvl = pcall(GetTrainerServiceLevelReq, i)
-                if okL then s.level = tonumber(lvl) end
-            end
-            if GetTrainerServiceCost then
-                local okC, cost = pcall(GetTrainerServiceCost, i)
-                if okC then s.cost = tonumber(cost) end
-            end
-            t.services[name:lower()] = s
-        end
-    end
-    Restore()
-    FieldkitDB.trainerSeen[id] = t
-end
-
--- What trainers really showed goes straight into Fieldkit's data (11 Dec 2026, Andreas):
--- at every start and after every trainer visit, the learn skill of each recipe a trainer
--- listed replaces ForeverDB's value, for learned and not learned recipes alike. Found by the
--- recipe's name in the game's language. Orange starts there too.
-local function ApplyTrainerSeen()
-    -- 13 Dec 2026: first the corrections every player gets (Fixes.lua, from earlier trainer
-    -- visits); until now they were loaded but never used. The own sightings below come after.
-    for key, list in pairs(ns.Fixes or {}) do
-        local dat = RDP[key]
-        for id, fx in pairs(list) do
-            local e = dat and dat[id]
-            if e then
-                if fx.learn then
-                    e[9] = fx.learn
-                    if not e[5] or e[5] > fx.learn then e[5] = fx.learn end
-                end
-                if fx.y then e[6] = fx.y end
-                if fx.g then e[7] = fx.g end
-                if fx.gr then e[8] = fx.gr end
-                if e[5] and e[6] and e[6] < e[5] then e[6] = e[5] end
-                if e[7] and e[6] and e[7] < e[6] then e[7] = e[6] end
-                if e[8] and e[7] and e[8] < e[7] then e[8] = e[7] end
-            end
-            if fx.learn and TD and TD.profs[key] then
-                for _, r in ipairs(TD.profs[key].recipes or {}) do
-                    if r[1] == id then r[2] = fx.learn; r[10] = nil end
-                end
-            end
-        end
-    end
-    local seen = {}
-    for _, t in pairs(FieldkitDB and FieldkitDB.trainerSeen or {}) do
-        for name, sv in pairs(t.services or {}) do
-            if sv.prof and sv.skill and sv.skill > 0 then
-                local k = sv.prof .. "|" .. name
-                if not seen[k] or sv.skill < seen[k] then seen[k] = sv.skill end
-            end
-        end
-    end
-    if not next(seen) then
-        if ns.RecipeList and ns.RecipeList.Invalidate then ns.RecipeList.Invalidate() end
-        return 0
-    end
-    local n = 0
-    for key, list in pairs(RDP) do
-        for id, e in pairs(list) do
-            local nm = SpellName(id)
-            local sk = nm and seen[key .. "|" .. nm:lower()]
-            if sk then
-                -- by recipe ID too, for tools/build_fixes.py (Fixes.lua for every player)
-                FieldkitDB.learnSeen = FieldkitDB.learnSeen or {}
-                FieldkitDB.learnSeen[key] = FieldkitDB.learnSeen[key] or {}
-                FieldkitDB.learnSeen[key][id] = sk
-            end
-            if sk and e[9] ~= sk then
-                e[9] = sk
-                if not e[5] or e[5] > sk then e[5] = sk end
-                if e[6] and e[6] < e[5] then e[6] = e[5] end
-                if e[7] and e[6] and e[7] < e[6] then e[7] = e[6] end
-                if e[8] and e[7] and e[8] < e[7] then e[8] = e[7] end
-                n = n + 1
-            end
-        end
-    end
-    for key, p in pairs(TD and TD.profs or {}) do
-        for _, r in ipairs(p.recipes or {}) do
-            local nm = SpellName(r[1])
-            local sk = nm and seen[key .. "|" .. nm:lower()]
-            if sk then r[2] = sk; r[10] = nil end
-        end
-    end
-    if ns.RecipeList and ns.RecipeList.Invalidate then ns.RecipeList.Invalidate() end
-    return n
-end
-ns.ApplyTrainerSeen = ApplyTrainerSeen
-ns.RecordTrainer = RecordTrainer
 
 -- Trainers and vendors the data knows only as "NPC 253004" (13 Dec 2026, Andreas): names from
 -- Data.lua (D.NPC_NAMES) and the ones Fieldkit learned in the game (FieldkitDB.npcNames) go into
@@ -4336,8 +4134,6 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         CleanStoredRecipes()
         -- the spell book is complete a moment after login
         C_Timer.After(3, function()
-            pcall(ApplyTrainerSeen)
-            pcall(ApplyColors)
             ns.FillFromData()
             if f:IsShown() then Refresh() end
         end)
@@ -4389,9 +4185,8 @@ ev:SetScript("OnEvent", function(self, event, arg1)
         if f:IsShown() then SoonRefresh() end
     elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
         -- remember what this trainer teaches (used by "Learn next")
-        local ok, err = pcall(RecordTrainer)
+        local ok, err = pcall(ns.RecordTrainer)
         if not ok then Print("trainer scan failed: " .. tostring(err)) end
-        pcall(ApplyTrainerSeen)
         if f:IsShown() then SoonRefresh() end
     elseif event == "TRADE_SKILL_CLOSE" or event == "CRAFT_CLOSE" then
         Undock()
@@ -4710,8 +4505,8 @@ ns.FK = {
     Rank = function(key) local p = char and char.profs and char.profs[key]; return p and p.rank or 0 end,
     KnownList = function(key) local r = char and char.recipes and char.recipes[key]; return r and r.list or {} end,
     Char = function() return char end,
-    -- skill a trainer really showed for this recipe (by its localized name), if any
-    SeenSkill = function(key, name) return (SeenAtTrainers(key, name)) end,
+    -- skill a trainer really showed for this recipe, if any
+    SeenSkill = function(spell) return (ns.SeenAtTrainers(spell)) end,
     -- 11 Dec 2026: what the old "Useful" tab had, for the new list
     TrackRecipe = TrackRecipe,
     TrackedSet = TrackedSet,

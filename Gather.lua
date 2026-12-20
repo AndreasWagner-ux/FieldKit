@@ -294,7 +294,7 @@ local function Source(id, producer)
         end
         return "ah", L.NO_SKILL:format(pname), g
     end
-    local seen = C.DB().vendorSeen
+    local seen = ns.DB.VendorPrices()
     if ns.VENDOR[id] or (seen and seen[id]) then
         return "vendor", seen and seen[id] and Money(seen[id]) or ""
     end
@@ -942,7 +942,7 @@ local function RowEnter(self)
             if m.source ~= "gather" then GameTooltip:AddLine(L.MAT_TIP_AH, 1, 0.5, 0.25, true) end
         elseif m.source == "vendor" then
             GameTooltip:AddLine(L.MAT_TIP_VENDOR, 1, 0.82, 0, true)
-            local seen = C.DB().vendorSeen
+            local seen = ns.DB.VendorPrices()
             if seen and seen[m.id] then GameTooltip:AddLine(L.MAT_TIP_PRICE:format(Money(seen[m.id])), 1, 1, 1) end
             local v = G.NearestVendor and G.NearestVendor(m.id)
             if v then
@@ -1616,70 +1616,27 @@ function G.NearestVendor(itemID)
         if n then
             return { map = n.v.map, x = n.v.x, y = n.v.y, name = n.v.name, seen = n.v.seen, npc = n.v.npc, far = n.dist >= 1e6 }
         end
-        return nil
     end
-    local cands = {}
-    for npc, v in pairs(C.DB().vendorNpcs or {}) do
-        if v.items and v.items[itemID] and v.map then
-            cands[#cands + 1] = { map = v.map, x = v.x, y = v.y, name = v.name, seen = true, npc = npc }
-        end
-    end
-    local VD = ns.VendorData
-    if VD and VD.items and VD.items[itemID] then
-        local fac = UnitFactionGroup and UnitFactionGroup("player")
-        fac = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or nil
-        for _, npc in ipairs(VD.items[itemID]) do
-            local v = VD.npcs[npc]
-            local mine = C.DB().vendorNpcs and C.DB().vendorNpcs[npc]
-            -- only vendors of your faction or neutral ones
-            if v and not mine and (not fac or v[5] == "B" or v[5] == fac) then
-                cands[#cands + 1] = { map = v[2], x = v[3], y = v[4], name = v[1], seen = v[6] and true or false, npc = npc }
-            end
-        end
-    end
-    if #cands == 0 then return nil end
-    local pm, px, py = PlayerSpot()
-    local pc, wx, wy
-    if pm then pc, wx, wy = WorldPos(pm, px, py) end
-    local best, bestScore
-    for _, c in ipairs(cands) do
-        local score
-        local cc, cx, cy = WorldPos(c.map, c.x, c.y)
-        if pc and cc == pc and cx then
-            score = math.sqrt((cx - wx) ^ 2 + (cy - wy) ^ 2)
-        elseif pm and c.map == pm then
-            score = math.sqrt((c.x - px) ^ 2 + (c.y - py) ^ 2)
-        else
-            score = 1e9 -- other continent
-        end
-        if not c.seen then score = score + 1e6 end -- confirmed vendors first
-        if not bestScore or score < bestScore then best, bestScore = c, score end
-    end
-    best.far = bestScore and bestScore >= 1e9
-    return best
 end
 
--- Remember the vendor you opened: name, place and everything they sell (0.4.1)
-local function LearnVendorNpc()
-    local db = C.DB()
+-- Remember the vendor you opened for all characters (NexusDB): name, place, repairs and everything he sells
+local function LearnVendor()
     local guid = UnitGUID and UnitGUID("npc")
     if type(guid) ~= "string" then return end
     local ok, unitType, _, _, _, _, npcID = pcall(strsplit, "-", guid)
     npcID = ok and tonumber(npcID)
     if not npcID or (unitType ~= "Creature" and unitType ~= "Vehicle") then return end
-    local map, x, y = PlayerSpot()
-    if not map then return end
-    db.vendorNpcs = db.vendorNpcs or {}
-    local v = { name = UnitName("npc"), map = map, x = x, y = y, items = {}, prices = {}, t = time() }
-    -- 14 Dec 2026 (vendor window): does the vendor repair, which faction, prices per stack
+    local name, map, x, y = UnitName("npc"), PlayerSpot()
+    if not map or type(name) ~= "string" then return end
+    local fac = UnitFactionGroup and UnitFactionGroup("npc")
+    local v = { npc = npcID, name = name, map = map, x = x, y = y, items = {}, prices = {}, time = time(),
+        side = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or "B",
+        discount = (UnitReaction and UnitReaction("npc", "player") or 4) >= 6 } -- from Honored on
     if CanMerchantRepair then
         local okR, can = pcall(CanMerchantRepair)
         if okR then v.repair = can and true or false end
     end
-    local fac = UnitFactionGroup and UnitFactionGroup("npc")
-    v.side = (fac == "Horde" and "H") or (fac == "Alliance" and "A") or "B"
-    local n = GetMerchantNumItems and GetMerchantNumItems() or 0
-    for i = 1, n do
+    for i = 1, GetMerchantNumItems and GetMerchantNumItems() or 0 do
         local id = C.LinkID(GetMerchantItemLink(i))
         if id then
             v.items[id] = true
@@ -1695,32 +1652,7 @@ local function LearnVendorNpc()
             if price and price > 0 then v.prices[id] = { price, math.max(1, quantity or 1) } end
         end
     end
-    if type(v.name) == "string" then
-        db.vendorNpcs[npcID] = v
-        if ns.Vendors and ns.Vendors.Dirty then ns.Vendors.Dirty() end
-    end
-end
-
-local function LearnVendor()
-    local db = C.DB()
-    db.vendorSeen = db.vendorSeen or {}
-    pcall(LearnVendorNpc)
-    local n = GetMerchantNumItems and GetMerchantNumItems() or 0
-    for i = 1, n do
-        local id = C.LinkID(GetMerchantItemLink(i))
-        if id then
-            local price, quantity
-            if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
-                local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
-                if ok and info then price, quantity = info.price, info.stackCount end
-            end
-            if not price and GetMerchantItemInfo then
-                local _, _, p, q = GetMerchantItemInfo(i)
-                price, quantity = p, q
-            end
-            if price and price > 0 then db.vendorSeen[id] = price / math.max(1, quantity or 1) end
-        end
-    end
+    ns.DB.SeeVendor(v)
 end
 
 ------------------------------------------------------------

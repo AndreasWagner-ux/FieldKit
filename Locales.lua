@@ -448,7 +448,7 @@ local W = {
     RANK_NEXT = "Next rank: %s (cap %d)", RANK_READY = ", ready to train",
     RANK_NEEDS = "Needs skill %d", RANK_LEVEL = "level %d", RANK_YOU = "(you: %d)", OK = "ok",
     RANK_BOOK = "Expert comes from a book, not a trainer.", RANK_QUEST = "Artisan comes from a quest, not a trainer.",
-    DATA_MISSING = "Trainer data missing (TrainerData.lua).",
+    DATA_MISSING = "Trainer data missing (NexusDB).",
     DATA_LINE = "Data from ForeverDB.net (https://foreverdb.net) and CMaNGOS, game build %s.",
     -- source chips
     CHIP_TRAINER = "Trainer", CHIP_VENDOR = "Vendor", CHIP_DROP = "Drop", CHIP_QUEST = "Quest", CHIP_OBJECT = "Chest",
@@ -531,7 +531,7 @@ local WDE = {
     RANK_NEXT = "Nächster Rang: %s (Grenze %d)", RANK_READY = ", bereit zum Lernen",
     RANK_NEEDS = "Braucht Skill %d", RANK_LEVEL = "Stufe %d", RANK_YOU = "(du: %d)", OK = "ok",
     RANK_BOOK = "Experte kommt aus einem Buch, nicht vom Lehrer.", RANK_QUEST = "Fachmann kommt aus einer Quest, nicht vom Lehrer.",
-    DATA_MISSING = "Lehrer-Daten fehlen (TrainerData.lua).",
+    DATA_MISSING = "Lehrer-Daten fehlen (NexusDB).",
     DATA_LINE = "Daten von ForeverDB.net (https://foreverdb.net) und CMaNGOS, Spielversion %s.",
     CHIP_TRAINER = "Lehrer", CHIP_VENDOR = "Händler", CHIP_DROP = "Drop", CHIP_QUEST = "Quest", CHIP_OBJECT = "Truhe",
     CHIP_HINT = "Klick: Richtungspfeil zum nächsten.",

@@ -90,7 +90,7 @@ local function Collect(key, id, name)
     local src = { learnAt = nil, cost = nil, est = false }
 
     -- trainers: the ones Fieldkit saw teaching it, then the data
-    local seenSkill, seenCost, ids = S.SeenAtTrainers(key, name)
+    local seenSkill, seenCost, ids = ns.SeenAtTrainers(id)
     if tr then
         for _, tid in ipairs(fac == "H" and tr[8] or tr[7]) do ids[#ids + 1] = tid end
     elseif e and (e[14] or ""):find("T", 1, true) then
@@ -459,11 +459,9 @@ local function ProfTrainers(key)
             have[t[1]] = true
         end
     end
-    for id, seen in pairs(FieldkitDB and FieldkitDB.trainerSeen or {}) do
-        if not have[id] then
-            for _, s in pairs(seen.services or {}) do
-                if s.prof == key then ids[#ids + 1] = id; have[id] = true; break end
-            end
+    for id, seen in pairs(ns.DB.TrainerVisits()) do
+        if not have[id] and seen.shown and seen.shown[key] and (not seen.side or seen.side == fac) then
+            ids[#ids + 1] = id; have[id] = true
         end
     end
     local out = {}
