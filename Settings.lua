@@ -1066,8 +1066,16 @@ do
     end
     -- the open bag window, for the send list beside it (Send.lua)
     function ns.BagFrame()
-        if Baganator() then return BagaShown(true) or nil end
-        return BlizzOpen() or nil
+        -- BagaShown may find a part of the window (the close button has the same name start, and
+        -- pairs() has no fixed order): go up to the window itself (20 Dec 2026: the list stood
+        -- beside the close button, over the bags)
+        local w = Baganator() and BagaShown(true) or not Baganator() and BlizzOpen()
+        for _ = 1, 20 do
+            local p = w and w.GetParent and w:GetParent()
+            if not p or p == UIParent or p == _G.WorldFrame then break end
+            w = p
+        end
+        return w or nil
     end
     local function AnyOpen()
         if Baganator() then return BagaShown() end

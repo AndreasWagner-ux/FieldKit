@@ -304,8 +304,10 @@ f:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
 f:Hide()
 local mode -- "mail", "bag" or "cmd" (/fk versand)
 local closed -- the mode you closed it in; it comes back with the next mailbox or bags
-f:SetScript("OnDragStart", f.StartMoving)
+local dragging = false
+f:SetScript("OnDragStart", function(self) dragging = true; self:StartMoving() end)
 f:SetScript("OnDragStop", function(self)
+    dragging = false
     self:StopMovingOrSizing()
     local x, y = self:GetLeft(), self:GetTop()
     if x and y then S()["sendPos" .. (mode == "mail" and "Mail" or "Bag")] = { x, y - UIParent:GetTop() } end
@@ -315,7 +317,7 @@ local head = CreateFrame("Button", nil, f)
 head:SetPoint("TOPLEFT", 4, -4); head:SetPoint("TOPRIGHT", -26, -4)
 head:SetHeight(20)
 head:RegisterForDrag("LeftButton")
-head:SetScript("OnDragStart", function() f:StartMoving() end)
+head:SetScript("OnDragStart", function() f:GetScript("OnDragStart")(f) end)
 head:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
 local title = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("LEFT", 6, 0)
@@ -476,13 +478,59 @@ local function Fill()
 end
 f:SetScript("OnMouseWheel", function(_, d) offset = offset - d * 3; Fill() end)
 
-local function Place(anchor)
+-- The list must never cover the window it belongs to (20 Dec 2026: the bags of a new character
+-- stood at the left edge, the screen edge pushed the list over them).
+-- edges of a frame in screen units
+local function Edges(w)
+    local l, r, t, b = w:GetLeft(), w:GetRight(), w:GetTop(), w:GetBottom()
+    if not (l and r and t and b) then return end
+    local k = w:GetEffectiveScale()
+    return l * k, r * k, t * k, b * k
+end
+local function Covers(w)
+    local l, r, t, b = Edges(w)
+    local fl, fr, ft, fb = Edges(f)
+    if not (l and fl) then return false end
+    return fl < r - 2 and fr > l + 2 and fb < t - 2 and ft > b + 2
+end
+local home, side -- the window the list belongs to, and where it stands beside it
+local SPOTS = {
+    left = { "TOPRIGHT", "TOPLEFT", -6, 0 }, right = { "TOPLEFT", "TOPRIGHT", 6, 0 },
+    above = { "BOTTOMLEFT", "TOPLEFT", 0, 44 }, below = { "TOPLEFT", "BOTTOMLEFT", 0, -6 }, -- above: the bag buttons
+}
+local function Side(w)
+    local first, second = "left", "right"
+    if mode == "mail" then first, second = second, first end
+    local l, r, t, b = Edges(w)
+    local _, sr, st = Edges(UIParent)
+    if not (l and sr) then return first end
+    local k = f:GetEffectiveScale()
+    local needW, needH = (f:GetWidth() + 6) * k, f:GetHeight() * k
+    local room = { left = l >= needW, right = sr - r >= needW, above = st - t >= needH + 44 * k, below = b >= needH + 6 * k }
+    for _, s in ipairs({ first, second, "above", "below" }) do if room[s] then return s end end
+    return l >= sr - r and "left" or "right" -- no room anywhere: the wider side
+end
+local function Dock(w)
+    side = Side(w)
+    local p = SPOTS[side]
     f:ClearAllPoints()
+    f:SetPoint(p[1], w, p[2], p[3], p[4])
+end
+local function Place(anchor)
+    home, side = mode == "mail" and _G.MailFrame or anchor, nil
     local pos = S()["sendPos" .. (mode == "mail" and "Mail" or "Bag")]
-    if pos then f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pos[1], pos[2])
-    elseif mode == "mail" and _G.MailFrame then f:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 6, 0)
-    elseif anchor then f:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -6, 0)
+    f:ClearAllPoints()
+    if pos then
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pos[1], pos[2])
+        if home and Covers(home) then Dock(home) end
+    elseif home then Dock(home)
     else f:SetPoint("CENTER") end
+end
+-- the window was moved, or the list grew: go to the side with room
+local function KeepClear(anchor)
+    if dragging or not f:IsShown() then return end
+    if anchor and anchor ~= home then Place(anchor) return end
+    if home and Covers(home) and (not side or Side(home) ~= side) then Dock(home) end
 end
 
 function M.Refresh()
@@ -540,9 +588,9 @@ watch:SetScript("OnUpdate", function(_, el)
     if not (FieldkitDB and FieldkitDB.settings and FK() and FK().Char()) then return end
     if mode == "cmd" and not f:IsShown() then mode = nil end
     if atMail and not (_G.MailFrame and MailFrame:IsShown()) then atMail = false end
-    if atMail and S().sendMail ~= false then SetMode("mail") return end
+    if atMail and S().sendMail ~= false then SetMode("mail"); KeepClear() return end
     local bag = S().sendBag ~= false and not atMail and not InCombatLockdown() and not Busy() and ns.BagFrame and ns.BagFrame()
-    if bag then SetMode("bag", bag) elseif mode ~= "cmd" then SetMode(nil) end
+    if bag then SetMode("bag", bag); KeepClear(bag) elseif mode ~= "cmd" then SetMode(nil) end
 end)
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED",

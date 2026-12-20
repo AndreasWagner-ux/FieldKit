@@ -43,6 +43,18 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.11
+
+Coming from 0.6.10, a /reload is enough. From an older version, restart the game once.
+
+### English
+
+- Fixed: with Baganator, the send list could lie on top of the bags. It now always stands beside the whole bag window and moves to a side where there is room.
+
+### Deutsch
+
+- Behoben: Mit Baganator konnte die Versandliste auf der Tasche liegen. Jetzt steht sie immer neben dem ganzen Taschenfenster und weicht auf eine Seite aus, auf der Platz ist.
+
 ## Version 0.6.10
 
 New file: restart the game once, a /reload is not enough. Coming from 0.6.8 or older, copy all folders from the zip.
