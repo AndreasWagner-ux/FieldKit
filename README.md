@@ -43,6 +43,22 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.13
+
+Coming from 0.6.10 or newer, a /reload is enough. From an older version, restart the game once.
+
+### English
+
+- Fixed: after switching the client language, recipes showed up twice in the workbench and the lists (once in each language). Recipes are now matched by their ID; existing doubles are removed at login, for every character.
+- Closing the profession window closes Fieldkit's windows too (overview, workbench, setup, send list and the others). The collect list, the arrows and the loot text stay.
+- The close button of the overview closes the profession window as well (not in combat).
+
+### Deutsch
+
+- Behoben: Nach einem Wechsel der Spielsprache standen Rezepte doppelt in der Werkbank und den Listen (je einmal pro Sprache). Rezepte werden jetzt über ihre ID erkannt; vorhandene Doppelte verschwinden beim Login, für alle Charaktere.
+- Schließen des Berufefensters schließt auch die Fieldkit-Fenster (Übersicht, Werkbank, Setup, Versandliste und die anderen). Sammelliste, Pfeile und Beute-Text bleiben.
+- Das Schließen-Kreuz der Übersicht schließt auch das Berufefenster (nicht im Kampf).
+
 ## Version 0.6.12
 
 Coming from 0.6.10 or 0.6.11, a /reload is enough. From an older version, restart the game once.

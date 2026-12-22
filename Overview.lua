@@ -102,6 +102,7 @@ local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", 0, -16)
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
+close:HookScript("OnClick", function() if ns.CloseProfWindow then ns.CloseProfWindow() end end)
 if ns.HelpButton then ns.HelpButton(f, "overview"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
 
 local state = { page = 1, key = nil, offset = 0 }

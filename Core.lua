@@ -290,30 +290,44 @@ local function BelongsTo(key, r)
     return key == "cooking" or not IsCookingOnly(r)
 end
 
--- Remove misplaced recipes from data saved by older versions
+-- Remove misplaced recipes from data saved by older versions, and recipes saved twice:
+-- after a switch of the client language the same recipe came back under its new name.
+-- Every character's list gets the names of the current client language.
 local function CleanStoredRecipes()
-    for key, rec in pairs(char.recipes) do
-        if rec.list then
-            local clean = {}
-            for _, r in ipairs(rec.list) do
-                if BelongsTo(key, r) then clean[#clean + 1] = r end
+    for _, c in pairs(FieldkitDB.chars or {}) do
+        for key, rec in pairs(c.recipes or {}) do
+            if rec.list then
+                local clean, byId, byName = {}, {}, {}
+                for _, r in ipairs(rec.list) do
+                    if r.recipeID then r.name = SpellName(r.recipeID) or r.name end
+                    local same = (r.recipeID and byId[r.recipeID]) or byName[r.name or ""]
+                    if same then
+                        if (r.avail or 0) > (same.avail or 0) then same.avail = r.avail end
+                    elseif BelongsTo(key, r) then
+                        clean[#clean + 1] = r
+                        if r.recipeID then byId[r.recipeID] = r end
+                        if r.name then byName[r.name] = r end
+                    end
+                end
+                rec.list = clean
             end
-            rec.list = clean
         end
     end
 end
 
 local function StoreRecipes(key, list)
     local old = char.recipes[key] and char.recipes[key].list or {}
-    local result, seen = {}, {}
+    local result, seen, seenId = {}, {}, {}
     for _, r in ipairs(list) do
         if BelongsTo(key, r) then
             result[#result + 1] = r
             seen[r.name] = true
+            if r.recipeID then seenId[r.recipeID] = true end
         end
     end
     for _, r in ipairs(old) do
-        if not seen[r.name] and BelongsTo(key, r) then
+        -- by ID first: the name changes with the client language
+        if not seen[r.name] and not (r.recipeID and seenId[r.recipeID]) and BelongsTo(key, r) then
             r.avail = 0
             result[#result + 1] = r
         end
@@ -4053,6 +4067,32 @@ local function FollowProf()
     end
 end
 
+-- Fieldkit's windows that close with the profession window. The collect list (closed on its own, Andreas), the arrows
+-- and the loot text stay: they are used while out in the world.
+local CLOSE_WITH_PROF = { "FieldkitFrame", "FieldkitWorkbench", "FieldkitOverview", "FieldkitRecipeList",
+    "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitSend",
+    "FieldkitSourceWindow", "FieldkitHelp", "FieldkitSettings", "FieldkitInfo" }
+function ns.CloseWindows()
+    for _, n in ipairs(CLOSE_WITH_PROF) do
+        local w = _G[n]
+        -- the spell book's professions tab still open: Fieldkit stays docked beside it
+        local docked = GetBook() and (n == "FieldkitFrame" or n == "FieldkitOverview")
+        if w and w:IsShown() and not docked and not (InCombatLockdown() and w:IsProtected()) then w:Hide() end
+    end
+end
+
+-- 22 Dec 2026 (Andreas): the close button of the Overview closes the profession window too
+-- (which then closes Fieldkit's other windows, see CloseWindows).
+function ns.CloseProfWindow()
+    if InCombatLockdown() or not GetHost() then return end
+    if C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then pcall(C_TradeSkillUI.CloseTradeSkill) end
+    if CloseCraft then pcall(CloseCraft) end
+    for _, n in ipairs(HOSTS) do
+        local h = _G[n]
+        if h and h:IsShown() then if HideUIPanel then HideUIPanel(h) else h:Hide() end end
+    end
+end
+
 -- open right with the profession window and follow every profession switch
 -- (8 Dec 2026, Andreas: before, Fieldkit sometimes came only after a second click)
 local hookedOpen = {}
@@ -4072,6 +4112,9 @@ local function HookOpen()
             end)
             h:HookScript("OnHide", function()
                 C_Timer.After(0, function() if db and not GetHost() then Undock() end end)
+                -- 22 Dec 2026 (Andreas): closing the profession window closes Fieldkit's windows too.
+                -- A short wait, so a switch to another profession does not count as closing.
+                C_Timer.After(0.3, function() if db and not GetHost() then ns.CloseWindows() end end)
             end)
             if n == "ProfessionsFrame" and h.SetProfessionInfo then
                 hooksecurefunc(h, "SetProfessionInfo", function() FollowProf() end)
