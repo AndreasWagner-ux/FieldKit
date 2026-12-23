@@ -327,7 +327,7 @@ head:SetScript("OnEnter", function(self)
     GameTooltip:SetText("Fieldkit", 0.56, 0.75, 0.35)
     GameTooltip:AddLine(TX("Click: fold or unfold. Drag: move.", "Klick: ein- oder ausklappen. Ziehen: verschieben."), 1, 1, 1, true)
     GameTooltip:AddLine(TX("Choose who gets what in \"Professions of all characters\", with the letter at a profession.",
-        "Wer was bekommt, wählst du in \"Berufe aller Charakter\" mit dem Brief-Icon an einem Beruf."), 0.5, 0.75, 1, true)
+        "Wer was bekommt, wählst du in \"Berufe aller Charaktere\" mit dem Brief-Icon an einem Beruf."), 0.5, 0.75, 1, true)
     GameTooltip:Show()
 end)
 head:SetScript("OnLeave", GameTooltip_Hide)
@@ -551,7 +551,7 @@ function M.Refresh()
         -- nothing to send: not in the way. Only the chat command says why
         if mode ~= "cmd" then f:Hide() return end
         lines[1] = { kind = "note", text = #Targets() == 0
-            and TX("Nobody chosen yet (letter in \"Professions of all characters\").", "Noch niemand gewählt (Brief in \"Berufe aller Charakter\").")
+            and TX("Nobody chosen yet (letter in \"Professions of all characters\").", "Noch niemand gewählt (Brief in \"Berufe aller Charaktere\").")
             or TX("Nothing in your bags for them right now.", "Gerade nichts für sie in deinen Taschen.") }
     end
     if closed == mode then return end
@@ -615,16 +615,4 @@ function M.ResetPlace()
     S().sendPosMail, S().sendPosBag, S().sendFold = nil, nil, nil
     if mode then local m = mode; mode = nil; if m == "cmd" then M.Open() end end
 end
-local sev = CreateFrame("Frame")
-sev:RegisterEvent("PLAYER_LOGIN")
-sev:SetScript("OnEvent", function()
-    C_Timer.After(1, function()
-        local old = SlashCmdList and SlashCmdList.FIELDKIT
-        if not old then return end
-        SlashCmdList.FIELDKIT = function(msg)
-            local m = (msg or ""):lower():match("^%s*(%S*)")
-            if m == "versand" or m == "send" then M.Open() return end
-            return old(msg)
-        end
-    end)
-end)
+ns.Cmd.send, ns.Cmd.versand = M.Open, M.Open

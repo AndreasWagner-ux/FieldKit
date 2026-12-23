@@ -166,7 +166,7 @@ end
 
 function ns.RecordTrainer()
     if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
-    local guid = UnitGUID and UnitGUID("npc")
+    local guid = UnitGUID and ns.Open(UnitGUID("npc"))
     local npc = type(guid) == "string" and tonumber(guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
     if not npc then return end
     Index()
@@ -189,7 +189,7 @@ function ns.RecordTrainer()
         if ok then return a, b end
     end
     local full = (UnitReaction and UnitReaction("npc", "player") or 4) < 6 -- from Honored on there is a discount
-    local v = { npc = npc, name = UnitName("npc"), side = Side(), time = time(), teach = {}, shown = {}, spells = {} }
+    local v = { npc = npc, name = ns.Open((UnitName("npc"))), side = Side(), time = time(), teach = {}, shown = {}, spells = {} }
     for i = 1, Call(GetNumTrainerServices) or 0 do
         local name, kind, third = GetTrainerServiceInfo(i)
         if name and kind ~= "header" and third ~= "header" then

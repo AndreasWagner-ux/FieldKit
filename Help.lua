@@ -8,14 +8,14 @@
 --   (labelW = width of the term column, default 150). Lines starting with "• " are list points.
 -- The texts follow the help document Fieldkit_Hilfe_Dokumentation_v0.6.3.docx.
 -- To move an Abschnitt, change its order. To add one, add an entry anywhere in the list.
--- The texts are German for now; locale files come later.
+-- Two lists: HELP_DE for the German client, HELP_EN for all others. Change both (23 Dec 2026).
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
 
 local IMG = "Interface\\AddOns\\Fieldkit\\"
 
-ns.HelpSections = {
+local HELP_DE = {
     {
         order = 10,
         title = "Was ist Fieldkit?",
@@ -41,9 +41,9 @@ ns.HelpSections = {
         },
         rows = {
             { "Fieldkit-Icon", "In der Titelleiste jedes Fieldkit-Fensters: schließt alle Fieldkit-Fenster, auch die Sammelliste, und bringt dich zurück zur Übersicht. Nur das Berufefenster bleibt offen und springt auf den Tab \"Berufe\" (im Kampf nicht)." },
-            { "Minimap-Button", "Linksklick: Übersicht. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charakter. Ziehen: am Rand verschieben." },
+            { "Minimap-Button", "Linksklick: Übersicht. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charaktere. Ziehen: am Rand verschieben." },
             { "Fenster", "Jedes weitere Fieldkit-Fenster öffnet sich unter der Titelleiste des vorherigen und ein Stück nach rechts. So bleiben alle Titelleisten sichtbar, ein Klick holt ein Fenster nach vorn." },
-            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Sammelliste an/aus, Berufe aller Charakter, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
+            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Upgrades, Sammelliste an/aus, Berufe aller Charaktere, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
             { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
         },
         labelW = 120,
@@ -101,7 +101,6 @@ ns.HelpSections = {
             "• Nicht gelernte Berufe stehen als graues Badge da (z. B. \"Angeln nicht gelernt\"). Bei Nebenberufen setzt der Button den Richtungspfeil zum nächsten Lehrer.",
             "• Seite 2 (Klick auf ein Badge, das Berufefenster des Spiels schaltet dabei mit um, nicht im Kampf): der nächste Rang mit dem Weg zum Lehrer und was du als Nächstes lernen kannst, aufgeteilt in Jetzt lernbar, Bald lernbar und Nach dem nächsten Rang. Rezepte von Händlern, Drops und Quests klappst du mit einem Klick auf. Klick auf ein Rezept setzt den Richtungspfeil, Rechtsklick entfernt ihn.",
             "• Unten: Werkbank mit diesem Beruf, bei Bergbau und Kräuterkunde der Erz- bzw. Kräuter-Richtungspfeil.",
-            "• Das alte Fieldkit-Fenster gibt es vorerst noch mit /fk alt.",
         },
     },
     {
@@ -120,9 +119,27 @@ ns.HelpSections = {
         },
     },
     {
+        order = 45,
+        key = "upgrades",
+        title = "|TInterface\\Icons\\INV_Chest_Leather_08:18|t  Upgrades",
+        text = {
+            "Welche Rüstung und Waffen, die du herstellen kannst, machen einen deiner Charaktere stärker? Öffnen mit dem Icon neben der Werkbank, dem Button in der Werkbank oder /fk upgrades.",
+            "• Startseite: alle Charaktere, die so etwas tragen können, der eingeloggte zuerst. |cff33ff33Grün|r ist jetzt schon tragbar und besser. Mit \"+1\" bis \"+5\" siehst du in |cffffb84dOrange|r auch, was in so vielen Stufen besser wird.",
+            "• Klick auf ein Upgrade öffnet das Rezept im Berufefenster, Rechtsklick setzt es mit seinen Materialien auf die Sammelliste (Stern) oder nimmt es wieder herunter.",
+            "• Klick auf einen Charakter: Du siehst jeden Platz, daneben getragen und herstellbar mit den Unterschieden und den Materialien.",
+            "• |cffffd100Talente|r: Fieldkit bewertet nach dem Baum mit den meisten Punkten. Ein Klick auf einen anderen Baum bewertet nach diesem.",
+            "• Der Balken zeigt, wie weit es bis zur nächsten Stufe ist (blau = ausgeruht). Die Zeit ist geschätzte Spielzeit, gemessen daran, was der Charakter zuletzt an Erfahrung verdient hat.",
+            "• Waffen, die ein Charakter erst beim Waffenmeister lernen muss, erscheinen orange mit \"erst lernen\". Der Tooltip nennt den Waffenmeister. Auch orange: eine Zweihandwaffe für jemanden, der etwas in der Schildhand trägt, denn das müsste er ablegen.",
+            "• Jeder Charakter merkt sich, was er trägt, seine Waffenfertigkeiten, seine Talente und seine Erfahrung, wenn du mit ihm eingeloggt bist. Mit jedem musst du dich dafür einmal einloggen.",
+            "• Schalter |cffffd100Rezepte, die ich lernen könnte|r: zeigt in |cff7cc0ffBlau|r mit Buch-Icon, was Lehrer und Händler dir beibringen könnten, bis zu 10 Skillpunkte voraus und nur, wenn es besser ist als alles, was du schon herstellen kannst. Ein Klick setzt den Richtungspfeil zum nächsten Lehrer oder Händler und öffnet das Lehrer- oder Händlerfenster mit allen, die das Rezept haben. Preis und nötiger Skill stehen im Tooltip.",
+            "• Ohne diesen Schalter zählen nur gelernte Rezepte. Was beim Herstellen seelengebunden wird, erscheint nur bei dir selbst. Besondere Effekte (\"Anlegen: ...\", \"Trefferchance: ...\") kann Fieldkit nicht immer bewerten, sieh dafür in den Tooltip.",
+            "• Ausgeblendete Charaktere (Berufe aller Charaktere) und die andere Fraktion erscheinen hier nicht.",
+        },
+    },
+    {
         order = 60,
         key = "chars",
-        title = "|TInterface\\Icons\\INV_Misc_GroupNeedMore:18|t  Berufe aller Charakter",
+        title = "|TInterface\\Icons\\INV_Misc_GroupNeedMore:18|t  Berufe aller Charaktere",
         image = IMG .. "Fieldkit_eye", size = 32,
         text = {
             "Strg + Klick auf den Minimap-Button, die Titelleiste oder /fk chars. Alle Charaktere deines Kontos mit Klasse, Stufe, Berufen, Skill und Rezepten. Die Suche beantwortet: Wer kennt dieses Rezept?",
@@ -149,7 +166,7 @@ ns.HelpSections = {
         order = 120,
         title = "Richtungspfeil, Beute-Text und Leylinien",
         text = {
-            "• Fieldkit-Richtungspfeil: zeigt den Weg mit Entfernung und Tönen. Höher = rechts drehen, tiefer = links drehen, Klick = auf Kurs, Glocke = angekommen. Rechtsklick entfernt das Ziel. Ohne Ziel bleibt ein blasses rundes Icon stehen, damit du das Menü immer öffnen kannst (nicht im Kampf, in Dungeons, beim Fliegen mit dem Flugmeister oder wenn du tot bist). Als Geist zeigt er den Weg zu deiner Leiche. Beides hat einen Schalter im Setup unter Wegweiser. Umschalt + Ziehen verschiebt ihn (bei offenem Setup auch ohne Umschalt). Umschalt + Rechtsklick öffnet ein Menü: Kräuter und Erz sammeln (nur mit dem Beruf), Richtungspfeil zum nächsten Reparierer, zu Schmiede, Amboss, Kochfeuer oder Lehrer, Händlerliste, Lehrerliste, Werkbank, Rezeptbuch, Sammelliste, Übersicht, Berufe aller Charakter, Setup.",
+            "• Fieldkit-Richtungspfeil: zeigt den Weg mit Entfernung und Tönen. Höher = rechts drehen, tiefer = links drehen, Klick = auf Kurs, Glocke = angekommen. Rechtsklick entfernt das Ziel. Ohne Ziel bleibt ein blasses rundes Icon stehen, damit du das Menü immer öffnen kannst (nicht im Kampf, in Dungeons, beim Fliegen mit dem Flugmeister oder wenn du tot bist). Als Geist zeigt er den Weg zu deiner Leiche. Beides hat einen Schalter im Setup unter Wegweiser. Umschalt + Ziehen verschiebt ihn (bei offenem Setup auch ohne Umschalt). Umschalt + Rechtsklick öffnet ein Menü: Kräuter und Erz sammeln (nur mit dem Beruf), Richtungspfeil zum nächsten Reparierer, zu Schmiede, Amboss, Kochfeuer oder Lehrer, Händlerliste, Lehrerliste, Werkbank, Rezeptbuch, Sammelliste, Übersicht, Berufe aller Charaktere, Setup.",
             "• Beute-Text: Was du bekommst, schwebt über deinem Charakter nach oben, mit der Anzahl in den Taschen. Grün = für die Berufe dieses Charakters, gelb = für einen anderen deiner Charaktere, grau = der Rest. Bei offenem Setup verschiebbar. Schalter im Setup unter Wegweiser.",
             "• Kräuter- und Erz-Richtungspfeil: zum nächsten Kraut oder Erz für deinen Skill. Rechtsklick überspringt einen Punkt 2 Minuten lang. Solange du tot bist, ist er aus. Braucht GatherMate2.",
             "• Leylinien und Konvergenzen (Skyborne): High Order zur nächsten Leylinie, Windshaper zur nächsten Konvergenz. Er bleibt an, auch während dein langer Buff noch läuft, denn du kannst ihn jederzeit wieder aufladen. Linksklick wirkt deine Volksfähigkeit, Rechtsklick überspringt den Ort 10 Minuten lang, Umschalt + Ziehen verschiebt ihn. Gerade benutzte Orte werden 30 Minuten übersprungen.",
@@ -229,6 +246,7 @@ ns.HelpSections = {
     },
     {
         order = 160,
+        key = "commands",
         title = "Chat-Befehle",
         text = {
             "Alle Befehle beginnen mit /fk oder /fieldkit.",
@@ -236,10 +254,12 @@ ns.HelpSections = {
         rows = {
             { "/fk", "Übersicht ein oder aus" },
             { "/fk werkbank", "Werkbank" },
+            { "/fk upgrades", "Upgrades" },
             { "/fk config", "Setup" },
             { "/fk liste", "Sammelliste ein oder aus" },
             { "/fk buch", "Rezeptbuch mit Einkaufsliste" },
-            { "/fk chars", "Berufe aller Charakter" },
+            { "/fk chars", "Berufe aller Charaktere" },
+            { "/fk versand", "Versandliste" },
             { "/fk haendler", "Händlerfenster" },
             { "/fk haendler faden", "Händlerfenster mit Suche nach einem Händler oder Gegenstand" },
             { "/fk reparatur", "Richtungspfeil zum nächsten Händler, der repariert" },
@@ -251,8 +271,7 @@ ns.HelpSections = {
             { "/fk kraut, /fk erz", "Kräuter- oder Erz-Richtungspfeil ein oder aus (braucht GatherMate2)" },
             { "/fk ley reset", "Alle als \"nicht vorhanden\" markierten Leylinien und Konvergenzen zurückholen" },
             { "/fk auto", "Mit dem Berufefenster öffnen ein oder aus" },
-            { "/fk reset", "Fensterposition zurücksetzen" },
-            { "/fk alt", "Das alte Fieldkit-Fenster (vorerst)" },
+            { "/fk reset", "Alle Fieldkit-Fenster in die Bildschirmmitte" },
             { "/fk x 10", "Angedocktes Fenster 10 Pixel nach rechts (negativ = links)" },
             { "Fehlersuche", "/fk food, /fk foodraw, /fk api, /fk name" },
         },
@@ -269,6 +288,282 @@ ns.HelpSections = {
         },
     },
 }
+
+-- the same Abschnitte in English (23 Dec 2026): keep order and key the same in both lists
+local HELP_EN = {
+    {
+        order = 10,
+        title = "What is Fieldkit?",
+        image = IMG .. "Fieldkit_logo", size = 72,
+        text = {
+            "Fieldkit is a tidy profession and gathering helper for WoW Forever. It opens right beside the profession window and stays with you from the first skill point to the highest rank: while crafting, while gathering, at the auction house and on the way to trainers and vendors.",
+        },
+        rows = {
+            { "All recipes", "All 2,494 recipes of every profession with materials, skill colors and where to get them, the ones you have not learned too." },
+            { "One gathering list", "The recipes marked by all your characters on one list, sorted into vendor, make, gather and AH." },
+            { "Arrow", "Shows the way with distance and sounds: to trainers, vendors, forges, herbs, ore and leylines." },
+            { "Prices and gold", "Its own AH scan: costs, profit after the 5 % cut and the cheapest way to the next skill point." },
+        },
+        labelW = 130,
+    },
+    {
+        order = 20,
+        key = "start",
+        title = "Quick start and controls",
+        image = IMG .. "Fieldkit_minimap", size = 40,
+        text = {
+            "Fieldkit opens by itself the next time you open a profession window. These are the things you will need most:",
+        },
+        rows = {
+            { "Fieldkit icon", "In the title bar of every Fieldkit window: closes all Fieldkit windows, the gathering list too, and takes you back to the overview. Only the profession window stays open and goes to its tab \"Professions\" (not in combat)." },
+            { "Minimap button", "Left-click: overview. Right-click: gathering list. Shift + click: setup. Ctrl + click: professions of all characters. Drag: move it around the edge." },
+            { "Windows", "Every further Fieldkit window opens below the title bar of the one before it and a little to the right. So all title bars stay visible, and a click brings a window to the front." },
+            { "Title bar", "In the profession window, from the left: FieldKit (overview), workbench, upgrades, gathering list on/off, professions of all characters, trainers, vendors, recipe book, info (?) and setup." },
+            { "Info", "The \"?\" in the title bar or the Info button in the setup opens this help." },
+        },
+        labelW = 120,
+    },
+    {
+        order = 50,
+        key = "gather",
+        title = "|TInterface\\Icons\\INV_Misc_Note_02:18|t  Gathering list",
+        text = {
+            "The gathering list shows which materials you still need for your recipes, for all your characters. It can stay open and counts down from your bags and, if you like, from your bank.",
+            "• Adding recipes: the star in the recipe list or \"Track Recipe\". Set the amount with [-] and [+] on the recipe page (mouse wheel, Shift = steps of 5). Armor and weapons start with 1, everything else with 10.",
+            "• |cffffd100Vendor|r with the price (a click sets the arrow), |cff66aaffMake|r (its materials indented below with \"or\"), |cff33ff33Gather|r (herbs, ore, leather, fish), |cffff8020AH|r for everything else. A green \"ok\": your skill is high enough.",
+            "• Your own block has \"(you)\" at the top. Below it, \"For ...\" blocks show what your other characters need, with the date of their last login. A green \"you have N\": you can send it.",
+            "• If you like, separate blocks for Herbalism, Mining, Skinning and Fishing with your stock and what it is worth at the AH.",
+            "• The number on the right is what is still missing. How much you already have, and what it is for, is in the tooltip.",
+            "• Shift + click on a material: into the search of the open auction house, otherwise into the chat.",
+            "• Deleting: the x at the end of a line takes a material off the list, beside a name everything of that character. The trash can in the title bar clears the whole list. The same is in the right-click menu. Before deleting a character or the whole list, Fieldkit asks you.",
+        },
+    },
+    {
+        order = 110,
+        key = "recipelist",
+        title = "Recipe list and recipe page",
+        text = {
+            "In the profession window, Fieldkit's recipe list lies exactly over the left half. On the right, the recipe page has its own Fieldkit block.",
+            "• Learned recipes have their skill color, the others the quality color of the item. The number on the right is the skill at which you can learn the recipe. A \"~\" in front of a number means: estimated.",
+            "• Marks in front of the name: star = on the gathering list, |cff33ff33+|r = makes your character stronger, [n] = how often you can make it from your bags.",
+            "• Search for recipes or materials. Filter by source, skill points, \"Can make it now\", \"Makes me stronger\" or \"New in Forever\". Confirm with \"Apply\".",
+            "• Recipes you have not learned show chips (trainer, vendor, drop, quest, chest) with the nearest zone. Left-click: list of places. Right-click: arrow.",
+            "• The Fieldkit block shows profit, sale price after the 5 % AH cut, cost of materials, skill bar and skill chance, and below them vendor, trainer and the amount for the gathering list.",
+            "• \"Known by: Name\" in the tooltip: this character already knows the recipe.",
+        },
+    },
+    {
+        order = 90,
+        key = "book",
+        title = "|TInterface\\Icons\\INV_Misc_Book_09:18|t  Recipe book",
+        text = {
+            "• All recipes of every profession, also for a bank character without a profession. Open it with the book icon or /fk book.",
+            "• Button \"Trainers\": pick a profession at the top, then it shows all trainers of your faction, the nearest first. A click sets the arrow. Ideal for learning a new profession.",
+            "• [+] puts a recipe with its amount on the shopping list. It works out what you have, what is missing and what it costs.",
+            "• A material with \"recipe >\": a click jumps to the recipe that makes it. \"< Back\" at the top left takes you back.",
+            "• Shift + click posts a recipe in the chat. While the auction house is open, it goes into its search.",
+        },
+    },
+    {
+        order = 30,
+        key = "overview",
+        title = "|TInterface\\AddOns\\Fieldkit\\Fieldkit_logo:18|t  Overview",
+        text = {
+            "Your professions at a glance. Open it with the FieldKit button, a left-click on the minimap button or /fk. It also opens with the profession window.",
+            "• Page 1: one badge for each profession, the two main professions at the top, First Aid, Fishing and Cooking below. Every badge shows rank, skill, bar and one line: |cffff8040Cap reached|r, |cffffff00Close to the cap|r, |cff40ff40recipes to learn|r or all fine.",
+            "• At the bottom of the badge is the trainer who fits your skill right now, with the distance. Shortly before the cap it is the trainer for the next rank. A click sets the arrow.",
+            "• Professions you have not learned are grey badges (for example \"Fishing not learned\"). For secondary professions the button sets the arrow to the nearest trainer.",
+            "• Page 2 (click on a badge, the game's profession window switches along, not in combat): the next rank with the way to the trainer, and what you can learn next, sorted into Learn now, Soon learnable and After the next rank. Recipes from vendors, drops and quests unfold with a click. A click on a recipe sets the arrow, a right-click removes it.",
+            "• At the bottom: the workbench with this profession, for Mining and Herbalism the ore or herb arrow.",
+        },
+    },
+    {
+        order = 40,
+        key = "workbench",
+        title = "|TInterface\\Icons\\Trade_BlackSmithing:18|t  Workbench",
+        text = {
+            "What you should make right now. Open it with the anvil icon in the title bar (right after FieldKit) or /fk workbench.",
+            "• At the top are three suggestions that are worked out again all the time: |cffffd100Cheapest skill point|r, |cffffd100Most gold|r and |cffffd100Easiest|r. A click shows the recipe on the right.",
+            "• Choose the profession at the top, the game's profession window switches along (not in combat). If you change the profession in the profession window, the workbench follows, except with \"All\". If only the overview is open, the workbench opens with that profession. The tab \"Professions\" in the profession window takes you back to the overview. The row below chooses the view. |cffffd100Recommended|r: skill points first, at the net price (materials to buy minus profit from selling), then what makes gold. |cffffd100Skill up|r: cheapest point first. |cffffd100Gold|r: profit after the 5 % AH cut. |cffffd100Easy|r: fewest missing materials, everything in your bags first.",
+            "• On the right are the materials as icons with \"have/need\" and where they come from: bags, gather yourself (free, the AH price in grey beside it), vendor or AH. A click on a vendor material sets the arrow to the nearest vendor, Shift + click searches for it at the auction house.",
+            "• At the auction house Fieldkit checks the materials you have to buy live: how many are on offer and what the amount you need really costs. \"not in the AH\" is red, recipes with missing goods move down.",
+            "• \"Search in AH\" puts the next missing material into the AH search with every click. A right-click on a recipe or \"On the list\" puts it on the gathering list.",
+            "• |cffffd100All|r (before your professions): all professions in one list, every line has the profession's icon.",
+            "• |cffffd100Materials|r: herbs, ore, stone, leather, fish and cloth in your bags with their AH value. On the right is what processing brings for each piece and whether selling or processing pays more. Orange value = processing pays more.",
+        },
+    },
+    {
+        order = 45,
+        key = "upgrades",
+        title = "|TInterface\\Icons\\INV_Chest_Leather_08:18|t  Upgrades",
+        text = {
+            "Which armor and weapons you can make would make one of your characters stronger? Open it with the icon beside the workbench, the button in the workbench or /fk upgrades.",
+            "• Start page: all characters who can wear such gear, the one you are logged in with first. |cff33ff33Green|r is wearable right now and better. With \"+1\" to \"+5\" you also see in |cffffb84dorange|r what gets better within that many levels.",
+            "• A click on an upgrade opens the recipe in the profession window, a right-click puts it with its materials on the gathering list (star) or takes it off again.",
+            "• Click on a character: you see every slot, and beside it what is worn and what you can make, with the differences and the materials.",
+            "• |cffffd100Talents|r: Fieldkit judges by the tree with the most points. A click on another tree judges by that one.",
+            "• The bar shows how far it is to the next level (blue = rested). The time is estimated playing time, based on the experience the character earned lately.",
+            "• Weapons a character first has to learn from a weapon master are orange with \"learn first\". The tooltip names the weapon master. Also orange: a two-handed weapon for someone with something in the off-hand, because that would have to go.",
+            "• Every character remembers what it wears, its weapon skills, talents and experience while you are logged in with it. So log in once with each of them.",
+            "• Switch |cffffd100Recipes I could learn|r: shows in |cff7cc0ffblue|r with a book icon what trainers and vendors could teach you, up to 10 skill points ahead and only if it beats everything you can make already. A click sets the arrow to the nearest trainer or vendor and opens the trainer or vendor window with everyone who has the recipe. Price and skill needed are in the tooltip.",
+            "• Without this switch only learned recipes count. What becomes soulbound when made only shows up for yourself. Fieldkit cannot always judge special effects (\"Equip: ...\", \"Chance on hit: ...\"), look at the tooltip for those.",
+            "• Hidden characters (professions of all characters) and the other faction do not show up here.",
+        },
+    },
+    {
+        order = 60,
+        key = "chars",
+        title = "|TInterface\\Icons\\INV_Misc_GroupNeedMore:18|t  Professions of all characters",
+        image = IMG .. "Fieldkit_eye", size = 32,
+        text = {
+            "Ctrl + click on the minimap button, the title bar or /fk chars. All characters of your account with class, level, professions, skill and recipes. The search answers: who knows this recipe?",
+            "• |cffffd100Letter icon|r: chooses who you want to send materials to, for each profession or beside the name for all of them. Bright = on. Only professions that make something have one. What fits from your bags is then in the |cffffd100send list|r at the mailbox and beside your bags, whatever the skill is.",
+            "• Send list at the mailbox: \"Into letter\" attaches everything important for a character and fills in the name, a click on an item attaches only that one. Sending is up to you. What is pale under \"[Name] could also use\" is needed for only a few recipes of that profession, or it is a potion, elixir, finished food or drink: that only goes into the letter if you click it. Orange dot = you need this yourself too. The tooltip names the recipes. A click on the title folds the list. Switches are in the setup under General, to have a look anywhere: /fk send.",
+            "• Hiding: move the mouse over a character, then click the eye. It disappears from this list and from the gathering list. Tooltips still count it.",
+            "• Showing again: click \"+ N hidden\" at the bottom, then the crossed-out eye.",
+            "• Right-click on a character: Hide, Show again or |cffff6060Forget character|r.",
+            "• Forgetting is for deleted characters: Fieldkit asks first, then deletes all their data. This cannot be undone. If the character logs in again, it is added anew. You can neither hide nor forget the character you are logged in with.",
+        },
+    },
+    {
+        order = 140,
+        title = "Tooltips",
+        text = {
+            "Everything Fieldkit adds to a tooltip starts with \"Fieldkit\".",
+            "• Items show which of your characters can make or gather them.",
+            "• Armor and weapons from recipes: for each character |cff33ff33better (+)|r or |cffff4d4dworse|r than what it wears, and in how many levels it can wear it.",
+            "• \"Gathering list needs N (you have M)\" right in the item (can be switched off).",
+            "• Auction prices always come with their date, so you know how current they are.",
+        },
+    },
+    {
+        order = 120,
+        title = "Arrow, loot text and leylines",
+        text = {
+            "• Fieldkit arrow: shows the way with distance and sounds. Higher = turn right, lower = turn left, click = on course, bell = arrived. A right-click removes the target. Without a target a pale round icon stays, so you can always open its menu (not in combat, in dungeons, on a flight path or while you are dead). As a ghost it shows the way to your corpse. Both have a switch in the setup under Guide. Shift + drag moves it (while the setup is open also without Shift). Shift + right-click opens a menu: gather herbs and ore (only with the profession), arrow to the nearest repair, to a forge, an anvil, a cooking fire or a trainer, vendor list, trainer list, workbench, recipe book, gathering list, overview, professions of all characters, setup.",
+            "• Loot text: what you get floats up above your character, with the number in your bags. Green = for this character's professions, yellow = for another of your characters, grey = the rest. You can move it while the setup is open. Switch in the setup under Guide.",
+            "• Herb and ore arrow: to the nearest herb or ore for your skill. A right-click skips a spot for 2 minutes. It is off while you are dead. Needs GatherMate2.",
+            "• Leylines and convergences (Skyborne): High Order to the nearest leyline, Windshaper to the nearest convergence. It stays on while your long buff is still running, because you can recharge it at any time. A left-click casts your racial, a right-click skips the place for 10 minutes, Shift + drag moves it. Places you just used are skipped for 30 minutes.",
+            "• At login and after death Fieldkit switches on Find Herbs and Find Minerals as well as class and profession trainers in the minimap tracking.",
+        },
+    },
+    {
+        order = 80,
+        key = "vendors",
+        title = "|TInterface\\GossipFrame\\VendorGossipIcon:18|t  Vendors",
+        text = {
+            "The bag icon in the title bar of the profession window opens the vendor window (also /fk vendors).",
+            "• Zone, Around or Continent: which vendors the list shows, the nearest at the top, with the distance.",
+            "• Green: the vendor sells something for this character's professions (a material or a recipe it does not know yet). Grey: all others.",
+            "• A click on a vendor unfolds what he sells, with prices. The arrow icon on the right or a right-click sets the arrow.",
+            "• Search: name of a vendor or an item, for example \"Coarse Thread\". It searches everywhere, the nearest at the top.",
+            "• Repair icon: this vendor repairs. Pale = probably (going by the title), full = seen on a visit. \"Arrow to the nearest repair\" (also /fk repair).",
+            "• In the recipe list, vendor materials have a small arrow icon: a click sets the arrow to the nearest vendor.",
+            "• Forge, anvil, cooking fire: if a recipe needs one of them and none is near, the recipe page has a button with the distance, a click sets the arrow. Also in the menu of the arrow (Shift + right-click) and with /fk forge, /fk anvil, /fk fire. Places come from Classic data (CMaNGOS), and Fieldkit adds the places where you craft in Forever.",
+        },
+    },
+    {
+        order = 70,
+        key = "teachers",
+        title = "|TInterface\\Spellbook\\Spellbook-Icon:18|t  Trainers",
+        text = {
+            "The spellbook icon in the title bar of the profession window opens the trainer window (also /fk trainer).",
+            "• Zone, Around or Continent: which trainers the list shows, the nearest at the top, with the distance.",
+            "• Green: the trainer has something this character can still learn in its professions. \"3 new\" = that many right now.",
+            "• The number after \"up to\" is the highest rank the trainer really teaches. The title under the name does not tell you: a Journeyman Alchemist only teaches up to 75.",
+            "• A click on a trainer unfolds ranks and recipes with skill and cost. The arrow icon on the right or a right-click sets the arrow.",
+            "• The profession icons show only one profession, \"My professions\" only your own. The search finds trainers, professions and recipes, everywhere.",
+        },
+    },
+    {
+        order = 130,
+        title = "Auction house, mailbox and vendors",
+        text = {
+            "• At the auction house: \"Fieldkit: scan prices\". One run saves the cheapest price of each item for your realm and faction, for all your characters. The button fills up with the progress. If you like, it runs by itself (auto scan in the setup), at most every 2 hours; the button is locked then, there is nothing to click.",
+            "• At the mailbox your bags open too and close again when you leave. Can be switched off.",
+            "• At a vendor Fieldkit sells grey items and repairs, if you want it to. A line in the chat says what it brought or cost.",
+        },
+    },
+    {
+        order = 100,
+        key = "settings",
+        title = "|TInterface\\Buttons\\UI-OptionsButton:18|t  Setup",
+        text = {
+            "Open it with /fk config, the gear in the title bar or Shift + click on the minimap button. Every area has a tab, every switch a tooltip. At the bottom of every tab: gathering list, info and \"Reset windows\" (all Fieldkit windows to the middle of the screen).",
+        },
+        rows = {
+            { "General", "Open with the profession window, buttons, minimap button, sell junk and repair, bags at the mailbox" },
+            { "Prices", "Price source (automatic, Fieldkit or Auctionator) and automatic scan" },
+            { "Learning", "Reminder to visit the trainer and how far \"Soon\" looks ahead" },
+            { "Guide", "Size of the arrow, meters or yards, sounds, loot text, minimap tracking" },
+            { "Gathering list", "Show it, also in combat, count the bank, intermediate products, amount to make" },
+            { "Professions", "For each profession: whether the gathering list shows what is missing and what you already have, herb and ore arrow, minimap tracking" },
+            { "Skyborne", "Leyline and convergence arrow (only for Skyborne)" },
+        },
+        labelW = 120,
+    },
+    {
+        order = 150,
+        title = "Optional addons",
+        text = {
+            "Beyond NexusDB, Fieldkit needs no other addon. A few functions only come with an extra addon. You find all of them on CurseForge.",
+        },
+        rows = {
+            { "GatherMate2", "|cffff6060Needed|r for the herb and ore arrow. Must be installed and enabled." },
+            { "GatherMate2_Data", "|cffffd100Recommended.|r Many known spots, also where you have never gathered. Fieldkit loads it by itself." },
+            { "Skyborne Leyline &\nConvergence Marker", "|cffff6060Needed|r for the leyline and convergence arrow (by tr0tsky)." },
+            { "TomTom", "|cff8fbf5aOptional.|r Fieldkit also sets a TomTom waypoint on the world map and minimap." },
+            { "Auctionator", "|cff8fbf5aOptional.|r Second price source; Fieldkit reads along during a full scan. Tip: Auctionator is enough on the character who trades." },
+            { "Squared Away", "|cff8fbf5aOptional.|r Also sells junk, repairs and has the leyline arrow. If one of these is on there, its switch in Fieldkit is grey." },
+        },
+        labelW = 160,
+    },
+    {
+        order = 160,
+        key = "commands",
+        title = "Chat commands",
+        text = {
+            "All commands start with /fk or /fieldkit.",
+        },
+        rows = {
+            { "/fk", "Overview on or off" },
+            { "/fk workbench", "Workbench" },
+            { "/fk upgrades", "Upgrades" },
+            { "/fk config", "Setup" },
+            { "/fk list", "Gathering list on or off" },
+            { "/fk book", "Recipe book with shopping list" },
+            { "/fk chars", "Professions of all characters" },
+            { "/fk send", "Send list" },
+            { "/fk vendors", "Vendor window" },
+            { "/fk vendors thread", "Vendor window with a search for a vendor or an item" },
+            { "/fk repair", "Arrow to the nearest vendor who repairs" },
+            { "/fk loot", "Test line of the loot text" },
+            { "/fk forge, /fk anvil, /fk fire", "Arrow to the nearest forge, anvil or cooking fire" },
+            { "/fk trainer", "Trainer window" },
+            { "/fk trainer alchemy", "Arrow to the nearest trainer of a profession (also without the profession)" },
+            { "/fk recipes", "Fieldkit's recipe list in the profession window off and on again" },
+            { "/fk herbs, /fk ore", "Herb or ore arrow on or off (needs GatherMate2)" },
+            { "/fk ley reset", "Bring back all leylines and convergences marked as \"not there\"" },
+            { "/fk auto", "Open with the profession window on or off" },
+            { "/fk reset", "All Fieldkit windows to the middle of the screen" },
+            { "/fk x 10", "Docked window 10 pixels to the right (negative = left)" },
+            { "Troubleshooting", "/fk food, /fk foodraw, /fk api, /fk name" },
+        },
+        labelW = 140,
+    },
+    {
+        order = 170,
+        title = "Where does the data come from?",
+        text = {
+            "• Recipes, trainers, vendors and places come from ForeverDB, completed with Classic data from CMaNGOS where needed. Thanks to the ForeverDB team!",
+            "• What you discover in the game, for example at a trainer or vendor, improves the data. That counts right away for all your characters, new ones too.",
+            "• Fieldkit gets no data from other players and sends nothing away. Everything stays on your computer.",
+            "• Prices come from the Fieldkit scan or from Auctionator, always with their date.",
+        },
+    },
+}
+
+ns.HelpSections = GetLocale() == "deDE" and HELP_DE or HELP_EN
 
 ------------------------------------------------------------
 -- Window (same flat look as the setup window)
@@ -395,7 +690,7 @@ local function MakeSection(s, y)
         local body = para:match("^• (.*)$")
         local fs
         if body then
-            local dot = Text(left, top - ty, 10, "|cff8fbf5a•|r")
+            Text(left, top - ty, 10, "|cff8fbf5a•|r")
             fs = Text(left + 12, top - ty, textW - 12, body)
         else
             fs = Text(left, top - ty, textW, para)
@@ -438,8 +733,27 @@ end
 
 -- key (optional): open at that Abschnitt, e.g. "book" from the recipe book's "?" (13 Dec 2026).
 -- Open with the same key again: close. Open with another key: jump there.
-function ns.ToggleHelp(key)
+-- 23 Dec 2026 (Andreas): a window that was opened from another one closes with it. Not while the
+-- game only hides its whole interface (Alt + Z): then the parent is still "shown".
+local parentHooked = {}
+function ns.ChildOf(child, parent)
+    local name = parent and parent.GetName and parent:GetName()
+    if not (name and name:find("^Fieldkit")) or parent == child then child.fkFrom = nil return end
+    child.fkFrom = parent
+    if parentHooked[parent] then return end
+    parentHooked[parent] = true
+    parent:HookScript("OnHide", function(self)
+        if self:IsShown() then return end
+        for _, n in ipairs({ "FieldkitHelp", "FieldkitSourceWindow" }) do
+            local w = _G[n]
+            if w and w.fkFrom == self and w:IsShown() then w:Hide() end
+        end
+    end)
+end
+
+function ns.ToggleHelp(key, parent)
     if not win then Build() end
+    ns.ChildOf(win, parent)
     -- "?" in the setup while the info window lies dimmed under it: bring it up over the setup
     if win:IsShown() and ns.SetupOpen() and win:GetFrameStrata() ~= "DIALOG" then win:Hide() end
     if win:IsShown() and win.key == key then win:Hide(); return end
@@ -458,8 +772,8 @@ end
 -- place (beside the profession window or where you left it). If the screen ends, the whole stack
 -- moves a little; with only its first window left, that one goes back to its place.
 ------------------------------------------------------------
-local BAR = { FieldkitOverview = 40, FieldkitWorkbench = 40, FieldkitBook = 40, FieldkitChars = 40,
-    FieldkitVendors = 40, FieldkitTeachers = 40, FieldkitFrame = 40, FieldkitSourceWindow = 24,
+local BAR = { FieldkitOverview = 40, FieldkitWorkbench = 40, FieldkitUpgrades = 40, FieldkitBook = 40, FieldkitChars = 40,
+    FieldkitVendors = 40, FieldkitTeachers = 40, FieldkitSourceWindow = 24,
     FieldkitSettings = 27, FieldkitInfo = 27, FieldkitHelp = 27 }
 local openCount = 0
 function ns.SetupOpen()
@@ -626,9 +940,8 @@ end
 -- 15 Dec 2026 (Andreas): from every window back to the overview: closes every Fieldkit window,
 -- the gathering list too, and opens the overview on its first page. Only the overview and
 -- Blizzard's profession window stay.
-local CLOSE = { "FieldkitBook", "FieldkitWorkbench", "FieldkitChars", "FieldkitCharsMenu", "FieldkitVendors",
-    "FieldkitTeachers", "FieldkitSourceWindow", "FieldkitSettings", "FieldkitInfo", "FieldkitHelp", "FieldkitArrowMenu", "FieldkitGatherMenu",
-    "FieldkitFrame" }
+local CLOSE = { "FieldkitBook", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitChars", "FieldkitCharsMenu", "FieldkitVendors",
+    "FieldkitTeachers", "FieldkitSourceWindow", "FieldkitSettings", "FieldkitInfo", "FieldkitHelp", "FieldkitArrowMenu", "FieldkitGatherMenu" }
 function ns.GoHome()
     if not (ns.Overview and ns.Overview.Home) then return end
     for _, n in ipairs(CLOSE) do
@@ -744,7 +1057,7 @@ function ns.HelpButton(parent, key, size)
     b.text:SetPoint("CENTER")
     b.text:SetText("?")
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-    b:SetScript("OnClick", function() ns.ToggleHelp(key) end)
+    b:SetScript("OnClick", function() ns.ToggleHelp(key, parent) end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         local de = GetLocale() == "deDE"

@@ -5,6 +5,17 @@ local ADDON, ns = ...
 
 -- Number of the last bag you carry: Forever has a fifth bag slot, for crafting materials (20 Dec 2026)
 ns.LAST_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag or 4
+-- In dungeons the game locks what it knows about creatures (name, ID): such a value looks like normal
+-- text, but every use of it is an error. ns.Open(v) gives v back, or nil when it is locked.
+-- 23 Dec 2026: an error for every creature under the mouse in a dungeon.
+function ns.Open(v)
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+-- /fk <word>: a module adds its own words here, ns.Cmd.word = function(rest) (23 Dec 2026)
+ns.Cmd = {}
+
 ns.Data = {}
 local D = ns.Data
 
@@ -65,16 +76,18 @@ D.SHIELD = { WARRIOR = true, PALADIN = true, SHAMAN = true }
 -- 6 polearm, 7 1H sword, 8 2H sword, 10 staff, 13 fist, 15 dagger, 16 thrown,
 -- 18 crossbow, 19 wand
 local function set(t) local s = {} for _, v in ipairs(t) do s[v] = true end return s end
+-- 23 Dec 2026: as in Forever (rogues one-handed axes, druids polearms, shamans two-handers without a
+-- talent). Whether this character has learned the weapon skill: Upgrades.lua, UP.Unlearned.
 D.WEAPONS = {
     WARRIOR = set({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }),
     PALADIN = set({ 0, 1, 4, 5, 6, 7, 8 }),
     HUNTER  = set({ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 }),
-    ROGUE   = set({ 2, 3, 4, 7, 13, 15, 16, 18 }),
+    ROGUE   = set({ 0, 2, 3, 4, 7, 13, 15, 16, 18 }),
     PRIEST  = set({ 4, 10, 15, 19 }),
     SHAMAN  = set({ 0, 1, 4, 5, 10, 13, 15 }),
     MAGE    = set({ 7, 10, 15, 19 }),
     WARLOCK = set({ 7, 10, 15, 19 }),
-    DRUID   = set({ 4, 5, 10, 13, 15 }),
+    DRUID   = set({ 4, 5, 6, 10, 13, 15 }),
 }
 
 -- Stat keys as returned by GetItemStats

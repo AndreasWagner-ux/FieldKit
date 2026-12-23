@@ -2,7 +2,7 @@
 -- Replaces the old Fieldkit window. Page 1: one badge per profession, always two main and three
 -- secondary ones (First Aid, Fishing, Cooking); a profession you do not have gets an empty badge
 -- ("not learned"). Page 2 (click a badge): what you can learn next for that profession, tidy.
--- Opened by the FieldKit button, the minimap button and /fk; the old window is /fk alt.
+-- Opened by the FieldKit button, the minimap button and /fk.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -102,10 +102,14 @@ local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", 0, -16)
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
-close:HookScript("OnClick", function() if ns.CloseProfWindow then ns.CloseProfWindow() end end)
+-- 23 Dec 2026 (Andreas): a main window takes its children with it, also without a profession window
+close:HookScript("OnClick", function()
+    if ns.CloseProfWindow then ns.CloseProfWindow() end
+    if ns.CloseWindows then ns.CloseWindows() end
+end)
 if ns.HelpButton then ns.HelpButton(f, "overview"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
 
-local state = { page = 1, key = nil, offset = 0 }
+local state = { page = 1, key = nil, offset = 0, more = {} } -- more[profession]: vendors, drops, quests unfolded
 local Refresh -- set below
 
 local function Tip(w, head, text)
@@ -457,7 +461,7 @@ for i = 1, NROWS do
         local it = self.it
         if not it then return end
         if it.fold then
-            FK().ToggleLearnFold(it.fold)
+            state.more[state.key] = not state.more[state.key]
             Refresh()
             return
         end
@@ -564,30 +568,14 @@ local hint2 = page2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint2:SetPoint("BOTTOMLEFT", 24, 22)
 hint2:SetText(TX("Number = skill to learn it. Click: Arrow.", "Zahl = Skill zum Lernen. Klick: Richtungspfeil."))
 
--- the old Learn tab's lines for one profession, sorted into tidy sections
+-- what can be learned next in one profession, sorted into tidy sections
 local function BuildItems(key, pr)
-    local lines = FK().LearnLinesFor(key)
+    local list, count, more = FK().LearnFor(key, state.more[key])
     local rank, max = pr.rank or 0, pr.max or 0
-    local now, soon, later, other = {}, {}, {}, {}
-    local otherFold, otherText
-    local inOther = false
-    for _, e in ipairs(lines) do
-        if type(e) == "table" then
-            if e.fold then
-                if e.fold == key then
-                    inOther, otherFold = true, e.fold
-                    otherText = (e.text or ""):match("(%d+)")
-                else
-                    inOther = false -- "already learned": not on this page
-                    if e.fold:find("^known:") then break end
-                end
-            elseif e.learn and e.sortSkill then
-                if inOther then other[#other + 1] = e
-                elseif e.sortSkill <= rank then now[#now + 1] = e
-                elseif e.sortSkill <= max then soon[#soon + 1] = e
-                else later[#later + 1] = e end
-            end
-        end
+    local now, soon, later = {}, {}, {}
+    for _, e in ipairs(list) do
+        local to = e.sortSkill <= rank and now or e.sortSkill <= max and soon or later
+        to[#to + 1] = e
     end
     local out = {}
     local function add(head, list)
@@ -603,11 +591,10 @@ local function BuildItems(key, pr)
     add(YELLOW .. (need == 1 and TX("Soon learnable (the next one in 1 skill point)", "Bald lernbar (das nächste in 1 Skillpunkt)")
         or TX("Soon learnable (the next one in %d skill points)", "Bald lernbar (das nächste in %d Skillpunkten)"):format(need)) .. "|r", soon)
     add(ORANGE .. TX("After the next rank", "Nach dem nächsten Rang") .. "|r", later)
-    if otherFold then
-        local open = #other > 0
-        out[#out + 1] = { head = BLUE .. (open and "- " or "+ ") .. TX("More from vendors, drops and quests", "Weitere von Händlern, Drops und Quests")
-            .. (otherText and (" (" .. otherText .. ")") or "") .. "|r", fold = otherFold }
-        for _, e in ipairs(other) do out[#out + 1] = { e = e } end
+    if count > 0 then
+        out[#out + 1] = { head = BLUE .. (more and "- " or "+ ") .. TX("More from vendors, drops and quests", "Weitere von Händlern, Drops und Quests")
+            .. " (" .. count .. ")|r", fold = true }
+        for _, e in ipairs(more or {}) do out[#out + 1] = { e = e } end
     end
     if #out == 0 then
         out[1] = { head = GREY .. TX("Nothing new in the next %d skill points.", "Nichts Neues in den nächsten %d Punkten."):format(FK().Soon()) .. "|r" }
@@ -739,7 +726,7 @@ end)
 f:HookScript("OnHide", function() if ns.ProfSwitch then ns.ProfSwitch.Uncover() end end)
 
 function OV.Toggle()
-    if f:IsShown() then f:Hide(); return end
+    if f:IsShown() then f:Hide(); ns.CloseWindows(); return end
     Place()
     f:Show()
 end

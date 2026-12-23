@@ -134,7 +134,9 @@ function CH.GearLines(itemID)
                 local v = c.gear[sl] or 0
                 if not worst or v < worst then worst = v end
             end
-            local gain = math.floor(score - (worst or 0) + 0.5)
+            local gain = score - (worst or 0)
+            -- 23 Dec 2026: the same judgement as the window "Upgrades" (talents, two-handed weapons)
+            gain = math.floor((ns.Upgrades and ns.Upgrades.Gain(c, link) or gain) + 0.5)
             local need = math.max(minLevel or 0, canNow and 0 or 40)
             local right = (gain > 0 and "+" or "") .. gain
             -- 11 Dec 2026 (Andreas): "in 3 levels" instead of the level itself
@@ -142,6 +144,8 @@ function CH.GearLines(itemID)
                 local n = need - lvl
                 right = right .. "  " .. (n == 1 and TX("(in 1 level)", "(in 1 Stufe)") or TX("(in %d levels)", "(in %d Stufen)"):format(n))
             end
+            -- 23 Dec 2026: a weapon this character has not learned yet
+            if ns.Upgrades and ns.Upgrades.Unlearned(c, link) == true then right = right .. "  " .. TX("(learn first)", "(erst lernen)") end
             local r, g, b = 1, 1, 1
             if gain > 0 then r, g, b = 0.25, 1, 0.25 elseif gain < 0 then r, g, b = 1, 0.3, 0.3 end
             rows[#rows + 1] = { left = "  " .. ShortName(ck) .. " (" .. lvl .. ")", right = right, r, g, b, gain = gain }
@@ -246,7 +250,7 @@ tinsert(UISpecialFrames, "FieldkitChars")
 
 local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetPoint("TOP", 0, -16)
-title:SetText(TX("Fieldkit: professions of all characters", "Fieldkit: Berufe aller Charakter"))
+title:SetText(TX("Fieldkit: professions of all characters", "Fieldkit: Berufe aller Charaktere"))
 local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 -- 13 Dec 2026: "?" opens the help right at this window
@@ -795,20 +799,10 @@ ev:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         C_Timer.After(2, SaveInfo)
         C_Timer.After(4, function() pcall(SaveGear) end)
-        -- /fk chars (also /fk charaktere)
-        local old = SlashCmdList and SlashCmdList.FIELDKIT
-        if old and not CH.slash then
-            CH.slash = true
-            SlashCmdList.FIELDKIT = function(msg)
-                local m = (msg or ""):lower():match("^%s*(%S*)")
-                if m == "chars" or m == "charaktere" or m == "twinks" then CH.Toggle(); return end
-                if m == "name" then CH.NameDebug(); return end
-                return old(msg)
-            end
-        end
         return
     end
     if event == "PLAYER_LEVEL_UP" then C_Timer.After(1, SaveInfo) end
     CH.Dirty()
     if f:IsShown() then C_Timer.After(0.5, function() if f:IsShown() then Layout(); Fill() end end) end
 end)
+ns.Cmd.chars, ns.Cmd.charaktere, ns.Cmd.twinks, ns.Cmd.name = CH.Toggle, CH.Toggle, CH.Toggle, CH.NameDebug

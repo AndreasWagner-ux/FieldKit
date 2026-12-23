@@ -510,7 +510,6 @@ local shown, rows = {}, {}
 local open = {}       -- npc -> unfolded
 local offset = 0
 local needle
-local lastPlayer      -- for the distances
 
 ------------------------------------------------------------
 -- Building the list
@@ -543,7 +542,6 @@ local function Layout()
     local onlyFac = s.vendFaction ~= false
     local fac = Faction()
     local pc, px, py, pmap = PlayerWorld()
-    lastPlayer = { pc, px, py }
     local want = Wanted()
     local cands = {}
     for _, v in ipairs(Build()) do
@@ -1024,7 +1022,7 @@ function V.ArrowStation(kind)
     local map, x, y
     if n then map, x, y = WayFromWorld(n.cont, n.wx, n.wy) end
     if not map then
-        FK().Print(TX("No %s known on this continent.", "Auf diesem Kontinent ist kein %s bekannt."):format(st.name))
+        FK().Print(TX("No %s known on this continent.", "Auf diesem Kontinent nicht bekannt: %s."):format(st.name))
         return false
     end
     FK().SetWaypoint({ map = map, x = x, y = y, name = st.name, title = ZoneName(map), icon = st.icon })

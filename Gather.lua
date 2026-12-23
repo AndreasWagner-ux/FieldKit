@@ -63,12 +63,27 @@ end
 ------------------------------------------------------------
 -- Which recipes go on the list
 ------------------------------------------------------------
-local function RecipeKey(key, name) return key .. "|" .. name end
+-- 23 Dec 2026: by recipe ID; the name changes with the client language, then the amount was lost.
+-- What was saved under the name moves over the first time the recipe is asked for.
+local function RecipeKey(key, r)
+    if not r.recipeID then return key .. "|" .. (r.name or "") end
+    local new, d = key .. "|" .. r.recipeID, Data()
+    if r.name then
+        local old = key .. "|" .. r.name
+        for _, t in ipairs({ d.amount, d.skip or false }) do
+            if t and t[old] ~= nil then
+                if t[new] == nil then t[new] = t[old] end
+                t[old] = nil
+            end
+        end
+    end
+    return new
+end
 
 -- How many to plan for: gear 1, everything else a stack (settings), or what the
 -- player set with the mouse wheel.
 local function Amount(key, r, kind)
-    local set = Data().amount[RecipeKey(key, r.name)]
+    local set = Data().amount[RecipeKey(key, r)]
     if set then return set end
     local classID = r.link and select(12, GetInfo(r.link))
     if classID == 2 or classID == 4 then return 1 end
@@ -78,7 +93,7 @@ end
 -- amount for the recipe page (11 Dec 2026): read and set from outside (Core.lua)
 function G.GetAmount(key, r) return Amount(key, r) end
 function G.SetAmount(key, r, n)
-    Data().amount[RecipeKey(key, r.name)] = math.max(1, math.min(200, n))
+    Data().amount[RecipeKey(key, r)] = math.max(1, math.min(200, n))
     G.Refresh()
 end
 
@@ -92,6 +107,9 @@ local fromGame = {} -- recipes read straight from the game, by recipe ID
 local function TrackedByProf()
     local T = C_TradeSkillUI
     local ids = {}
+    -- recipes still to learn (23 Dec 2026, Upgrades.lua): kept by Fieldkit, id -> profession
+    local learn = Data().learn or {}
+    for id in pairs(learn) do ids[id] = true end
     if T and T.GetRecipesTracked then
         for _, recraft in ipairs({ false, true }) do
             local ok, list = pcall(T.GetRecipesTracked, recraft)
@@ -113,6 +131,13 @@ local function TrackedByProf()
     end
     -- tracked, but not seen in a scan yet: ask the game directly
     for id in pairs(ids) do
+        local e = learn[id] and ns.RecipeData and ns.RecipeData.profs[learn[id]]
+        e = e and e[id]
+        if e and not fromGame[id] then
+            local r = { name = ns.FK.SpellName(id) or e[1], kind = "optimal", avail = 0, link = "item:" .. e[2], recipeID = id, reagents = {} }
+            for i = 1, #(e[11] or {}), 2 do r.reagents[#r.reagents + 1] = { ids = { e[11][i] }, need = e[11][i + 1] } end
+            fromGame[id] = { key = learn[id], r = r }
+        end
         if not fromGame[id] then
             local key, r = C.RecipeFromID(id)
             if key then fromGame[id] = { key = key, r = r } end
@@ -204,15 +229,15 @@ local function Skipped(source, id)
     local s = Data().skip
     return s and s[source] and s[source][id] or false
 end
-local function ForgetSkip(key, name)
+local function ForgetSkip(key, r)
     local s = Data().skip
-    if s then s[RecipeKey(key, name)] = nil end
+    if s then s[RecipeKey(key, r)] = nil end
 end
 
 -- Put a recipe on the list: tick the Blizzard "track recipe" box if the game
 -- has it, otherwise pin it in Fieldkit
 function G.Add(key, r)
-    ForgetSkip(key, r.name)
+    ForgetSkip(key, r)
     local T = C_TradeSkillUI
     if r.recipeID and T and T.SetRecipeTracked and TrackRecipe(r.recipeID, true) then
         C_Timer.After(0.2, G.Refresh)
@@ -226,7 +251,8 @@ end
 
 -- Take a recipe off the list again
 function G.Remove(key, t)
-    ForgetSkip(key, t.r.name)
+    ForgetSkip(key, t.r)
+    if t.r.recipeID and Data().learn then Data().learn[t.r.recipeID] = nil end
     local T = C_TradeSkillUI
     if t.r.recipeID and T and T.SetRecipeTracked then
         TrackRecipe(t.r.recipeID, false)
@@ -356,7 +382,7 @@ local function DropMat(id)
     for _, t in ipairs(mineTargets) do
         local left
         for _, rg in ipairs(t.r.reagents) do
-            if not Skipped(RecipeKey(t.key, t.r.name), rg.ids[1]) then left = true; break end
+            if not Skipped(RecipeKey(t.key, t.r), rg.ids[1]) then left = true; break end
         end
         if not left then G.Remove(t.key, t) end
     end
@@ -447,9 +473,10 @@ local function Build()
                 -- via[id]: the item this material is made into (it only stands for that one, as an
                 -- alternative); false when a recipe on the list needs it directly (11 Dec 2026)
                 local via = {}
+                local srcOf = {} -- name of a recipe on the list -> its key
                 local function Add(rg, times, what, into)
                     local id = rg.ids[1]
-                    local source = into and ViaKey(into) or RecipeKey(key, what)
+                    local source = into and ViaKey(into) or srcOf[what]
                     if Skipped(source, id) then return end -- deleted from the list
                     sources[id] = sources[id] or {}
                     sources[id][source] = true
@@ -468,7 +495,8 @@ local function Build()
                     alt[id] = rg.ids
                 end
                 for _, t in ipairs(targets) do
-                    live[RecipeKey(key, t.r.name)] = true
+                    srcOf[t.r.name] = RecipeKey(key, t.r)
+                    live[srcOf[t.r.name]] = true
                     for _, rg in ipairs(t.r.reagents) do Add(rg, t.amount, t.r.name) end
                 end
                 -- hand out what is in the bags, top to bottom; what is still missing
@@ -615,7 +643,7 @@ local function Build()
     local me = C.Char()
     local others = {}
     for ck, c in pairs((FieldkitDB and FieldkitDB.chars) or {}) do
-        -- 11 Dec 2026 (Andreas): characters hidden in "Berufe aller Charakter" get no "Für" block
+        -- 11 Dec 2026 (Andreas): characters hidden in "Berufe aller Charaktere" get no "Für" block
         local sh = c ~= me and not c.hidden and c.gather and c.gather.share
         if sh and sh.mats and next(sh.mats) then
             local mats = {}
@@ -652,7 +680,8 @@ local ROW_H = 16
 local win = CreateFrame("Frame", "FieldkitGatherFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 win:SetSize(320, 260)
 win:SetPoint("RIGHT", UIParent, "RIGHT", -60, 60)
-win:SetFrameStrata("MEDIUM")
+win:SetFrameStrata("DIALOG") -- 23 Dec 2026 (Andreas): always above every window; only the setup and the game's questions lie over it
+win:SetFrameLevel(200)
 win:SetClampedToScreen(true)
 win:SetMovable(true)
 win:SetResizable(true)
@@ -728,7 +757,7 @@ helpBtn.text = helpBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 helpBtn.text:SetPoint("CENTER")
 helpBtn.text:SetText("?")
 helpBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-helpBtn:SetScript("OnClick", function() if ns.ToggleHelp then ns.ToggleHelp("gather") end end)
+helpBtn:SetScript("OnClick", function() if ns.ToggleHelp then ns.ToggleHelp("gather", win) end end)
 helpBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Info", 1, 1, 1)
@@ -1110,7 +1139,7 @@ end
 local function ChangeAmount(e, delta)
     local t = e.target
     local d = Data()
-    local k = RecipeKey(t.key or e.block.key, t.r.name)
+    local k = RecipeKey(t.key or e.block.key, t.r)
     local step = IsShiftKeyDown() and 5 or 1
     d.amount[k] = math.max(1, math.min(200, (t.amount or 1) + delta * step))
     G.Refresh()
@@ -1525,6 +1554,22 @@ function G.TogglePin(key, name)
     end
 end
 
+-- a recipe this character has not learned yet: on the list or off it (23 Dec 2026, Upgrades.lua)
+function G.ToggleLearn(key, id, name)
+    local d = Data()
+    d.learn = d.learn or {}
+    d.learn[id] = not d.learn[id] and key or nil
+    ForgetSkip(key, { recipeID = id, name = name })
+    G.Refresh()
+end
+function G.IsLearn(id) return Data().learn and Data().learn[id] and true or false end
+-- learned by now: from here on it is a normal recipe on the list
+function G.SettleLearn()
+    for id, key in pairs(Data().learn or {}) do
+        if ns.FK.Known(key, id) and TrackRecipe(id, true) then Data().learn[id] = nil end
+    end
+end
+
 -- once per login: recipes pinned by older versions go over to Blizzard's "Track recipe"
 local function MovePins()
     local pins = Data().pins
@@ -1565,14 +1610,15 @@ local function OnItemTooltip(tooltip)
     local n = id and lastNeeds[id]
     if n and n.need > 0 and not tooltip.fieldkitDone then
         tooltip.fieldkitDone = true
+        -- no tooltip:Show() here: the game does that itself right after, and from an addon it taints
+        -- the tooltip (see Prices.lua)
         tooltip:AddLine(L.ITEM_TIP:format(n.need, n.have), 0.56, 0.75, 0.35)
-        tooltip:Show()
     end
 end
 
 local function HookTooltips()
     if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, OnItemTooltip)
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt) pcall(OnItemTooltip, tt) end)
     else
         GameTooltip:HookScript("OnTooltipSetItem", OnItemTooltip)
         if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", OnItemTooltip) end
@@ -1596,17 +1642,6 @@ local function PlayerSpot()
     return map, x * 100, y * 100
 end
 
--- Continent and world coordinates of a map point (to compare distances across zones)
-local function WorldPos(map, x, y)
-    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return end
-    local ok, cont, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x / 100, y / 100))
-    if not ok or not cont or not pos then return end
-    local px, py = pos.x, pos.y
-    if pos.GetXY then px, py = pos:GetXY() end
-    if type(px) ~= "number" then return end
-    return cont, px, py
-end
-
 -- Nearest vendor that sells an item: your own sightings first, then the bundled list
 -- (ns.VendorData, from ForeverDB, if present). Returns a waypoint table or nil.
 function G.NearestVendor(itemID)
@@ -1621,12 +1656,12 @@ end
 
 -- Remember the vendor you opened for all characters (NexusDB): name, place, repairs and everything he sells
 local function LearnVendor()
-    local guid = UnitGUID and UnitGUID("npc")
+    local guid = UnitGUID and ns.Open(UnitGUID("npc"))
     if type(guid) ~= "string" then return end
     local ok, unitType, _, _, _, _, npcID = pcall(strsplit, "-", guid)
     npcID = ok and tonumber(npcID)
     if not npcID or (unitType ~= "Creature" and unitType ~= "Vehicle") then return end
-    local name, map, x, y = UnitName("npc"), PlayerSpot()
+    local name, map, x, y = ns.Open((UnitName("npc"))), PlayerSpot()
     if not map or type(name) ~= "string" then return end
     local fac = UnitFactionGroup and UnitFactionGroup("npc")
     local v = { npc = npcID, name = name, map = map, x = x, y = y, items = {}, prices = {}, time = time(),

@@ -71,19 +71,6 @@ local function Tip(w, title, text)
     return w
 end
 
-local function Heading(parent, text, y)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fs:SetPoint("TOPLEFT", 16, y)
-    fs:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
-    fs:SetText(text)
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetPoint("TOPLEFT", 16, y - 16)
-    line:SetPoint("TOPRIGHT", -16, y - 16)
-    line:SetHeight(1)
-    line:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 1)
-    return fs, line
-end
-
 local checks = {}
 
 -- Toggle switch in SquaredAway's style (6 Dec 2026, Andreas: no check boxes): a small
@@ -141,6 +128,8 @@ local function Check(parent, label, x, y, get, set, tip)
     checks[#checks + 1] = b
     return b
 end
+
+ns.Switch = Check -- the same switch in other windows (Upgrades.lua)
 
 local loading = false
 
@@ -317,7 +306,6 @@ mm:SetScript("OnLeave", GameTooltip_Hide)
 -- that depend on the character's professions take only the room they need)
 ------------------------------------------------------------
 local win
-local items = {}    -- { widget, height, show = function() -> bool } in order
 -- 8 Dec 2026: card layout (Andreas picked "proposal 2"): two columns of cards, each card
 -- a framed panel with its title and a small status badge, one switch per row so no label
 -- is cut off. Cards that depend on the character's professions take only the room they need.
@@ -595,13 +583,12 @@ end
 
 -- "Reset windows" (17 Dec 2026): every Fieldkit window back to the middle, also the closed ones
 local function ResetWindows()
-    C().ResetMain()
     ns.Gather.ResetPlace()
     if ns.Send then ns.Send.ResetPlace() end
     local s = S()
-    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos = nil, nil, nil, nil, nil, nil
+    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos, s.upPos = nil, nil, nil, nil, nil, nil, nil
     local n = 0
-    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench" }) do
+    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench", "FieldkitUpgrades" }) do
         local w = _G[name]
         -- beside the profession window it has its fixed place
         if w and not (w:IsShown() and w.docked) and not (InCombatLockdown() and w:IsProtected()) then
@@ -617,6 +604,8 @@ local function ResetWindows()
         end
     end
 end
+
+ns.ResetWindows = ResetWindows
 
 local function Build()
     win = Window("FieldkitSettings", COL_W * 2 + 14, 600, "Fieldkit [Forever] " .. Version())
@@ -652,7 +641,7 @@ local function Build()
         local de = GetLocale() == "deDE"
         Pair(Chk(de and "Versandliste am Briefkasten" or "Send list at the mailbox", function() return S().sendMail ~= false end,
                 function(v) S().sendMail = v end,
-                de and "Zeigt am Briefkasten, was aus deinen Taschen deine anderen Charaktere brauchen können. Wer was bekommt, wählst du in \"Berufe aller Charakter\" mit dem Brief-Icon an einem Beruf."
+                de and "Zeigt am Briefkasten, was aus deinen Taschen deine anderen Charaktere brauchen können. Wer was bekommt, wählst du in \"Berufe aller Charaktere\" mit dem Brief-Icon an einem Beruf."
                     or "Shows at the mailbox what your other characters can use from your bags. Choose who gets what in \"Professions of all characters\" with the letter at a profession."),
             Chk(de and "Versandliste an der Tasche" or "Send list beside the bags", function() return S().sendBag ~= false end,
                 function(v) S().sendBag = v end,

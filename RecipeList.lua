@@ -629,7 +629,7 @@ local function RecipeTooltip(row, x)
     -- 11 Dec 2026 (Andreas): what Fieldkit adds starts with "Fieldkit"
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(FK_HEAD)
-    if e and e[5] then
+    if e and e[5] and e[6] and e[7] and e[8] then
         GameTooltip:AddDoubleLine(TX("Skill", "Skill"),
             "|cffff8040" .. e[5] .. "|r  |cffffff00" .. e[6] .. "|r  |cff40bf40" .. e[7] .. "|r  |cff808080" .. e[8] .. "|r", 1, 0.82, 0)
     end
@@ -1279,26 +1279,14 @@ ev:SetScript("OnEvent", function(_, event)
 end)
 
 -- /fk rezepte: Fieldkit's list over the profession window on or off
-local function HookSlash()
-    local old = SlashCmdList and SlashCmdList.FIELDKIT
-    if not old or RL.slashHooked then return end
-    RL.slashHooked = true
-    SlashCmdList.FIELDKIT = function(msg)
-        local m = (msg or ""):lower():match("^%s*(%S*)")
-        if m == "rezepte" or m == "recipes" then
-            local s = Settings()
-            s.recipeList = not s.recipeList
-            FK().Print(s.recipeList and TX("Recipe list over the profession window: on.", "Rezeptliste über dem Berufefenster: an.")
-                or TX("Recipe list over the profession window: off (Blizzard's list).", "Rezeptliste über dem Berufefenster: aus (Blizzards Liste)."))
-            Update()
-            return
-        end
-        return old(msg)
-    end
+function ns.Cmd.recipes()
+    local s = Settings()
+    s.recipeList = not s.recipeList
+    FK().Print(s.recipeList and TX("Recipe list over the profession window: on.", "Rezeptliste über dem Berufefenster: an.")
+        or TX("Recipe list over the profession window: off (Blizzard's list).", "Rezeptliste über dem Berufefenster: aus (Blizzards Liste)."))
+    Update()
 end
-local sev = CreateFrame("Frame")
-sev:RegisterEvent("PLAYER_LOGIN")
-sev:SetScript("OnEvent", HookSlash)
+ns.Cmd.rezepte = ns.Cmd.recipes
 
 ------------------------------------------------------------
 -- Recipe book, info window and setup in the title bar of Blizzard's profession window,
@@ -1387,7 +1375,7 @@ local function TitleButtons()
     chars:SetNormalTexture("Interface\\Icons\\INV_Misc_GroupNeedMore")
     chars:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     chars:SetScript("OnClick", function() if ns.Chars then ns.Chars.Toggle() end end)
-    TitleTip(chars, TX("Professions of all characters", "Berufe aller Charakter"),
+    TitleTip(chars, TX("Professions of all characters", "Berufe aller Charaktere"),
         TX("Which of your characters has which profession and skill, and their recipes. Also /fk chars.",
             "Welcher deiner Charaktere welchen Beruf mit welchem Skill hat, und ihre Rezepte. Auch /fk chars."))
     -- gathering list on or off (11 Dec 2026), right of the FieldKit button; dim while it is off
@@ -1422,6 +1410,16 @@ local function TitleButtons()
         TX("What to make now: the cheapest skill point, the most gold and the easiest recipe, with materials and prices. Also /fk werkbank.",
             "Was du jetzt herstellen solltest: billigster Skillpunkt, meistes Gold und das einfachste Rezept, mit Materialien und Preisen. Auch /fk werkbank."))
     PF.FieldkitBenchButton = bench
+    -- 23 Dec 2026 (Andreas): "Upgrades", right after the workbench
+    local ups = CreateFrame("Button", nil, PF)
+    ups:SetSize(20, 20)
+    ups:SetFrameLevel(level)
+    ups:SetNormalTexture("Interface\\Icons\\INV_Chest_Leather_08")
+    ups:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    ups:SetScript("OnClick", function() if ns.Upgrades then ns.Upgrades.Toggle() end end)
+    TitleTip(ups, "Upgrades",
+        TX("Which armor and weapons you can make would help one of your characters. Also /fk upgrades.",
+            "Welche Rüstung und Waffen, die du herstellen kannst, einem deiner Charaktere helfen. Auch /fk upgrades."))
     -- a lighter plate behind Fieldkit's buttons, so the icons stand out on the dark title bar
     local plate = CreateFrame("Frame", nil, PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
     plate:SetFrameLevel(level - 1)
@@ -1436,11 +1434,13 @@ local function TitleButtons()
     -- the FieldKit button (Core.lua) moves into the title bar too, left of the others
     PF.FieldkitPlaceToggle = function()
         local b = PF.FieldkitToggle
-        -- order from the left: FieldKit, workbench, gathering list, characters, book, ?, settings
+        -- order from the left: FieldKit, workbench, upgrades, gathering list, characters, book, ?, settings
         list:ClearAllPoints()
         list:SetPoint("RIGHT", chars, "LEFT", -6, 0)
         bench:ClearAllPoints()
-        bench:SetPoint("RIGHT", list, "LEFT", -6, 0)
+        ups:ClearAllPoints()
+        ups:SetPoint("RIGHT", list, "LEFT", -6, 0)
+        bench:SetPoint("RIGHT", ups, "LEFT", -6, 0)
         plate:ClearAllPoints()
         plate:SetPoint("RIGHT", gear, "RIGHT", 5, 0)
         if not b then

@@ -1,5 +1,5 @@
 # Makes a release by itself when the version in Fieldkit.toc changes on main.
-# The zip also holds NexusDB, taken from its newest release.
+# NexusDB is not in the zip (23 Dec 2026): it is a separate download, the release text says so.
 # Can also be started by hand: Actions > Release > Run workflow.
 name: Release
 
@@ -38,13 +38,10 @@ jobs:
             on && /^## / { exit }
             on' > /tmp/notes.md
           grep -q '[^[:space:]]' /tmp/notes.md || { echo "README has no section for $version"; exit 1; }
-          printf '\n**Installation:** unzip and copy all folders into `_forever_\\Interface\\AddOns`.\n' >> /tmp/notes.md
+          printf '\n**Installation:** unzip and copy the folder `Fieldkit` into `_forever_\\Interface\\AddOns`.\n' >> /tmp/notes.md
+          printf '\n**Also needed: NexusDB**, the shared database. It is not in this zip. Install it from https://github.com/AndreasWagner-ux/NexusDB/releases\n\n**Wird auch gebraucht: NexusDB**, die gemeinsame Datenbank. Sie ist nicht in dieser Zip. Installiere sie von https://github.com/AndreasWagner-ux/NexusDB/releases\n' >> /tmp/notes.md
           mkdir -p /tmp/build/Fieldkit
           cp *.lua *.tga Fieldkit.toc README.md LICENSE /tmp/build/Fieldkit/
-          # the database it needs goes into the same zip: the newest release of NexusDB
-          gh release download -R AndreasWagner-ux/NexusDB -p 'NexusDB-*.zip' -D /tmp/nexus
-          unzip -q /tmp/nexus/NexusDB-*.zip -d /tmp/build
-          test -f /tmp/build/NexusDB_Vendors/NexusDB_Vendors.toc
           (cd /tmp/build && zip -qr "/tmp/Fieldkit-$version.zip" .)
           gh release create "$tag" "/tmp/Fieldkit-$version.zip" \
             --target "$GITHUB_SHA" --title "Fieldkit $version" --notes-file /tmp/notes.md --latest

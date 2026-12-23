@@ -323,7 +323,8 @@ local Update -- forward
 local function Make()
     frame = CreateFrame("Frame", "FieldkitArrow", UIParent)
     frame:SetSize(SIZE, SIZE + 28)
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("DIALOG") -- 23 Dec 2026 (Andreas): always above every window
+    frame:SetFrameLevel(400)
     frame:SetClampedToScreen(true)
 
     -- round icon in a thin gold ring (6 Dec 2026: SetMask did nothing on Forever, so the
@@ -614,7 +615,7 @@ function ns.Arrow.SetMovable(on)
     Wake()
     if frame then
         hint:SetShown(movable)
-        frame:SetFrameStrata(movable and "FULLSCREEN" or "MEDIUM") -- over the setup, so you always see it there
+        frame:SetFrameStrata(movable and "FULLSCREEN" or "DIALOG") -- over the setup, so you always see it there
     end
 end
 
@@ -746,7 +747,7 @@ do
                 fn = function() ns.Gather.Toggle() end }
         end
         if ns.Overview then list[#list + 1] = { text = TX("Overview", "Übersicht"), icon = "Interface\\AddOns\\Fieldkit\\Fieldkit_logo", fn = Win("Overview") } end
-        if ns.Chars then list[#list + 1] = { text = TX("Professions of all characters", "Berufe aller Charakter"), icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", fn = Win("Chars") } end
+        if ns.Chars then list[#list + 1] = { text = TX("Professions of all characters", "Berufe aller Charaktere"), icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", fn = Win("Chars") } end
         if ns.ToggleSettings then list[#list + 1] = { text = TX("Setup", "Setup"), icon = "Interface\\Buttons\\UI-OptionsButton", fn = function() ns.ToggleSettings() end } end
         -- remove the target (also a right-click on the arrow)
         if target then

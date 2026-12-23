@@ -387,6 +387,7 @@ local KIND = { T = "T", Q = "Q", V = "V", D = "D", O = "D" }
 -- already open: it stays where it is. Over a Fieldkit window: below its title bar (15 Dec 2026),
 -- else beside the window it was opened from
 local function PlaceWin(f, anchor)
+    if ns.ChildOf then ns.ChildOf(f, anchor) end
     if f:IsShown() then return end
     if ns.Cascade and ns.Cascade(f) then
         f.placed = true

@@ -407,6 +407,12 @@ local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 if ns.HelpButton then ns.HelpButton(f, "workbench"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
 if ns.HomeButton then ns.HomeButton(f):SetPoint("RIGHT", close, "LEFT", -24, 0) end
+-- 23 Dec 2026 (Andreas): what can I make that helps my other characters (Upgrades.lua)
+local upBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+upBtn:SetSize(100, 22)
+upBtn:SetPoint("TOPLEFT", 18, -13)
+upBtn:SetText("Upgrades")
+upBtn:SetScript("OnClick", function() if ns.Upgrades then ns.Upgrades.Toggle() end end)
 
 local function Tip(w, head, text, extra)
     w:HookScript("OnEnter", function(self)
@@ -1024,6 +1030,7 @@ local function UpdateSecure()
         secure:SetAttribute("type", nil)
         secure.x = nil
         secure:Hide()
+        secure:ClearAllPoints() -- still tied to it, the window could not be closed or moved in combat
     end
 end
 WB.UpdateSecure = UpdateSecure
@@ -1077,6 +1084,7 @@ function PS.Uncover()
     if InCombatLockdown() or not profSecure:IsShown() then return end
     profSecure:SetAttribute("type", nil)
     profSecure:Hide()
+    profSecure:ClearAllPoints()
 end
 -- b = the button in the window win, key = its profession, choose(key) = what a click does in
 -- Fieldkit, bottom = height at its lower end that stays free (a button of its own)
@@ -1374,7 +1382,7 @@ end)
 ------------------------------------------------------------
 local function UpdateStatus()
     local parts = {}
-    local t, n = ns.Prices and ns.Prices.Status and ns.Prices.Status()
+    local t = ns.Prices and ns.Prices.Status and ns.Prices.Status()
     if t then
         local age = math.floor((time() - t) / 3600)
         parts[#parts + 1] = GREY .. TX("Prices: Fieldkit scan from ", "Preise: Fieldkit-Scan vom ") .. date("%d/%m/%y %H:%M", t)
@@ -1597,6 +1605,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
         -- last moment before combat locks secure frames
         secure:SetAttribute("type", nil)
         secure:Hide()
+        secure:ClearAllPoints()
         PS.Uncover()
     elseif event == "PLAYER_REGEN_ENABLED" then
         UpdateSecure()
@@ -1646,7 +1655,7 @@ end)
 f:SetScript("OnHide", function()
     switchTo = nil
     PS.Uncover()
-    if not InCombatLockdown() then secure:SetAttribute("type", nil); secure:Hide() end
+    if not InCombatLockdown() then secure:SetAttribute("type", nil); secure:Hide(); secure:ClearAllPoints() end
 end)
 
 -- open with one profession (overview cards); already open: switch to it
@@ -1672,19 +1681,4 @@ function WB.ResetPlace()
 end
 
 -- /fk werkbank (also /fk workbench)
-local function HookSlash()
-    local old = SlashCmdList and SlashCmdList.FIELDKIT
-    if not old or WB.slashHooked then return end
-    WB.slashHooked = true
-    SlashCmdList.FIELDKIT = function(msg)
-        local m = (msg or ""):lower():match("^%s*(%S*)")
-        if m == "werkbank" or m == "workbench" or m == "wb" then
-            WB.Toggle()
-            return
-        end
-        return old(msg)
-    end
-end
-local sev = CreateFrame("Frame")
-sev:RegisterEvent("PLAYER_LOGIN")
-sev:SetScript("OnEvent", function() C_Timer.After(0.5, HookSlash) end)
+ns.Cmd.workbench, ns.Cmd.werkbank, ns.Cmd.wb = WB.Toggle, WB.Toggle, WB.Toggle

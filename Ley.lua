@@ -46,7 +46,6 @@ local KINDS = {
 }
 local function Kind() return KINDS[UnitFactionGroup("player")] or KINDS.Alliance end
 local SAME = 70      -- yards: closer than this is the same node (the racial reaches about 30 yd)
-local RETIRED = 30   -- yards: a point the marker addon retired as a bad report
 local REACHED = 12   -- yards: you are there
 local SKIP = 600     -- seconds a skipped leyline stays skipped
 local RECENT = 3600  -- seconds: seen this lately by anyone counts as "recently seen"
@@ -315,7 +314,8 @@ local Update
 local function Make()
     frame = CreateFrame("Frame", "FieldkitLeyArrow", UIParent)
     frame:SetSize(64, 90)
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("DIALOG") -- 23 Dec 2026 (Andreas): always above every window
+    frame:SetFrameLevel(400)
     frame:SetClampedToScreen(true)
     local gold = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
     gold:SetSize(40, 40); gold:SetPoint("TOP", 0, -12)

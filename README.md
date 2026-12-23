@@ -6,11 +6,13 @@ Fieldkit opens next to the profession window automatically.
 
 ## Installation
 
-Copy all folders of the zip (`Fieldkit`, `NexusDB`, `NexusDB_Professions`, `NexusDB_Vendors`, `NexusDB_Classes`) into `World of Warcraft\_forever_\Interface\AddOns`. [NexusDB](https://github.com/AndreasWagner-ux/NexusDB) holds the game data, Fieldkit does not load without it.
+1. Copy the folder `Fieldkit` from the zip into `World of Warcraft\_forever_\Interface\AddOns`.
+2. **Fieldkit also needs NexusDB**, the shared database with the game data. It is a separate download and not in this zip: get `NexusDB-x.y.z.zip` from the [NexusDB releases](https://github.com/AndreasWagner-ux/NexusDB/releases) and copy all its folders into the same AddOns folder. Without NexusDB, Fieldkit does not load.
+3. Restart the game.
 
 ## Optional addons
 
-Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to it if you have them:
+Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 
 - **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
@@ -22,7 +24,6 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 
 - `/fk` or `/fieldkit` show or hide the overview
 - `/fk werkbank` (or `/fk workbench`, `/fk wb`) show or hide the workbench
-- `/fk alt` the old Fieldkit window (for now)
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
@@ -39,9 +40,41 @@ Beyond NexusDB, which is in the zip, Fieldkit needs no other addon. These add to
 - `/fk kraut` herb arrow on or off (needs GatherMate2)
 - `/fk erz` ore arrow on or off (needs GatherMate2)
 - `/fk auto` open together with the profession window on or off
-- `/fk reset` reset the window position
+- `/fk reset` all Fieldkit windows back to the middle of the screen
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.14
+
+New files: restart the game once, a /reload is not enough. **NexusDB is no longer in the zip.** If you already have it, there is nothing to do; otherwise install it separately (see Installation).
+
+### English
+
+- New: **Upgrades.** Which gear your professions can make would improve your characters? Every character with a figure and its slots, rated by talent tree, green for now, orange for the next levels (0 to 5, your choice). Only recipes you know; a switch also shows recipes you could learn next, in blue. Weapon skills count too: a weapon you have not learned yet says so and names the weapon master. Click opens the recipe, right-click puts the materials on the gathering list. Open it with the icon in the title bar, the button in the workbench or `/fk upgrades`.
+- The green + in the recipe list now judges like the Upgrades window.
+- The info window is available in English; before it was German only.
+- The direction arrow and the gathering list always stay on top of other windows.
+- Closing the overview closes Fieldkit's other windows too; help and source lists close with the window they were opened from. The gathering list stays.
+- Fixed: errors in dungeons, where the game hides who a creature is.
+- Fixed: reputation was shown as a number ("#529") instead of its name.
+- Fixed: "What to learn next" stayed empty at some skill levels (Engineering 225 and 290, Leatherworking 290).
+- Fixed: a few texts in the wrong language, windows that would not close in combat, amounts on the gathering list after a language switch.
+- The old Fieldkit window (`/fk alt`) is gone. Crafting many items in a row takes less computing.
+
+### Deutsch
+
+Neue Dateien: Spiel einmal ganz neu starten, ein /reload reicht nicht. **NexusDB ist nicht mehr in der Zip.** Wer es schon hat, muss nichts tun; sonst extra installieren (siehe Installation).
+
+- Neu: **Upgrades.** Welche Ausrüstung aus deinen Berufen macht deine Charaktere besser? Jeder Charakter mit Figur und Plätzen, bewertet nach Talentbaum, grün für jetzt, orange für die nächsten Stufen (0 bis 5, einstellbar). Nur gelernte Rezepte; ein Schalter zeigt in Blau auch Rezepte, die du als Nächstes lernen könntest. Waffenfertigkeiten zählen mit: Bei einer Waffe, die du noch nicht gelernt hast, steht das dabei, samt Waffenmeister. Klick öffnet das Rezept, Rechtsklick setzt die Materialien auf die Sammelliste. Öffnen über das Icon in der Titelleiste, den Button in der Werkbank oder `/fk upgrades`.
+- Das grüne + in der Rezeptliste urteilt jetzt wie das Upgrades-Fenster.
+- Das Info-Fenster gibt es jetzt auch auf Englisch.
+- Richtungspfeil und Sammelliste liegen immer über anderen Fenstern.
+- Schließen der Übersicht schließt auch die anderen Fieldkit-Fenster; Hilfe und Quellenlisten schließen mit dem Fenster, aus dem sie geöffnet wurden. Die Sammelliste bleibt.
+- Behoben: Fehler in Dungeons, wo das Spiel verbirgt, wer eine Kreatur ist.
+- Behoben: Ruf stand als Nummer ("#529") statt mit Namen da.
+- Behoben: "Als Nächstes lernen" blieb bei manchen Skillwerten leer (Ingenieurskunst 225 und 290, Lederverarbeitung 290).
+- Behoben: einzelne Texte in der falschen Sprache, Fenster, die sich im Kampf nicht schließen ließen, Mengen der Sammelliste nach einem Sprachwechsel.
+- Das alte Fieldkit-Fenster (`/fk alt`) gibt es nicht mehr. Wenn du viele Items hintereinander herstellst, rechnet Fieldkit weniger.
 
 ## Version 0.6.13
 
@@ -99,7 +132,7 @@ New file: restart the game once, a /reload is not enough. Coming from 0.6.8 or o
 
 ### Deutsch
 
-- Neu: **Versandliste.** In "Berufe aller Charakter" wählst du mit dem Brief-Icon an einem Beruf, wer Materialien bekommt. Am Briefkasten und neben deinen offenen Taschen zeigt dann eine Liste, was zu welchem Charakter passt, egal wie hoch sein Skill ist. "In den Brief" legt alles hinein und trägt den Namen ein, abschicken musst du immer selbst.
+- Neu: **Versandliste.** In "Berufe aller Charaktere" wählst du mit dem Brief-Icon an einem Beruf, wer Materialien bekommt. Am Briefkasten und neben deinen offenen Taschen zeigt dann eine Liste, was zu welchem Charakter passt, egal wie hoch sein Skill ist. "In den Brief" legt alles hinein und trägt den Namen ein, abschicken musst du immer selbst.
 - Der Tooltip in der Versandliste nennt die Rezepte, für die ein Item gebraucht wird. Ein oranger Punkt heißt: Das braucht auch einer deiner eigenen Berufe. Tränke, Elixiere, Essen und Getränke kommen nur in den Brief, wenn du sie anklickst.
 - Beide Listen haben einen Schalter im Setup unter Allgemein. `/fk versand` öffnet die Liste überall.
 - Neu: **Übersicht, Werkbank und Blizzards Berufefenster folgen einander**, in beide Richtungen: Wählst du in einem einen Beruf, wechseln die anderen mit.

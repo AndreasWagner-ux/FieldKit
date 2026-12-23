@@ -3,6 +3,8 @@
 
 local ADDON, ns = ...
 local D = ns.Data
+local DE = GetLocale() == "deDE"
+local function TX(en, de) return DE and de or en end
 
 local GREEN = { 0.25, 1, 0.25 }
 local RED   = { 1, 0.3, 0.3 }
@@ -45,22 +47,22 @@ local function CanUse(cls, level, classID, subID, equipLoc, subType)
     if classID == 4 then
         if subID == 6 then
             if D.SHIELD[cls] then return true end
-            return false, "Your class cannot use shields."
+            return false, TX("Your class cannot use shields.", "Deine Klasse kann keine Schilde tragen.")
         end
         if subID >= 1 and subID <= 4 and equipLoc ~= "INVTYPE_CLOAK" then
             local a = D.ARMOR_CLASS[cls] or { base = 4 }
             if subID <= a.base then return true end
             if a.up and subID <= a.up then
                 if level >= a.at then return true end
-                return false, "You can wear " .. (subType or "this armor") .. " from level " .. a.at .. "."
+                return false, TX("You can wear %s from level %d.", "%s kannst du ab Stufe %d tragen."):format(subType or TX("this armor", "Diese Rüstung"), a.at)
             end
-            return false, "Your class cannot wear " .. (subType or "this armor") .. "."
+            return false, TX("Your class cannot wear this: %s.", "Deine Klasse kann das nicht tragen: %s."):format(subType or TX("armor", "Rüstung"))
         end
         return true
     elseif classID == 2 then
         local w = D.WEAPONS[cls]
         if not w or w[subID] then return true end
-        return false, "Your class cannot use " .. (subType or "this weapon") .. "."
+        return false, TX("Your class cannot use this: %s.", "Deine Klasse kann das nicht benutzen: %s."):format(subType or TX("weapon", "Waffe"))
     end
     return true
 end
@@ -70,7 +72,7 @@ local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
     local level = UnitLevel("player")
     local slots = D.SLOTS[equipLoc]
     if not slots then
-        return { state = "no", lines = { Line("No bonus for your character (cosmetic item).", RED) } }
+        return { state = "no", lines = { Line(TX("No bonus for your character (cosmetic item).", "Kein Vorteil für deinen Charakter (nur Aussehen)."), RED) } }
     end
     local ok, why = CanUse(cls, level, classID, subID, equipLoc, subType)
     if not ok then
@@ -94,9 +96,9 @@ local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
 
     local lines = {}
     if cmpLink then
-        lines[#lines + 1] = Line("Compared with what you wear: " .. cmpLink, GREY)
+        lines[#lines + 1] = Line(TX("Compared with what you wear: ", "Verglichen mit dem, was du trägst: ") .. cmpLink, GREY)
     else
-        lines[#lines + 1] = Line("This slot is empty right now.", GREY)
+        lines[#lines + 1] = Line(TX("This slot is empty right now.", "Dieser Platz ist gerade leer."), GREY)
     end
 
     -- Stat differences, most important first
@@ -116,18 +118,29 @@ local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
         lines[#lines + 1] = Line(Num(x.d) .. " " .. label, x.d > 0 and GREEN or RED)
     end
     if #diffs == 0 then
-        lines[#lines + 1] = Line("Same stats as what you wear.", GREY)
+        lines[#lines + 1] = Line(TX("Same stats as what you wear.", "Gleiche Werte wie das, was du trägst."), GREY)
     end
 
-    if (minLevel or 0) > level then
-        lines[#lines + 1] = Line("Requires level " .. minLevel .. ". Check again then.", ORANGE)
+    -- 23 Dec 2026: a weapon skill still to be learned from a weapon master
+    if ns.Upgrades and ns.Upgrades.Unlearned(ns.FK.Char(), link) == true then
+        lines[#lines + 1] = Line(TX("Learn this first (weapon master): %s", "Das musst du erst lernen (Waffenmeister): %s"):format((ns.Upgrades.ArmName(link))), ORANGE)
         return { state = "no", lines = lines }
     end
-    if newScore > cmpScore + 0.001 then
-        lines[#lines + 1] = Line("Upgrade for you right now.", GREEN)
-        return { state = "up", lines = lines, gain = newScore - cmpScore }
+    if (minLevel or 0) > level then
+        lines[#lines + 1] = Line(TX("Requires level %d. Check again then.", "Braucht Stufe %d. Dann noch einmal nachsehen."):format(minLevel), ORANGE)
+        return { state = "no", lines = lines }
     end
-    lines[#lines + 1] = Line("Not better than what you wear.", RED)
+    -- 23 Dec 2026: the same judgement as the window "Upgrades" (talents, two-handed weapons), so the
+    -- green + and Upgrades never contradict each other
+    local gain = newScore - cmpScore
+    local better = gain > 0.001
+    local own = ns.Upgrades and ns.Upgrades.Gain(ns.FK.Char(), link)
+    if own then gain, better = own, own >= ns.Upgrades.MIN_GAIN end
+    if better then
+        lines[#lines + 1] = Line(TX("Upgrade for you right now.", "Jetzt eine Verbesserung für dich."), GREEN)
+        return { state = "up", lines = lines, gain = gain }
+    end
+    lines[#lines + 1] = Line(TX("Not better than what you wear.", "Nicht besser als das, was du trägst."), RED)
     return { state = "no", lines = lines }
 end
 
@@ -180,14 +193,14 @@ local consumeCache = {}
 
 -- Stat words in English and German (tooltip text is lower-cased)
 local STAT_WORDS = {
-    { label = "Strength",  words = { "strength", "stärke" } },
-    { label = "Agility",   words = { "agility", "beweglichkeit" } },
-    { label = "Stamina",   words = { "stamina", "ausdauer" } },
-    { label = "Intellect", words = { "intellect", "intelligenz" } },
-    { label = "Spirit",    words = { "spirit", "willenskraft" } },
-    { label = "Armor",     words = { "armor", "rüstung" } },
-    { label = "Attack Power", words = { "attack power", "angriffskraft" } },
-    { label = "Spell Power",  words = { "spell power", "zaubermacht", "zauberschaden" } },
+    { label = TX("Strength", "Stärke"),  words = { "strength", "stärke" } },
+    { label = TX("Agility", "Beweglichkeit"),   words = { "agility", "beweglichkeit" } },
+    { label = TX("Stamina", "Ausdauer"),   words = { "stamina", "ausdauer" } },
+    { label = TX("Intellect", "Intelligenz"), words = { "intellect", "intelligenz" } },
+    { label = TX("Spirit", "Willenskraft"),    words = { "spirit", "willenskraft" } },
+    { label = TX("Armor", "Rüstung"),     words = { "armor", "rüstung" } },
+    { label = TX("Attack Power", "Angriffskraft"), words = { "attack power", "angriffskraft" } },
+    { label = TX("Spell Power", "Zaubermacht"),  words = { "spell power", "zaubermacht", "zauberschaden" } },
 }
 local XP_WORDS = { "experience", "erfahrung" }
 
@@ -241,16 +254,16 @@ end
 
 function ns.DescribeConsumable(c)
     local parts = {}
-    if c.hp > 0 then parts[#parts + 1] = c.hp .. " health" end
+    if c.hp > 0 then parts[#parts + 1] = c.hp .. TX(" health", " Gesundheit") end
     if c.mp > 0 then parts[#parts + 1] = c.mp .. " mana" end
     for label, n in pairs(c.stats) do parts[#parts + 1] = "+" .. n .. " " .. label end
     if c.xp > 1 then
-        parts[#parts + 1] = "+" .. c.xp .. "% experience"
+        parts[#parts + 1] = "+" .. c.xp .. TX("% experience", "% Erfahrung")
     elseif c.xp == 1 then
-        parts[#parts + 1] = "experience bonus"
+        parts[#parts + 1] = TX("experience bonus", "Erfahrungsbonus")
     end
     if c.buff and c.statSum == 0 and c.xp == 0 then parts[#parts + 1] = "buff" end
-    if #parts == 0 then return "no readable effect" end
+    if #parts == 0 then return TX("no readable effect", "keine lesbare Wirkung") end
     return table.concat(parts, ", ")
 end
 
@@ -272,14 +285,14 @@ end
 -- Returns { state = "up" | "no" | "unknown", lines = { {text, r, g, b}, ... }, loading = bool }
 function ns.Rate(link)
     if type(link) ~= "string" or link == "" then
-        return { state = "unknown", lines = { Line("No item information for this recipe.", GREY) } }
+        return { state = "unknown", lines = { Line(TX("No item information for this recipe.", "Keine Angaben zum Gegenstand dieses Rezepts."), GREY) } }
     end
     if not link:find("item:", 1, true) then
-        return { state = "unknown", lines = { Line("Enchantment: Fieldkit cannot rate this yet.", GREY) } }
+        return { state = "unknown", lines = { Line(TX("Enchantment: Fieldkit cannot rate this yet.", "Verzauberung: Das kann Fieldkit noch nicht bewerten."), GREY) } }
     end
     local name, _, _, _, minLevel, _, subType, _, equipLoc, _, _, classID, subID = GetInfo(link)
     if not name then
-        return { state = "unknown", loading = true, lines = { Line("Item data is still loading...", GREY) } }
+        return { state = "unknown", loading = true, lines = { Line(TX("Item data is still loading...", "Die Daten werden noch geladen ..."), GREY) } }
     end
     local level = UnitLevel("player")
     minLevel = minLevel or 0
@@ -288,17 +301,17 @@ function ns.Rate(link)
         return RateGear(link, minLevel, equipLoc, classID, subID, subType)
     elseif classID == 0 then
         if minLevel > level then
-            return { state = "no", lines = { Line("Requires level " .. minLevel .. ".", ORANGE) } }
+            return { state = "no", lines = { Line(TX("Requires level %d.", "Braucht Stufe %d."):format(minLevel), ORANGE) } }
         end
-        return { state = "up", lines = { Line("Consumable you can use now. Effect: see above.", GREEN) } }
+        return { state = "up", lines = { Line(TX("Consumable you can use now.", "Verbrauchbar, kannst du jetzt benutzen."), GREEN) } }
     elseif classID == 6 then
         local _, cls = UnitClass("player")
         if cls == "HUNTER" and minLevel <= level then
-            return { state = "up", lines = { Line("Ammunition you can use now.", GREEN) } }
+            return { state = "up", lines = { Line(TX("Ammunition you can use now.", "Munition, die du jetzt benutzen kannst."), GREEN) } }
         end
-        return { state = "no", lines = { Line("Ammunition, only useful for hunters.", RED) } }
+        return { state = "no", lines = { Line(TX("Ammunition, only useful for hunters.", "Munition, nur für Jäger nützlich."), RED) } }
     elseif classID == 7 or classID == 5 then
-        return { state = "no", lines = { Line("Material: used to make other items, no direct bonus.", RED) } }
+        return { state = "no", lines = { Line(TX("Material: used to make other items, no direct bonus.", "Material für andere Gegenstände, kein direkter Vorteil."), RED) } }
     end
-    return { state = "no", lines = { Line("No direct bonus for your character.", RED) } }
+    return { state = "no", lines = { Line(TX("No direct bonus for your character.", "Kein direkter Vorteil für deinen Charakter."), RED) } }
 end
