@@ -24,6 +24,7 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 
 - `/fk` or `/fieldkit` show or hide the overview
 - `/fk werkbank` (or `/fk workbench`, `/fk wb`) show or hide the workbench
+- `/fk training` (or `/fk ausbildung`) show or hide the training window
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
@@ -43,6 +44,34 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk reset` all Fieldkit windows back to the middle of the screen
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.15
+
+A new file: restart the game once, a /reload is not enough. Please update NexusDB to 0.1.5 as well: it has the prices in Favor.
+
+### English
+
+- New: **Training.** The whole way of a profession from your skill to a goal (75, 150, 225 or 300): what to make and how many, what to learn from whom, and one shopping list for all of it. Tailoring for now, other professions follow. "Useful" makes bags first, then good cloth gear, then what sells; "Cheap" takes the cheapest materials. Only recipes from trainers and from vendors who take gold. The plan is made anew as you go. Open it with the new icon in the title bar, the button in the overview of Tailoring or `/fk training`.
+- The shopping list counts your bags, your bank and your other characters, and says who has what. Every character has to log in once for that.
+- At a vendor, a button buys what your training still needs, several stacks at once.
+- Gathering list: a recipe you still have to buy is on the list itself, in blue, also under "For ..." of another character. A click sets the arrow to the vendor.
+- Recipes sold for **Favor** say so, with the price, in Upgrades, the gathering list and the vendor window.
+- "Learn next" and the trainer window tell you when a trainer will probably send beginners away, and name one who teaches you.
+- Fixed: the arrow for cooking led to campfires that were long gone. Only fixed fires count now.
+- Fixed: Upgrades compared items for your other characters with what the character you are playing wears.
+
+### Deutsch
+
+Eine neue Datei: Spiel einmal ganz neu starten, ein /reload reicht nicht. Bitte auch NexusDB auf 0.1.5 aktualisieren, dort stehen die Preise in Händlergunst.
+
+- Neu: **Ausbildung.** Der ganze Weg eines Berufs von deinem Skill bis zu einem Ziel (75, 150, 225 oder 300): was du herstellst und wie viel, was du bei wem lernst, und eine Einkaufsliste für alles. Vorerst Schneiderei, andere Berufe folgen. "Nützlich" macht zuerst Taschen, dann gute Stoffsachen, dann was sich verkauft; "Billig" nimmt die billigsten Materialien. Nur Rezepte vom Lehrer und von Händlern, die Gold nehmen. Der Plan rechnet unterwegs mit. Öffnen mit dem neuen Icon in der Titelleiste, dem Button in der Übersicht der Schneiderei oder `/fk ausbildung`.
+- Die Einkaufsliste zählt deine Taschen, deine Bank und deine anderen Charaktere mit und sagt, wer was hat. Jeder Charakter muss sich dafür einmal einloggen.
+- Beim Händler kauft ein Button, was für die Ausbildung noch fehlt, auch mehrere Stapel auf einmal.
+- Sammelliste: Ein Rezept, das du erst kaufen musst, steht jetzt selbst darauf, in Blau, auch unter "Für ..." bei einem anderen Charakter. Ein Klick setzt den Richtungspfeil zum Händler.
+- Rezepte für **Händlergunst** sind so gekennzeichnet, mit Preis, in Upgrades, Sammelliste und Händlerfenster.
+- "Als Nächstes lernen" und das Lehrerfenster sagen dir, wenn ein Lehrer Anfänger wahrscheinlich wegschickt, und nennen einen, der dich unterrichtet.
+- Behoben: Der Richtungspfeil zur Kochstelle führte zu längst erloschenen Lagerfeuern. Jetzt zählen nur feste Kochstellen.
+- Behoben: Upgrades verglich Gegenstände für andere Charaktere mit dem, was der eingeloggte Charakter trägt.
 
 ## Version 0.6.14
 

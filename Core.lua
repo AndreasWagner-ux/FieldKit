@@ -888,7 +888,26 @@ local function PlayerWorld()
     return WorldPos(map, x * 100, y * 100)
 end
 
-local function PickTrainers(ids, max)
+-- Some trainers send beginners away (24 Dec 2026, Andreas: Georgio Bolero, who teaches up to 225,
+-- "You need more training" at skill 61; Sellandus, up to 150, taught the same recipes). Seen only
+-- for the crafting main professions; mining, herbalism, skinning, cooking teach everybody.
+-- Returns the skill from which this trainer probably takes you, 0 = everybody.
+function ns.TrainerNeeds(key, id)
+    local p = ns.Data.PROFS[key]
+    if not p or p.gather or p.secondary then return 0 end
+    local v = ns.DB.TrainerVisits()[id]
+    if v and v.teach and next(v.teach) then return 0 end -- showed you the list
+    for _, t in ipairs(TD and TD.profs[key] and TD.profs[key].trainers or {}) do
+        if t[1] == id then
+            local cap = t[2] or 0
+            return cap > 225 and 200 or cap > 150 and 125 or 0
+        end
+    end
+    return 0
+end
+
+-- with key and skill: trainers who would send you away come last, with a note
+local function PickTrainers(ids, max, key, skill)
     local here = PlayerMap()
     -- nearest on your continent first (5 Dec 2026: a trainer you had visited in
     -- Darnassus beat the ones in Stormwind, and no arrow works across continents)
@@ -916,10 +935,14 @@ local function PickTrainers(ids, max)
                 -- no world coordinates: the old order (your zone, capitals, confirmed)
                 score = 1e5 + (seen and 0 or 100) + (mapID == here and 0 or (CAPITALS[mapID] and 10 or 20))
             end
+            local need = key and ns.TrainerNeeds(key, id) or 0
+            local no = need > (skill or 0) and need > 0
+            if no then score = score + 2e6 end
             list[#list + 1] = { id = id, score = score, seen = seen,
                 way = { map = mapID, x = x, y = y, name = (mine and mine.name) or (t and t[1]) or ("NPC " .. id) },
                 text = ((mine and mine.name) or (t and t[1]) or ("NPC " .. id)) .. ", "
                     .. ZoneName(mapID, t and t[7]) .. string.format(" (%.0f, %.0f)", x, y)
+                    .. (no and (" |cffff8040" .. T("TRAINER_FROM", "(only from skill %d)"):format(need) .. "|r") or "")
                     .. (seen and "" or (" |cff999999" .. T("NOT_CONFIRMED_SHORT", "(not confirmed)") .. "|r")) }
         end
     end
@@ -1194,13 +1217,14 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
     local icon = ProfIcon(key)
     -- trainer chip
     local chips = {}
-    local pick, total = PickTrainers(ids, 4)
+    local pick, total = PickTrainers(ids, 4, key, math.max(rank, learnAt))
     if #pick > 0 then
         local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
         for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
         if total > #pick then tl[#tl + 1] = { "  " .. T("MORE", "and %d more"):format(total - #pick), 0.6, 0.6, 0.6 } end
         pick[1].way.prof = pname; pick[1].way.icon = icon
-        chips[1] = { kind = "T", label = T("CHIP_TRAINER", "Trainer") .. ": " .. ZoneName(pick[1].way.map), lines = tl, way = pick[1].way }
+        chips[1] = { kind = "T", label = T("CHIP_TRAINER", "Trainer") .. ": " .. ZoneName(pick[1].way.map), lines = tl, way = pick[1].way,
+            who = T("CHIP_TRAINER", "Trainer") .. ": " .. (pick[1].way.name or "?") .. ", " .. ZoneName(pick[1].way.map) }
     end
     local sides = { [fac] = true }
     local mine = #pick > 0
@@ -1325,7 +1349,7 @@ local function RankLines(lines, key, pr)
         end
         if #mine > 0 then ids = mine end
     end
-    local pick = PickTrainers(ids, 3)
+    local pick = PickTrainers(ids, 3, key, pr.rank or 0)
     for _, p in ipairs(pick) do
         p.way.prof = pr.name or key
         p.way.icon = ProfIcon(key)
@@ -2267,7 +2291,7 @@ end
 
 -- Fieldkit's windows that close with the profession window. The collect list (closed on its own, Andreas), the arrows
 -- and the loot text stay: they are used while out in the world.
-local CLOSE_WITH_PROF = { "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitOverview", "FieldkitRecipeList",
+local CLOSE_WITH_PROF = { "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining", "FieldkitOverview", "FieldkitRecipeList",
     "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitSend",
     "FieldkitSourceWindow", "FieldkitHelp", "FieldkitSettings", "FieldkitInfo" }
 function ns.CloseWindows()
@@ -2658,7 +2682,8 @@ ns.FK = {
                 local info = TD.trainers[t[1]]
                 if info and (info[5] == fac or info[5] == "B") then ids[#ids + 1] = info[6] and t[1] or -t[1] end
             end
-            local pick, total = PickTrainers(ids, 4)
+            local mine = char and char.profs[key]
+            local pick, total = PickTrainers(ids, 4, key, mine and mine.rank or 0)
             if #pick > 0 then
                 local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
                 for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end

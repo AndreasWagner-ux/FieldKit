@@ -331,6 +331,30 @@ function V.NearestFor(id)
     return { v = best, dist = bestD, price = row[2], stack = row[3], flags = row[4] }
 end
 
+-- Not for gold (24 Dec 2026, Andreas: Haldor went to Redridge for a pattern that costs Favor).
+-- The real price is read at the vendor (Gather.lua, LearnVendor) and kept: costSeen[item] = { gold, n, name, ... }.
+-- Until then only the name: these profession vendors in Redridge and the Barrens take Favor.
+local FAVOR = { [248196] = true, [248197] = true, [248198] = true, [248199] = true, [248200] = true, [248201] = true, [248202] = true,
+    [256729] = true, [256730] = true, [256731] = true, [256732] = true, [256733] = true, [256734] = true, [256735] = true }
+function V.CostText(id, npc)
+    local c = FieldkitDB and FieldkitDB.costSeen and FieldkitDB.costSeen[id]
+    if c then
+        local t = {}
+        if (c[1] or 0) > 0 then t[1] = FK().Coins(c[1]) end
+        for i = 2, #c, 2 do t[#t + 1] = c[i] .. " " .. c[i + 1] end
+        if #t > 0 then return table.concat(t, " + ") end
+    end
+    local n = FAVOR[npc] and ns.DB.FavorPrices and ns.DB.FavorPrices()[id] -- from NexusDB 0.1.5 on
+    if n then return n .. " " .. TX("Favor", "Händlergunst") end
+    return FAVOR[npc] and TX("Favor", "Händlergunst") or TX("other currency", "andere Währung")
+end
+-- nil: the nearest vendor takes plain gold (or nobody has it)
+function V.OtherCost(id)
+    local n = id and V.NearestFor(id)
+    if not n or (n.flags or 0) % 8 < 4 then return nil end
+    return V.CostText(id, n.v.npc)
+end
+
 -- arrow to the nearest vendor of an item (recipe list, recipe book)
 function V.ArrowItem(id)
     local n = V.NearestFor(id)
@@ -353,6 +377,8 @@ function V.AddNearestLines(tt, id)
     if n.price and n.price > 0 then
         tt:AddDoubleLine(TX("Price", "Preis") .. (n.stack > 1 and (" (" .. n.stack .. TX(" pieces)", " Stück)")) or ""),
             FK().Coins(n.price), 0.7, 0.7, 0.7, 1, 1, 1)
+    elseif (n.flags or 0) % 8 >= 4 then
+        tt:AddDoubleLine(TX("Price", "Preis"), V.CostText(id, n.v.npc), 1, 0.82, 0, 1, 0.72, 0.3)
     end
     return true
 end
@@ -647,7 +673,7 @@ local function ItemTooltip(self, d)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
     if st[4] % 8 >= 4 then
-        GameTooltip:AddLine(TX("Costs another currency (e.g. honor).", "Kostet eine andere Währung (z. B. Ehre)."), 1, 0.82, 0, true)
+        GameTooltip:AddDoubleLine(TX("Price", "Preis"), V.CostText(st[1], d.v and d.v.npc), 1, 0.82, 0, 1, 0.72, 0.3)
     elseif st[2] > 0 then
         GameTooltip:AddDoubleLine(TX("Price", "Preis") .. (st[3] > 1 and (" (" .. st[3] .. TX(" pieces)", " Stück)")) or ""), FK().Coins(st[2]), 1, 0.82, 0, 1, 1, 1)
     end
@@ -754,11 +780,11 @@ local function NumRows()
     return math.max(1, math.floor(h / ROW_H))
 end
 
-local function PriceText(st)
+local function PriceText(st, npc)
     local notes = ""
     if st[4] % 2 == 1 then notes = notes .. ORANGE .. TX("limited", "begrenzt") .. "|r  " end
     if st[4] >= 8 then notes = notes .. ORANGE .. TX("reputation", "Ruf") .. "|r  " end
-    if st[4] % 8 >= 4 then return notes .. GOLD .. TX("other currency", "andere Währung") .. "|r" end
+    if st[4] % 8 >= 4 then return notes .. GOLD .. V.CostText(st[1], npc) .. "|r" end
     if st[2] <= 0 then return notes end
     return notes .. FK().Coins(st[2]) .. (st[3] > 1 and (GREY .. " /" .. st[3] .. "|r") or "")
 end
@@ -810,7 +836,7 @@ Fill = function()
                 row.icon:Show()
                 row.icon:SetTexture(ItemIcon(st[1]))
                 row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 20, 0)
-                local pt = PriceText(st)
+                local pt = PriceText(st, d.v and d.v.npc)
                 row.right:SetText(pt)
                 row.left:SetPoint("LEFT", 38, 0)
                 row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
@@ -910,6 +936,9 @@ function V.Show() f:Show() end
 -- Anvils, forges and cooking fires (14 Dec 2026, Andreas): the nearest one with the arrow.
 -- Classic positions from CMaNGOS (NexusDB) plus the places Fieldkit saw in Forever:
 -- whenever you craft a recipe that needs one, your position is kept in NexusDB.
+-- Not for cooking fires (24 Dec 2026, Andreas): the game does not say whether it was a fixed one
+-- or a campfire of a player, which is gone after a few minutes. Only fixed fires from the data
+-- count; fires kept by older versions are ignored.
 -- Wording (Andreas): "Schmiede" and "Amboss", never "Schmiedeesse".
 ------------------------------------------------------------
 local STATION = {
@@ -998,7 +1027,9 @@ function V.NearestStation(kind)
     end
     local list = ns.StationData and ns.StationData[kind] or {}
     for i = 1, #list, 3 do Try(list[i], list[i + 1], list[i + 2], false) end
-    for _, p in ipairs(ns.DB.StationVisits(kind)) do Try(p[1], p[2], p[3], true) end
+    if kind ~= "fire" then
+        for _, p in ipairs(ns.DB.StationVisits(kind)) do Try(p[1], p[2], p[3], true) end
+    end
     return best
 end
 
@@ -1038,7 +1069,7 @@ local function Learn(spellID)
     if not pc then return end
     for _, r in ipairs(reqs) do
         local kind = StationKind(r.name)
-        if kind then
+        if kind and kind ~= "fire" then -- a fire may be your own campfire
             ns.DB.SeeStation(kind, pc, px, py)
         end
     end

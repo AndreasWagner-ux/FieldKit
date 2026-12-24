@@ -286,7 +286,7 @@ local function CurrentTrainer(key, rank)
     local ids = Gather(teach)
     if #ids == 0 and teach then ids = Gather(nil) end
     if #ids == 0 then return nil end
-    local ok, pick = pcall(ns.Src.PickTrainers, ids, 1)
+    local ok, pick = pcall(ns.Src.PickTrainers, ids, 1, key, rank)
     local p = ok and pick and pick[1]
     if not (p and p.way) then return nil end
     p.way.prof = ProfName(key)
@@ -448,12 +448,12 @@ for i = 1, NROWS do
     row.icon:SetSize(22, 22); row.icon:SetPoint("CENTER", row.border)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 36, 0); row.name:SetWidth(W - 56 - 36 - 310)
+    row.name:SetPoint("LEFT", 36, 0); row.name:SetWidth(W - 56 - 36 - 360)
     row.name:SetJustifyH("LEFT"); row.name:SetWordWrap(false)
     row.head = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.head:SetPoint("LEFT", 2, -2); row.head:SetPoint("RIGHT", -4, 0); row.head:SetJustifyH("LEFT")
     row.chip = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.chip:SetPoint("RIGHT", -50, 0); row.chip:SetWidth(250); row.chip:SetJustifyH("RIGHT"); row.chip:SetWordWrap(false)
+    row.chip:SetPoint("RIGHT", -50, 0); row.chip:SetWidth(300); row.chip:SetJustifyH("RIGHT"); row.chip:SetWordWrap(false)
     row.skill = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.skill:SetPoint("RIGHT", -6, 0); row.skill:SetWidth(40); row.skill:SetJustifyH("RIGHT")
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -535,7 +535,7 @@ FillRows = function()
             row.name:SetText(((e.text or e.name or ""):gsub("^%s+", "")))
             row.name:Show()
             local chip = e.chips and e.chips[1]
-            row.chip:SetText(chip and chip.label or "")
+            row.chip:SetText(chip and (chip.who or chip.label) or "")
             row.chip:Show()
             row.skill:SetText("|cff" .. (e.countColor or "ffffff") .. tostring(e.count or "") .. "|r")
             row.skill:Show()
@@ -548,6 +548,10 @@ end
 -- bottom buttons
 local benchBtn = Button(page2, TX("Workbench", "Werkbank"), 110)
 benchBtn:SetPoint("BOTTOMRIGHT", -22, 16)
+-- 24 Dec 2026 (Andreas): the whole way of the profession (Training.lua), Tailoring for now
+local trainBtn = Button(page2, TX("Training", "Ausbildung"), 110)
+trainBtn:SetPoint("RIGHT", benchBtn, "LEFT", -6, 0)
+trainBtn:SetScript("OnClick", function() if ns.Training then ns.Training.Toggle() end end)
 benchBtn:SetScript("OnClick", function()
     if not (state.key and ns.Workbench) then return end
     -- 15 Dec 2026: the overview stays open, the workbench lies below its title bar
@@ -666,6 +670,7 @@ local function ShowPage2()
 
     local rec = ch.recipes[key]
     benchBtn:SetShown(rec and rec.list and #rec.list > 0 and ns.Workbench ~= nil)
+    trainBtn:SetShown(key == "tailoring")
     local field = ARROW_FIELD[key]
     if field and ns.Arrow and ns.Arrow.HerbMode then
         local on = ch[field] == true

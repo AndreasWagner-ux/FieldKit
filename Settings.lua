@@ -586,9 +586,9 @@ local function ResetWindows()
     ns.Gather.ResetPlace()
     if ns.Send then ns.Send.ResetPlace() end
     local s = S()
-    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos, s.upPos = nil, nil, nil, nil, nil, nil, nil
+    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos, s.upPos, s.trPos = nil, nil, nil, nil, nil, nil, nil, nil
     local n = 0
-    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench", "FieldkitUpgrades" }) do
+    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining" }) do
         local w = _G[name]
         -- beside the profession window it has its fixed place
         if w and not (w:IsShown() and w.docked) and not (InCombatLockdown() and w:IsProtected()) then

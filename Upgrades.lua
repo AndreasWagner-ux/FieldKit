@@ -338,7 +338,19 @@ local function SourceOf(x)
             end
         end
     end
+    if best and best.kind == "V" and not best.price then best.price = UP.OtherCost(x) end
     return best
+end
+-- "Favor" when the recipe is not sold for gold (24 Dec 2026, Andreas); nil: gold, or a trainer has it
+function UP.OtherCost(x)
+    if x.other == nil then
+        local e = x.e or {}
+        local pattern = not e[25] and e[12]
+        local cost = pattern and pattern > 0 and ns.Vendors and ns.Vendors.OtherCost and ns.Vendors.OtherCost(pattern)
+        if cost then return cost end -- not kept: the vendor may show the real price any time
+        x.other = false
+    end
+    return nil
 end
 
 local function Check(ck, c, cands, ahead)
@@ -665,7 +677,7 @@ end
 local function NotYet(u)
     if u.x.study then
         if u.x.miss > 0 then return u.x.miss == 1 and TX("1 skill point", "1 Skillpunkt") or TX("%d skill points", "%d Skillpunkte"):format(u.x.miss) end
-        return u.lv > 0 and InLevels(u.lv) or TX("learn it", "lernen")
+        return u.lv > 0 and InLevels(u.lv) or UP.OtherCost(u.x) or TX("learn it", "lernen")
     end
     if u.learn then return TX("learn first", "erst lernen") end
     if u.two and u.lv <= 0 then return TX("two-handed", "Zweihand") end
@@ -735,9 +747,22 @@ local function Cell(parent, size)
     b.book:Hide()
     return b
 end
+-- The game compares an item with what the logged-in character wears ("always compare items", or
+-- Shift). For another character that is wrong and looks as if he wore it (24 Dec 2026, Andreas:
+-- Thalandor's mail gloves next to Haldor's leather ones). The comparison goes away again there.
+local other -- the button whose tooltip belongs to another character
+local function NoCompare(tt)
+    if other and tt == GameTooltip and tt:GetOwner() == other and TooltipComparisonManager then
+        TooltipComparisonManager:Clear(tt)
+    end
+end
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt) pcall(NoCompare, tt) end)
+end
 local function ItemTip(self, link, u, res)
     if not link then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    other = res and not res.me and self or nil
     if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then return end
     if u then
         GameTooltip:AddLine(" ")

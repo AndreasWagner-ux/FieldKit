@@ -43,7 +43,7 @@ local HELP_DE = {
             { "Fieldkit-Icon", "In der Titelleiste jedes Fieldkit-Fensters: schließt alle Fieldkit-Fenster, auch die Sammelliste, und bringt dich zurück zur Übersicht. Nur das Berufefenster bleibt offen und springt auf den Tab \"Berufe\" (im Kampf nicht)." },
             { "Minimap-Button", "Linksklick: Übersicht. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charaktere. Ziehen: am Rand verschieben." },
             { "Fenster", "Jedes weitere Fieldkit-Fenster öffnet sich unter der Titelleiste des vorherigen und ein Stück nach rechts. So bleiben alle Titelleisten sichtbar, ein Klick holt ein Fenster nach vorn." },
-            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Upgrades, Sammelliste an/aus, Berufe aller Charaktere, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
+            { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Upgrades, Ausbildung, Sammelliste an/aus, Berufe aller Charaktere, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
             { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
         },
         labelW = 120,
@@ -134,6 +134,22 @@ local HELP_DE = {
             "• Schalter |cffffd100Rezepte, die ich lernen könnte|r: zeigt in |cff7cc0ffBlau|r mit Buch-Icon, was Lehrer und Händler dir beibringen könnten, bis zu 10 Skillpunkte voraus und nur, wenn es besser ist als alles, was du schon herstellen kannst. Ein Klick setzt den Richtungspfeil zum nächsten Lehrer oder Händler und öffnet das Lehrer- oder Händlerfenster mit allen, die das Rezept haben. Preis und nötiger Skill stehen im Tooltip.",
             "• Ohne diesen Schalter zählen nur gelernte Rezepte. Was beim Herstellen seelengebunden wird, erscheint nur bei dir selbst. Besondere Effekte (\"Anlegen: ...\", \"Trefferchance: ...\") kann Fieldkit nicht immer bewerten, sieh dafür in den Tooltip.",
             "• Ausgeblendete Charaktere (Berufe aller Charaktere) und die andere Fraktion erscheinen hier nicht.",
+        },
+    },
+    {
+        order = 46,
+        key = "training",
+        title = "|TInterface\\Icons\\INV_Scroll_03:18|t  Ausbildung",
+        text = {
+            "Der ganze Weg eines Berufs von deinem Skill bis zu einem Ziel (75, 150, 225 oder 300), Schritt für Schritt. Vorerst für Schneiderei. Öffnen mit dem Icon neben Upgrades, dem Button in der Übersicht der Schneiderei oder /fk ausbildung.",
+            "• |cffffd100Links|r stehen die Schritte: gelb = herstellen, |cff7cc0ffblau|r = beim Lehrer oder Händler lernen, |cffffb84dorange|r = etwas hält dich auf, zum Beispiel eine fehlende Stufe. Grau = zuletzt erledigt. Klick öffnet das Rezept oder setzt den Richtungspfeil.",
+            "• |cffffd100Nützlich|r nimmt zuerst Taschen, dann gute Stoffsachen, dann was mehr bringt, als es kostet. |cffffd100Billig|r nimmt die billigsten Materialien, egal, was dabei herauskommt.",
+            "• Vorgeschlagen werden nur Rezepte vom Lehrer und Rezepte, die es bei Händlern für Geld gibt. Lernst du ein neues, wird der Plan neu gerechnet.",
+            "• Stoffballen kommen zuerst: Sie geben Skillpunkte, und die nächsten Schritte brauchen sie.",
+            "• |cffffd100Rechts|r steht die Einkaufsliste für den ganzen Weg. Was in deinen Taschen, auf deiner Bank und bei deinen anderen Charakteren liegt, zählt mit, und es steht dabei, wer was hat. Grün = hast du selbst, |cff7cc0ffblau|r = zusammen mit den anderen genug. Jeder Charakter muss sich dafür einmal einloggen, und seine Bank zählt so, wie er sie zuletzt gesehen hat.",
+            "• Beim Händler: Über seinem Fenster erscheint ein Button, der alles kauft, was er für deine Ausbildung hat und was dir noch fehlt, auch mehrere Stapel auf einmal. Preis und Mengen stehen dabei. Dafür musst du das Fenster Ausbildung mit diesem Charakter einmal geöffnet haben.",
+            "• Ein * bei den Kosten heißt: Für etwas fehlt der Preis aus dem Auktionshaus, er ist geschätzt.",
+            "• Alle Mengen sind Durchschnittswerte. Plane etwa ein Zehntel mehr ein.",
         },
     },
     {
@@ -255,6 +271,7 @@ local HELP_DE = {
             { "/fk", "Übersicht ein oder aus" },
             { "/fk werkbank", "Werkbank" },
             { "/fk upgrades", "Upgrades" },
+            { "/fk ausbildung", "Ausbildung: der Weg eines Berufs" },
             { "/fk config", "Setup" },
             { "/fk liste", "Sammelliste ein oder aus" },
             { "/fk buch", "Rezeptbuch mit Einkaufsliste" },
@@ -318,7 +335,7 @@ local HELP_EN = {
             { "Fieldkit icon", "In the title bar of every Fieldkit window: closes all Fieldkit windows, the gathering list too, and takes you back to the overview. Only the profession window stays open and goes to its tab \"Professions\" (not in combat)." },
             { "Minimap button", "Left-click: overview. Right-click: gathering list. Shift + click: setup. Ctrl + click: professions of all characters. Drag: move it around the edge." },
             { "Windows", "Every further Fieldkit window opens below the title bar of the one before it and a little to the right. So all title bars stay visible, and a click brings a window to the front." },
-            { "Title bar", "In the profession window, from the left: FieldKit (overview), workbench, upgrades, gathering list on/off, professions of all characters, trainers, vendors, recipe book, info (?) and setup." },
+            { "Title bar", "In the profession window, from the left: FieldKit (overview), workbench, upgrades, training, gathering list on/off, professions of all characters, trainers, vendors, recipe book, info (?) and setup." },
             { "Info", "The \"?\" in the title bar or the Info button in the setup opens this help." },
         },
         labelW = 120,
@@ -408,6 +425,22 @@ local HELP_EN = {
             "• Switch |cffffd100Recipes I could learn|r: shows in |cff7cc0ffblue|r with a book icon what trainers and vendors could teach you, up to 10 skill points ahead and only if it beats everything you can make already. A click sets the arrow to the nearest trainer or vendor and opens the trainer or vendor window with everyone who has the recipe. Price and skill needed are in the tooltip.",
             "• Without this switch only learned recipes count. What becomes soulbound when made only shows up for yourself. Fieldkit cannot always judge special effects (\"Equip: ...\", \"Chance on hit: ...\"), look at the tooltip for those.",
             "• Hidden characters (professions of all characters) and the other faction do not show up here.",
+        },
+    },
+    {
+        order = 46,
+        key = "training",
+        title = "|TInterface\\Icons\\INV_Scroll_03:18|t  Training",
+        text = {
+            "The whole way of a profession from your skill to a goal (75, 150, 225 or 300), step by step. Tailoring for now. Open it with the icon beside Upgrades, the button in the overview of Tailoring or /fk training.",
+            "• |cffffd100On the left|r are the steps: yellow = make, |cff7cc0ffblue|r = learn from a trainer or vendor, |cffffb84dorange|r = something stops you, a missing level for example. Grey = done lately. A click opens the recipe or sets the arrow.",
+            "• |cffffd100Useful|r takes bags first, then good cloth gear, then what sells for more than it costs. |cffffd100Cheap|r takes the cheapest materials, whatever comes out of it.",
+            "• Only recipes from trainers and those vendors sell for money are suggested. When you learn a new one, the plan is made anew.",
+            "• Bolts of cloth come first: they give skill points and the next steps need them.",
+            "• |cffffd100On the right|r is the shopping list for the whole way. What is in your bags, your bank and with your other characters counts, and it says who has what. Green = you have it yourself, |cff7cc0ffblue|r = enough together with the others. Every character has to log in once for that, and its bank counts as it was seen last.",
+            "• At a vendor a button above the window buys everything this vendor has for your training that you still miss, several stacks at once. Price and amounts are shown. For that, this character must have opened the training window once.",
+            "• A * at the costs means that an auction house price is missing and was guessed.",
+            "• All amounts are averages. Plan about a tenth more.",
         },
     },
     {
@@ -529,6 +562,7 @@ local HELP_EN = {
             { "/fk", "Overview on or off" },
             { "/fk workbench", "Workbench" },
             { "/fk upgrades", "Upgrades" },
+            { "/fk training", "Training: the way of a profession" },
             { "/fk config", "Setup" },
             { "/fk list", "Gathering list on or off" },
             { "/fk book", "Recipe book with shopping list" },
@@ -772,7 +806,7 @@ end
 -- place (beside the profession window or where you left it). If the screen ends, the whole stack
 -- moves a little; with only its first window left, that one goes back to its place.
 ------------------------------------------------------------
-local BAR = { FieldkitOverview = 40, FieldkitWorkbench = 40, FieldkitUpgrades = 40, FieldkitBook = 40, FieldkitChars = 40,
+local BAR = { FieldkitOverview = 40, FieldkitWorkbench = 40, FieldkitUpgrades = 40, FieldkitTraining = 40, FieldkitBook = 40, FieldkitChars = 40,
     FieldkitVendors = 40, FieldkitTeachers = 40, FieldkitSourceWindow = 24,
     FieldkitSettings = 27, FieldkitInfo = 27, FieldkitHelp = 27 }
 local openCount = 0
@@ -940,7 +974,7 @@ end
 -- 15 Dec 2026 (Andreas): from every window back to the overview: closes every Fieldkit window,
 -- the gathering list too, and opens the overview on its first page. Only the overview and
 -- Blizzard's profession window stay.
-local CLOSE = { "FieldkitBook", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitChars", "FieldkitCharsMenu", "FieldkitVendors",
+local CLOSE = { "FieldkitBook", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining", "FieldkitChars", "FieldkitCharsMenu", "FieldkitVendors",
     "FieldkitTeachers", "FieldkitSourceWindow", "FieldkitSettings", "FieldkitInfo", "FieldkitHelp", "FieldkitArrowMenu", "FieldkitGatherMenu" }
 function ns.GoHome()
     if not (ns.Overview and ns.Overview.Home) then return end

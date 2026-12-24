@@ -185,6 +185,7 @@ local function RecipeState(t, r)
     local pr = MyProf(t.key)
     if not pr then return "no" end
     if IsKnown(t.key, r[1]) then return "have" end
+    if ns.TrainerNeeds(t.key, t.npc) > (pr.rank or 0) then return "later" end -- sends you away
     return (SkillCost(t, r)) <= (pr.rank or 0) and "now" or "later"
 end
 
@@ -525,6 +526,10 @@ local function TeacherTooltip(self, c)
         GameTooltip:AddDoubleLine(TX("Teaches up to", "Lehrt bis"), t.max .. " (" .. RANK_NAME[rk] .. ")", 1, 0.82, 0, 1, 1, 1)
     else
         GameTooltip:AddLine(TX("Rank not known yet.", "Rang noch nicht bekannt."), 0.7, 0.7, 0.7)
+    end
+    local pr, need = MyProf(t.key), ns.TrainerNeeds(t.key, t.npc)
+    if pr and need > (pr.rank or 0) then
+        GameTooltip:AddLine(TX("Probably takes you only from skill %d.", "Nimmt dich wahrscheinlich erst ab Skill %d."):format(need), 1, 0.5, 0.25, true)
     end
     if c.now > 0 then GameTooltip:AddDoubleLine(TX("You can learn now", "Jetzt lernbar"), c.now, 1, 0.82, 0, 0.25, 1, 0.25) end
     if c.later > 0 then GameTooltip:AddDoubleLine(TX("Later", "Später"), c.later, 1, 0.82, 0, 1, 1, 1) end

@@ -404,6 +404,7 @@ function G.DeleteMat(block, id)
         g.clear.mats = g.clear.mats or {}
         g.clear.mats[id] = true
         sh.mats[id] = nil
+        if sh.rec then sh.rec[id] = nil end
         -- what it could be made from goes with it
         local again = true
         while again do
@@ -413,7 +414,7 @@ function G.DeleteMat(block, id)
                 if p and not sh.mats[p] then sh.mats[m] = nil; again = true end
             end
         end
-        if not next(sh.mats) then g.share = nil end
+        if not next(sh.mats) and not next(sh.rec or {}) then g.share = nil end
     end
     G.Refresh()
 end
@@ -447,6 +448,30 @@ local function ApplyClear(last)
     end
     if last then settled = true end
     G.Refresh()
+end
+
+-- The pattern itself (24 Dec 2026, Andreas: Haldor saw the materials for Wilhelm's boots, but not
+-- the recipe he still had to buy for him). Recipes to learn that are an item: { { spell, id, name } }
+local function Patterns(learn)
+    local out = {}
+    for spell, key in pairs(learn or {}) do
+        local e = ns.RecipeData and ns.RecipeData.profs[key]
+        e = e and e[spell]
+        if e and e[12] and e[12] > 0 then
+            out[#out + 1] = { spell = spell, id = e[12], name = ns.FK.SpellName(spell) or e[1] }
+        end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+-- "Favor" or "40 Favor" when no vendor takes gold for it
+local function OtherCost(id)
+    return ns.Vendors and ns.Vendors.OtherCost and ns.Vendors.OtherCost(id) or nil
+end
+local function KnowsRecipe(c, spell)
+    for _, rec in pairs(c.recipes or {}) do
+        for _, r in ipairs(rec.list or {}) do if r.recipeID == spell then return true end end
+    end
 end
 
 -- blocks: { key, name, targets, lines = { {id, need, have, source, hint, for} }, done, collapsed }
@@ -615,7 +640,19 @@ local function Build()
                 return a.id < b.id
             end)
             mine.lines = G.Tree(order)
-            mine.done = #mine.targets > 0 and #order == 0
+            -- first of all the recipes that have to be bought
+            mine.rec = {}
+            for i, p in ipairs(Patterns(data.learn)) do
+                local source = "recipe:" .. p.spell
+                live[source] = true
+                if Count(p.id) == 0 and not KnowsRecipe(c, p.spell) and not Skipped(source, p.id) then
+                    sources[p.id] = { [source] = true }
+                    mine.rec[p.id] = p.spell
+                    table.insert(mine.lines, 1, { id = p.id, need = 1, have = 0, source = "vendor", hint = OtherCost(p.id) or "", recipe = p.name, depth = 0,
+                        forWhat = { { name = p.name, n = 1, times = 1 } } })
+                end
+            end
+            mine.done = #mine.targets > 0 and #mine.lines == 0
         end
     end
     mineTargets = mine and mine.targets or {}
@@ -630,28 +667,42 @@ local function Build()
     local share = { t = time(), mats = {}, recipes = {}, parent = {} }
     if mine then
         for _, t in ipairs(mine.targets) do share.recipes[#share.recipes + 1] = { name = t.r.name, amount = t.amount } end
+        share.rec = mine.rec
         for _, m in ipairs(mine.lines) do
             local miss = m.need - m.have
-            if miss > 0 then
+            if miss > 0 and not m.recipe then
                 share.mats[m.id] = (share.mats[m.id] or 0) + miss
                 share.parent[m.id] = m.parent
             end
         end
     end
-    C.Char().gather.share = next(share.mats) and share or nil
+    C.Char().gather.share = (next(share.mats) or next(share.rec or {})) and share or nil
 
     local me = C.Char()
     local others = {}
     for ck, c in pairs((FieldkitDB and FieldkitDB.chars) or {}) do
         -- 11 Dec 2026 (Andreas): characters hidden in "Berufe aller Charaktere" get no "Für" block
         local sh = c ~= me and not c.hidden and c.gather and c.gather.share
-        if sh and sh.mats and next(sh.mats) then
+        -- saved by an older version: the recipes from what is on its list
+        local rec = sh and sh.rec
+        if sh and not rec then
+            rec = {}
+            local gone = c.gather.clear and c.gather.clear.mats or {}
+            for _, p in ipairs(Patterns(c.gather.learn)) do
+                if not KnowsRecipe(c, p.spell) and not gone[p.id] then rec[p.id] = p.spell end
+            end
+        end
+        if sh and sh.mats and (next(sh.mats) or next(rec)) then
             local mats = {}
             local par = sh.parent or {}
             for id, miss in pairs(sh.mats) do
                 mats[#mats + 1] = { id = id, missing = miss, mine = Count(id), parent = par[id] }
             end
             mats = G.Tree(mats, true)
+            for id, spell in pairs(rec) do
+                table.insert(mats, 1, { id = id, missing = 1, mine = Count(id), depth = 0, recipe = ns.FK.SpellName(spell) or "?",
+                    cost = OtherCost(id) })
+            end
             local info = c.info or {}
             local name = (ck:match("^(.-)%-") or ck) .. (info.surname and (" " .. info.surname) or "")
             others[#others + 1] = {
@@ -901,6 +952,11 @@ local function RowEnter(self)
         GameTooltip:AddDoubleLine((L.CHAR_NEEDS or "%s still needs"):format(e.block.name), m.missing, 1, 0.82, 0, 1, 1, 1)
         GameTooltip:AddDoubleLine((Settings().bank and L.CHAR_HAVE_BANK or L.CHAR_HAVE) or "You have", m.mine, 1, 0.82, 0,
             m.mine > 0 and 0.25 or 1, m.mine > 0 and 1 or 0.4, m.mine > 0 and 0.25 or 0.4)
+        if m.recipe or (Source(m.id)) == "vendor" then
+            if ns.Vendors and ns.Vendors.AddNearestLines and ns.Vendors.AddNearestLines(GameTooltip, m.id) then
+                GameTooltip:AddLine(L.MAT_TIP_ARROW, 0.5, 0.75, 1, true)
+            end
+        end
     elseif e.type == "header" then
         GameTooltip:AddLine(e.block.name, 1, 1, 1)
         GameTooltip:AddLine(e.block.bag and (L.BAG_TIP or "") or L.HEADER_TIP, 0.8, 0.8, 0.8, true)
@@ -990,6 +1046,9 @@ local function RowEnter(self)
             GameTooltip:AddLine(L.MAT_TIP_AH, 1, 0.5, 0.25, true)
         end
     end
+    if e.type == "mat" and e.mat.recipe and e.mat.hint ~= "" then
+        GameTooltip:AddLine(TX("Costs: ", "Kostet: ") .. e.mat.hint, 1, 0.72, 0.3, true)
+    end
     if e.type == "mat" or e.type == "cmat" or e.type == "bag" then
         GameTooltip:AddLine(L.TIP_SHIFT_AH, 0.5, 0.75, 1, true)
     end
@@ -1065,7 +1124,7 @@ local function OpenRowMenu(e)
     if e.mat then
         local id = e.mat.id
         menu.title:SetText(GetInfo(id) or ("item " .. id))
-        if e.type == "mat" and e.mat.source == "vendor" and C.ClearWaypoint then
+        if ((e.type == "mat" and e.mat.source == "vendor") or e.mat.recipe) and C.ClearWaypoint then
             list[#list + 1] = { TX("Remove the arrow", "Richtungspfeil entfernen"), function() C.ClearWaypoint() end }
         end
         list[#list + 1] = { TX("Delete this material", "Dieses Material löschen"), function() G.DeleteMat(b, id) end }
@@ -1119,7 +1178,8 @@ local function RowClick(self, button)
     elseif e.type == "target" then
         -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
         G.Remove(e.target.key or e.block.key, e.target)
-    elseif e.type == "mat" and e.mat.source == "vendor" then
+    elseif (e.type == "mat" and e.mat.source == "vendor")
+        or (e.type == "cmat" and (e.mat.recipe or (Source(e.mat.id)) == "vendor")) then
         -- arrow to the nearest vendor (0.4.1); the right-click menu removes it
         do
             local v = G.NearestVendor(e.mat.id)
@@ -1265,6 +1325,11 @@ local function ItemText(id)
     return name or ("item " .. id)
 end
 
+-- a recipe to buy: blue, so it stands out from the materials
+local function PatternText(m)
+    return "|cff7cc0ff" .. (GetInfo(m.id) or TX("Recipe: ", "Rezept: ") .. m.recipe) .. "|r"
+end
+
 Render = function()
     if not C or not C.Char() then return end
     UpdateLegend()
@@ -1404,10 +1469,15 @@ Render = function()
                 row.hint:SetWidth(math.min(120, width * 0.35))
                 row.hint:SetText("|cff40ff40" .. (L.YOU_HAVE or "you have %d"):format(m.mine) .. "|r")
                 row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
+            elseif m.cost then
+                row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
+                row.hint:SetWidth(math.min(120, width * 0.35))
+                row.hint:SetText("|cffffb84d" .. m.cost .. "|r")
+                row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
             else
                 row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             end
-            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. ItemText(m.id))
+            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. (m.recipe and PatternText(m) or ItemText(m.id)))
             row.cnt:SetFontObject(GameFontNormal)
             row.cnt:SetText("|cffffd100" .. m.missing .. "|r")
         elseif e.type == "bagempty" then
@@ -1429,16 +1499,16 @@ Render = function()
                 or (m.source == "make" and L.SRC_MAKE) or L.SRC_AH
             row.tag:SetText("|cff" .. SRC_COLOR[m.source] .. label .. "|r")
             row.name:SetPoint("LEFT", row.tag, "RIGHT", 2, 0)
-            if showHint and m.hint ~= "" then
+            if (showHint or m.recipe) and m.hint ~= "" then
                 row.hint:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
                 row.hint:SetWidth(math.min(110, width * 0.3))
-                local hc = (m.source == "gather" or m.source == "make") and "40ff40" or (m.gather and "ff8040" or "999999")
+                local hc = m.recipe and "ffb84d" or (m.source == "gather" or m.source == "make") and "40ff40" or (m.gather and "ff8040" or "999999")
                 row.hint:SetText("|cff" .. hc .. m.hint .. "|r")
                 row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
             else
                 row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
             end
-            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. ItemText(m.id))
+            row.name:SetText(((m.depth or 0) > 0 and ("|cff999999" .. (L.OR or "or") .. "|r ") or "") .. (m.recipe and PatternText(m) or ItemText(m.id)))
             -- 13 Dec 2026: one number, what is still missing (have/need in the tooltip);
             -- orange when part of it is there, red when nothing is
             row.cnt:SetFontObject(GameFontNormal)
@@ -1685,6 +1755,26 @@ local function LearnVendor()
                 price, quantity = p, q
             end
             if price and price > 0 then v.prices[id] = { price, math.max(1, quantity or 1) } end
+            -- another currency than gold (Favor): how much and its name, for Vendors.lua
+            local okN, kinds = pcall(GetMerchantItemCostInfo or function() end, i)
+            if okN and type(kinds) == "number" and kinds > 0 and GetMerchantItemCostItem then
+                local cost = { price or 0 }
+                for k = 1, kinds do
+                    local okC, _, value, link, cname = pcall(GetMerchantItemCostItem, i, k)
+                    if okC and link and not cname then
+                        if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfoFromLink then
+                            local okI, info = pcall(C_CurrencyInfo.GetCurrencyInfoFromLink, link)
+                            cname = okI and info and info.name
+                        end
+                        cname = cname or GetInfo(link)
+                    end
+                    if okC and value and value > 0 and cname then cost[#cost + 1] = value; cost[#cost + 1] = cname end
+                end
+                if #cost > 1 then
+                    FieldkitDB.costSeen = FieldkitDB.costSeen or {}
+                    FieldkitDB.costSeen[id] = cost
+                end
+            end
         end
     end
     ns.DB.SeeVendor(v)

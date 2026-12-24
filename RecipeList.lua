@@ -1420,6 +1420,16 @@ local function TitleButtons()
     TitleTip(ups, "Upgrades",
         TX("Which armor and weapons you can make would help one of your characters. Also /fk upgrades.",
             "Welche Rüstung und Waffen, die du herstellen kannst, einem deiner Charaktere helfen. Auch /fk upgrades."))
+    -- 24 Dec 2026 (Andreas): "Training", right after Upgrades
+    local train = CreateFrame("Button", nil, PF)
+    train:SetSize(20, 20)
+    train:SetFrameLevel(level)
+    train:SetNormalTexture("Interface\\Icons\\INV_Scroll_03")
+    train:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    train:SetScript("OnClick", function() if ns.Training then ns.Training.Toggle() end end)
+    TitleTip(train, TX("Training", "Ausbildung"),
+        TX("The whole way of a profession up to a goal: what to make, what to learn where, and one shopping list. Tailoring for now. Also /fk training.",
+            "Der ganze Weg eines Berufs bis zu einem Ziel: was herstellen, was wo lernen, und eine Einkaufsliste. Vorerst Schneiderei. Auch /fk ausbildung."))
     -- a lighter plate behind Fieldkit's buttons, so the icons stand out on the dark title bar
     local plate = CreateFrame("Frame", nil, PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
     plate:SetFrameLevel(level - 1)
@@ -1434,12 +1444,14 @@ local function TitleButtons()
     -- the FieldKit button (Core.lua) moves into the title bar too, left of the others
     PF.FieldkitPlaceToggle = function()
         local b = PF.FieldkitToggle
-        -- order from the left: FieldKit, workbench, upgrades, gathering list, characters, book, ?, settings
+        -- order from the left: FieldKit, workbench, upgrades, training, gathering list, characters, book, ?, settings
         list:ClearAllPoints()
         list:SetPoint("RIGHT", chars, "LEFT", -6, 0)
         bench:ClearAllPoints()
         ups:ClearAllPoints()
-        ups:SetPoint("RIGHT", list, "LEFT", -6, 0)
+        train:ClearAllPoints()
+        train:SetPoint("RIGHT", list, "LEFT", -6, 0)
+        ups:SetPoint("RIGHT", train, "LEFT", -6, 0)
         bench:SetPoint("RIGHT", ups, "LEFT", -6, 0)
         plate:ClearAllPoints()
         plate:SetPoint("RIGHT", gear, "RIGHT", 5, 0)

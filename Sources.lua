@@ -104,7 +104,9 @@ local function Collect(key, id, name)
     src.est = not seenSkill and tr and tr[10] == 1 or false
     src.cost = seenCost or (tr and tr[3])
     if #ids > 0 then
-        local pick = S.PickTrainers(ids, 999)
+        local my = ns.FK and ns.FK.Char and ns.FK.Char()
+        my = my and my.profs and my.profs[key]
+        local pick = S.PickTrainers(ids, 999, key, math.max(my and my.rank or 0, src.learnAt or 0))
         local list = {}
         for _, p in ipairs(pick) do
             local t = ns.TrainerData and ns.TrainerData.trainers[p.id]
@@ -466,7 +468,9 @@ local function ProfTrainers(key)
         end
     end
     local out = {}
-    for _, p in ipairs(S.PickTrainers(ids, 999)) do
+    local my = ns.FK and ns.FK.Char and ns.FK.Char()
+    my = my and my.profs and my.profs[key]
+    for _, p in ipairs(S.PickTrainers(ids, 999, key, my and my.rank or 0)) do
         local t = TD.trainers[p.id]
         local mx = maxOf[p.id]
         out[#out + 1] = {
