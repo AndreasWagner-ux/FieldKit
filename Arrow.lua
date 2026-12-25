@@ -87,7 +87,7 @@ end
 ---------------------------------------------------------------------------
 -- Herb mode (6 Dec 2026): the arrow points to the nearest herb spawn you can gather,
 -- from GatherMate2 (your own finds and imported data) and the GatherMate2_Data package
--- (Wowhead's Forever spawns; loaded on demand by Fieldkit if it is installed).
+-- (loaded on demand by Fieldkit if it is installed), else from NexusDB and what Fieldkit saw you find.
 -- A trainer or vendor target comes first; afterwards the herbs come back.
 -- Within 15 yards a spawn is skipped for two minutes and the next one is taken.
 ---------------------------------------------------------------------------
@@ -184,7 +184,6 @@ end
 
 local function PickHerb()
     if not (C_Map and C_Map.GetBestMapForUnit) then return end
-    if not GM() then herbTarget = nil return end -- herb spots come from GatherMate2 only
     local ok, map = pcall(C_Map.GetBestMapForUnit, "player")
     if not ok or type(map) ~= "number" then return end
     if not S().gatherCities and InCapital(map) then herbTarget = nil return end
@@ -203,18 +202,19 @@ local function PickHerb()
     local best, bestD
     -- one map: its herb / ore spots; zone = map ID, mm = its transform to world coordinates
     local function Scan(zone, mm, kind, skill)
-            local function Consider(coord, id)
+            local function Consider(coord, id, x, y, need)
                 if type(coord) ~= "number" or type(id) ~= "number" then return end
-                local need = kind.skill[id]
+                local item = need and id
+                need = need or kind.skill[id]
                 if need and skill and skill < need then return end
                 local key = kind.gm .. ":" .. zone .. ":" .. coord
                 if (herbSkipped[key] or 0) > now then return end
-                local x, y = Decode(coord)
+                if not x then x, y = Decode(coord) end
                 local wx = mm[2] + mm[4] * x + mm[6] * y
                 local wy = mm[3] + mm[5] * x + mm[7] * y
                 local d = (wx - px) ^ 2 + (wy - py) ^ 2
                 if not bestD or d < bestD then
-                    best, bestD = { coord = coord, id = id, wx = wx, wy = wy, key = key, kind = kind, zone = zone }, d
+                    best, bestD = { coord = coord, id = id, wx = wx, wy = wy, key = key, kind = kind, zone = zone, item = item }, d
                 end
             end
             if gm and gm.GetNodesForZone then
@@ -224,6 +224,13 @@ local function PickHerb()
             local db = _G[kind.data]
             local data = db and db[zone]
             if data then for coord, id in pairs(data) do Consider(coord, id) end end
+            -- 25 Dec 2026 (Andreas): without GatherMate2 the places of NexusDB; your own finds in any case
+            local PL = ns.Places
+            if PL then
+                for _, p in ipairs(PL.ArrowSpots(kind.prof, zone, db ~= nil)) do
+                    Consider(floor(p[1] * 1000 + 0.5) * 1000 + floor(p[2] * 1000 + 0.5), p[3], p[1], p[2], p[4])
+                end
+            end
     end
     for _, kind in ipairs(KINDS) do
         if KindOn(kind.setting) then Scan(map, m, kind, ProfSkill(kind.prof)) end
@@ -233,7 +240,7 @@ local function PickHerb()
     if not best and S().gatherCities then
         for _, kind in ipairs(KINDS) do
             if KindOn(kind.setting) then
-                local db = _G[kind.data]
+                local db = _G[kind.data] or (ns.Places and ns.Places.ArrowZones())
                 if db then
                     local skill = ProfSkill(kind.prof)
                     for zone in pairs(db) do
@@ -249,7 +256,12 @@ local function PickHerb()
     if not best then herbTarget = nil return end
     if herbTarget and herbTarget.key == best.key then return end
     local name, tex
-    if gm then
+    if best.item then
+        name = ns.Places.ItemName(best.item)
+        local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+        local okI, t = pcall(fn, best.item)
+        tex = okI and t or nil
+    elseif gm then
         local okN, n = pcall(gm.GetNameForNode, gm, best.kind.gm, best.id)
         name = okN and n or nil
         tex = gm.nodeTextures and gm.nodeTextures[best.kind.gm] and gm.nodeTextures[best.kind.gm][best.id]
@@ -619,8 +631,8 @@ function ns.Arrow.SetMovable(on)
     end
 end
 
--- is GatherMate2 there? (the herb and ore spots come from it)
-function ns.Arrow.GatherMateOn() return GM() ~= nil end
+-- are there any herb and ore spots? From GatherMate2 or (since 25 Dec 2026) from NexusDB
+function ns.Arrow.GatherMateOn() return GM() ~= nil or (ns.DB and rawget(ns.DB, "NodeSpots") ~= nil) or false end
 
 function ns.Arrow.Refresh()
     if frame then Place() end
@@ -696,7 +708,7 @@ do
 
     local function Build()
         local list = {}
-        local gm = GM() ~= nil
+        local gm = ns.Arrow.GatherMateOn()
         -- gathering: only what this character can gather
         local any = false
         for _, k in ipairs(KINDS) do
@@ -705,7 +717,7 @@ do
                 local on = CharSet()[k.setting] == true
                 list[#list + 1] = {
                     text = (k.prof == "herbalism" and TX("Gather herbs", "Kräuter sammeln") or TX("Gather ore", "Erz sammeln"))
-                        .. (gm and "" or ("  |cff999999" .. TX("(needs GatherMate2)", "(braucht GatherMate2)") .. "|r")),
+                        .. (gm and "" or ("  |cff999999" .. TX("(needs a newer NexusDB)", "(braucht eine neuere NexusDB)") .. "|r")),
                     check = on, off = not gm, stay = true,
                     fn = function() ns.Arrow.HerbMode(not on, k.setting) end,
                 }

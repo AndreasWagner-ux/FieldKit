@@ -109,7 +109,7 @@ close:HookScript("OnClick", function()
 end)
 if ns.HelpButton then ns.HelpButton(f, "overview"):SetPoint("RIGHT", close, "LEFT", -2, 0) end
 
-local state = { page = 1, key = nil, offset = 0, more = {} } -- more[profession]: vendors, drops, quests unfolded
+local state = { page = 1, key = nil, offset = 0, more = {}, tabs = {} } -- tabs[profession]: "places" or "learn"; more[profession]: vendors, drops, quests unfolded
 local Refresh -- set below
 
 local function Tip(w, head, text)
@@ -225,13 +225,33 @@ local function MakeBadge(w)
         GameTooltip:Show()
     end)
     b.trainer:SetScript("OnLeave", GameTooltip_Hide)
+    -- 25 Dec 2026 (Andreas): the training of the profession right from its badge
+    b.train = Button(b, TX("Training", "Ausbildung"), 106)
+    b.train:SetHeight(24)
+    b.train:Hide()
+    b.train:SetScript("OnClick", function(self)
+        local key = self:GetParent().key
+        if key and ns.Training then ns.Training.Toggle(key) end
+    end)
+    b.train:SetScript("OnEnter", function(self)
+        local key = self:GetParent().key
+        if not key then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(TX("Training", "Ausbildung"), 1, 1, 1)
+        GameTooltip:AddLine(TX("Step by step up to a goal: what to make, what to learn where, and one shopping list.",
+            "Schritt für Schritt bis zu einem Ziel: was herstellen, was wo lernen, und eine Einkaufsliste."), 1, 0.82, 0, true)
+        GameTooltip:Show()
+        -- the profession window switches with it, as with the badge itself
+        if ns.ProfSwitch and ns.Training then ns.ProfSwitch.Cover(self, f, key, ns.Training.Open, TX("Training", "Ausbildung")) end
+    end)
+    b.train:SetScript("OnLeave", GameTooltip_Hide)
     b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     b:GetHighlightTexture():SetAlpha(0.25)
     b:SetScript("OnClick", function(self) if self.key then OV.Choose(self.key) end end)
     -- 20 Dec 2026 (Andreas): the profession window switches with it (Workbench.lua, ProfSwitch).
-    -- The strip with the trainer button is not part of the badge.
+    -- The strip with the buttons (trainer, training) is not part of the badge.
     b:SetScript("OnEnter", function(self)
-        local low = self.trainer:IsShown() and 46 or 0
+        local low = self.low or 0
         self:SetHitRectInsets(0, 0, 0, low)
         if ns.ProfSwitch then ns.ProfSwitch.Cover(self, f, self.key, OV.Choose, nil, low) end
     end)
@@ -310,6 +330,15 @@ local function FillBadge(b, key)
     b.status:SetText(text)
     b.trainer:Hide()
     b.trainer.way, b.trainer.dist = nil, nil
+    -- with a training: both buttons side by side, on the narrow badges one above the other,
+    -- else the trainer in the middle
+    local trains = ns.Training ~= nil and ns.Training.Has(key)
+    local narrow = b.w < 300
+    b.train:SetShown(trains)
+    b.trainer:ClearAllPoints()
+    if trains and not narrow then b.trainer:SetPoint("BOTTOMLEFT", 12, 16)
+    else b.trainer:SetPoint("BOTTOM", 0, trains and 9 or 16) end
+    b.trainer:SetHeight(trains and narrow and 22 or 24)
     -- 14 Dec 2026 (Andreas): always the trainer that fits now: cap reached or close = the
     -- nearest trainer of the next rank, else the nearest one who still teaches recipes above
     -- your skill
@@ -325,11 +354,18 @@ local function FillBadge(b, key)
             local d = ns.Src and ns.Src.WayScore and ns.Src.WayScore(way)
             local dt = (d and ns.Vendors and ns.Vendors.DistText) and ns.Vendors.DistText(d) or ""
             b.trainer.way, b.trainer.dist, b.trainer.nextRank = way, dt, isNext
-            b.trainer:SetWidth(math.min(b.w - 24, 280))
+            b.trainer:SetWidth(trains and not narrow and b.w - 24 - 106 - 6 or math.min(b.w - 24, 280))
             b.trainer:SetText((way.name or "?") .. (dt ~= "" and ("  |cffd0d0d0" .. dt .. "|r") or ""))
             b.trainer:Show()
         end
     end
+    b.train:ClearAllPoints()
+    local both = b.trainer:IsShown()
+    if both and narrow then b.train:SetPoint("BOTTOM", 0, 33)
+    elseif both then b.train:SetPoint("BOTTOMRIGHT", -12, 16)
+    else b.train:SetPoint("BOTTOM", 0, 16) end
+    b.train:SetSize(narrow and b.w - 24 or 106, narrow and 22 or 24)
+    b.low = (both and trains and narrow) and 58 or (both or trains) and 46 or 0
     b:Show()
 end
 -- not learned: grey badge with a hint ("1. main profession not learned", "Fishing not learned")
@@ -345,6 +381,11 @@ local function EmptyBadge(b, text, key)
     b.status:SetText("")
     -- a secondary one can be learned anywhere: Arrow to its trainer
     b.trainer.way, b.trainer.dist = nil, nil
+    b.train:Hide()
+    b.trainer:ClearAllPoints()
+    b.trainer:SetPoint("BOTTOM", 0, 16)
+    b.trainer:SetHeight(24)
+    b.low = key and 46 or 0
     b.trainer:SetWidth(140)
     b.trainer:SetText(TX("Trainer Arrow", "Richtungspfeil"))
     b.trainer:SetShown(key ~= nil)
@@ -548,10 +589,10 @@ end
 -- bottom buttons
 local benchBtn = Button(page2, TX("Workbench", "Werkbank"), 110)
 benchBtn:SetPoint("BOTTOMRIGHT", -22, 16)
--- 24 Dec 2026 (Andreas): the whole way of the profession (Training.lua), Tailoring for now
+-- 24 Dec 2026 (Andreas): the whole way of the profession (Training.lua)
 local trainBtn = Button(page2, TX("Training", "Ausbildung"), 110)
 trainBtn:SetPoint("RIGHT", benchBtn, "LEFT", -6, 0)
-trainBtn:SetScript("OnClick", function() if ns.Training then ns.Training.Toggle() end end)
+trainBtn:SetScript("OnClick", function() if ns.Training then ns.Training.Toggle(state.key) end end)
 benchBtn:SetScript("OnClick", function()
     if not (state.key and ns.Workbench) then return end
     -- 15 Dec 2026: the overview stays open, the workbench lies below its title bar
@@ -571,6 +612,17 @@ end)
 local hint2 = page2:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint2:SetPoint("BOTTOMLEFT", 24, 22)
 hint2:SetText(TX("Number = skill to learn it. Click: Arrow.", "Zahl = Skill zum Lernen. Klick: Richtungspfeil."))
+
+-- 25 Dec 2026 (Andreas): gathering professions have little to learn, their page says where to find
+-- everything (Places.lua). Two buttons at the top switch between that and the list of recipes.
+local tabs = {}
+for i, t in ipairs({ { "places", TX("Where do I find it?", "Wo finde ich was?"), 160 }, { "learn", TX("Learn", "Lernen"), 100 } }) do
+    local b = Button(page2, t[2], t[3])
+    if i == 1 then b:SetPoint("LEFT", back, "RIGHT", 12, 0) else b:SetPoint("LEFT", tabs[i - 1], "RIGHT", 4, 0) end
+    b:SetScript("OnClick", function() state.tabs[state.key], state.offset = t[1], 0; Refresh() end)
+    b.tab = t[1]
+    tabs[i] = b
+end
 
 -- what can be learned next in one profession, sorted into tidy sections
 local function BuildItems(key, pr)
@@ -665,12 +717,24 @@ local function ShowPage2()
         end
     end)
 
+    local places = ns.Places ~= nil and ns.Places.Has(key)
+    -- gathering professions start with the places, the others (Cooking, Tailoring, First Aid) with the recipes
+    local now = state.tabs[key] or ((key == "skinning" or key == "herbalism" or key == "mining" or key == "fishing") and "places" or "learn")
+    for _, b in ipairs(tabs) do
+        b:SetShown(places)
+        if b.tab == now then b:LockHighlight() else b:UnlockHighlight() end
+    end
+    places = places and now == "places"
+    listFrame:SetShown(not places)
+    hint2:SetShown(not places)
     items = BuildItems(key, pr)
     FillRows()
+    if places then slider:Hide() end
+    if ns.Places then ns.Places.Show(places and key or nil, page2, listFrame) end
 
     local rec = ch.recipes[key]
     benchBtn:SetShown(rec and rec.list and #rec.list > 0 and ns.Workbench ~= nil)
-    trainBtn:SetShown(key == "tailoring")
+    trainBtn:SetShown(ns.Training ~= nil and ns.Training.Has(key))
     local field = ARROW_FIELD[key]
     if field and ns.Arrow and ns.Arrow.HerbMode then
         local on = ch[field] == true

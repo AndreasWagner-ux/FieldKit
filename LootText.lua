@@ -210,23 +210,26 @@ end
 local function Patterns()
     if patterns then return patterns end
     patterns = {}
-    for _, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF_MULTIPLE",
+    for k, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF_MULTIPLE",
         "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_CREATED_SELF" }) do
         local p = Pattern(_G[g])
-        if p then patterns[#patterns + 1] = p end
+        if p then patterns[#patterns + 1] = { p, k } end
     end
     return patterns
 end
 
 local function OnLoot(msg)
     if type(msg) ~= "string" or not msg:find("|Hitem:", 1, true) then return end
-    for _, p in ipairs(Patterns()) do
+    for _, e in ipairs(Patterns()) do
+        local p, k = e[1], e[2]
         local link, qty = msg:match(p)
         if link then
             local id = tonumber(link:match("|Hitem:(%d+)"))
             if not id then return end
             qty = tonumber(qty) or 1
             local name = link:match("|h%[(.-)%]|h") or link
+            -- 25 Dec 2026: who else wants to know (Farm.lua), not for what you made yourself
+            if k ~= 3 and k ~= 6 then for _, fn in ipairs(ns.OnLoot or {}) do pcall(fn, id, qty) end end
             -- the bags count it a moment later
             C_Timer.After(0.4, function() pcall(LT.Show, id, qty, name) end)
             return

@@ -321,6 +321,9 @@ function V.NearestFor(id)
                     -- confirmed vendors with normal stock first
                     if not v.seen or s[4] % 4 >= 2 then score = score + 1e8 end
                     if s[4] % 2 == 1 or s[4] >= 4 then score = score + 5e7 end
+                    -- 25 Dec 2026 (Andreas: the arrow stayed off): a vendor on another continent only when
+                    -- this one has none, the arrow has no direction there
+                    if d >= 1e6 then score = score + 4e8 end
                     if not bestScore or score < bestScore then best, bestScore, bestD, row = v, score, d, s end
                     break
                 end

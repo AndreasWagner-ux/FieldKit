@@ -106,7 +106,7 @@ local function Collect(key, id, name)
     if #ids > 0 then
         local my = ns.FK and ns.FK.Char and ns.FK.Char()
         my = my and my.profs and my.profs[key]
-        local pick = S.PickTrainers(ids, 999, key, math.max(my and my.rank or 0, src.learnAt or 0))
+        local pick = S.PickTrainers(ns.WhoTeaches(key, id, ids, src.learnAt), 999, key, math.max(my and my.rank or 0, src.learnAt or 0))
         local list = {}
         for _, p in ipairs(pick) do
             local t = ns.TrainerData and ns.TrainerData.trainers[p.id]

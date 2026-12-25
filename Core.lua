@@ -116,6 +116,16 @@ local function SetWaypoint(w)
         Print(TX("Waypoint: ", "Wegpunkt: ") .. title .. ", " .. zone .. string.format(" (%.1f, %.1f)", w.x, w.y)
             .. (arrowOn and TX(" (Fieldkit arrow)", " (Fieldkit-Richtungspfeil)") or (lastTomTom and TX(" (TomTom arrow)", " (TomTom-Richtungspfeil)") or ""))
             .. TX(". Right-click the line or the arrow to remove it.", ". Rechtsklick auf die Zeile oder den Richtungspfeil entfernt ihn."))
+        -- 25 Dec 2026: no direction across continents, say so instead of an arrow that seems off
+        local U = ns.Vendors and ns.Vendors.Util
+        if arrowOn and U then
+            local c, px, py = U.PlayerWorld()
+            local d = c and U.Dist({ map = w.map, x = w.x, y = w.y }, c, px, py)
+            if d and d >= 1e6 and d < 1e7 then
+                Print(TX("That is on another continent. The arrow shows the way once you are there.",
+                    "Das ist auf einem anderen Kontinent. Der Richtungspfeil zeigt den Weg, sobald du dort bist."))
+            end
+        end
         return true
     end
     if set then
@@ -906,6 +916,35 @@ function ns.TrainerNeeds(key, id)
     return 0
 end
 
+-- Of the trainers the data names for a recipe, those who really teach it (25 Dec 2026, Andreas: sent to
+-- Tel'Athir for Fire Oil at 130, but he ends at 50; Lilyssia beside him taught it). Out goes who
+--   * showed you his list without this recipe,
+--   * in a crafting main profession teaches no rank that reaches the skill of the recipe. True for all
+--     twelve of these trainers Andreas visited; cooks teach recipes above their rank, so not for them.
+-- If nobody is left, the list stays as it was.
+function ns.WhoTeaches(key, spell, ids, learnAt)
+    local p, visits, out = ns.Data.PROFS[key], ns.DB.TrainerVisits(), {}
+    local craft = p and not p.gather and not p.secondary
+    for _, sid in ipairs(ids) do
+        local id = math.abs(sid)
+        local v = visits[id]
+        local ok = true
+        if v and v.teach and v.teach[spell] then ok = true
+        elseif v and v.teach and v.shown and v.shown[key] then ok = false
+        elseif craft then
+            local top = 0 -- the highest rank he teaches, 0 = not known
+            for _, r in ipairs(ns.DB.ProfessionRanks(key)) do
+                for _, t in ipairs(ns.RankTrainers[key] and ns.RankTrainers[key][r.name] or {}) do
+                    if t == id then top = math.max(top, r.max or 0) end
+                end
+            end
+            ok = top == 0 or (learnAt or 0) <= top
+        end
+        if ok then out[#out + 1] = sid end
+    end
+    return #out > 0 and out or ids
+end
+
 -- with key and skill: trainers who would send you away come last, with a note
 local function PickTrainers(ids, max, key, skill)
     local here = PlayerMap()
@@ -1217,7 +1256,7 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
     local icon = ProfIcon(key)
     -- trainer chip
     local chips = {}
-    local pick, total = PickTrainers(ids, 4, key, math.max(rank, learnAt))
+    local pick, total = PickTrainers(ns.WhoTeaches(key, r[1], ids, learnAt), 4, key, math.max(rank, learnAt))
     if #pick > 0 then
         local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
         for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
@@ -2291,7 +2330,7 @@ end
 
 -- Fieldkit's windows that close with the profession window. The collect list (closed on its own, Andreas), the arrows
 -- and the loot text stay: they are used while out in the world.
-local CLOSE_WITH_PROF = { "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining", "FieldkitOverview", "FieldkitRecipeList",
+local CLOSE_WITH_PROF = { "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining", "FieldkitHunt", "FieldkitOverview", "FieldkitRecipeList",
     "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitSend",
     "FieldkitSourceWindow", "FieldkitHelp", "FieldkitSettings", "FieldkitInfo" }
 function ns.CloseWindows()

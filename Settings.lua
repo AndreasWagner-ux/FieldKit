@@ -133,14 +133,6 @@ ns.Switch = Check -- the same switch in other windows (Upgrades.lua)
 
 local loading = false
 
--- Is an addon in the AddOns folder? (loaded or not)
-local function AddonInstalled(name)
-    local fn = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
-    if not fn then return false end
-    local ok, n, _, _, _, reason = pcall(fn, name)
-    return ok and n ~= nil and reason ~= "MISSING" or false
-end
-
 -- Is TomTom in the AddOns folder? (loaded or not)
 local function TomTomInstalled()
     if _G.TomTom then return true end
@@ -410,14 +402,8 @@ local function Section(text, badge, tab)
     return c
 end
 
-local function GMLoaded()
-    local fn = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-    if fn then
-        local ok, loaded = pcall(fn, "GatherMate2")
-        if ok then return loaded and true or false end
-    end
-    return AddonInstalled("GatherMate2")
-end
+-- are there herb and ore spots? (NexusDB has them since 25 Dec 2026, GatherMate2 is no longer needed)
+local function GMLoaded() return ns.Arrow and ns.Arrow.GatherMateOn() or false end
 
 -- a check that only works when a condition holds (greyed out with a note otherwise)
 local function Needs(b, label, has, missing, toggle)
@@ -586,9 +572,9 @@ local function ResetWindows()
     ns.Gather.ResetPlace()
     if ns.Send then ns.Send.ResetPlace() end
     local s = S()
-    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos, s.upPos, s.trPos = nil, nil, nil, nil, nil, nil, nil, nil
+    s.bookPos, s.charsPos, s.ovPos, s.teachPos, s.vendPos, s.wbPos, s.upPos, s.trPos, s.huntPos, s.farmPos = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
     local n = 0
-    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining" }) do
+    for _, name in ipairs({ "FieldkitOverview", "FieldkitBook", "FieldkitChars", "FieldkitTeachers", "FieldkitVendors", "FieldkitWorkbench", "FieldkitUpgrades", "FieldkitTraining", "FieldkitHunt" }) do
         local w = _G[name]
         -- beside the profession window it has its fixed place
         if w and not (w:IsShown() and w.docked) and not (InCombatLockdown() and w:IsProtected()) then
@@ -605,7 +591,7 @@ local function ResetWindows()
     end
 end
 
-ns.ResetWindows = ResetWindows
+ns.ResetWindows = function(...) ResetWindows(...); if ns.Farm then ns.Farm.ResetPlace() end end
 
 local function Build()
     win = Window("FieldkitSettings", COL_W * 2 + 14, 600, "Fieldkit [Forever] " .. Version())
@@ -921,7 +907,7 @@ local function Build()
     b2:SetScript("OnClick", function() ToggleInfo("settings") end)
     local b3 = Tip(FlatButton(bottom, L.BTN_RESET, 132), L.BTN_RESET, L.TIP_BTN_RESET)
     b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
-    b3:SetScript("OnClick", ResetWindows)
+    b3:SetScript("OnClick", function() ns.ResetWindows() end)
     local credit = bottom:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     credit:SetPoint("TOPLEFT", 18, -36)
     credit:SetPoint("TOPRIGHT", -18, -36)

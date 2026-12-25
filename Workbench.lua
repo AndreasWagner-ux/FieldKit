@@ -867,6 +867,9 @@ for i = 1, 8 do
     c.src:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
     c.src:SetPoint("RIGHT", -2, 0)
     c.src:SetJustifyH("LEFT"); c.src:SetWordWrap(false)
+    c.way = c:CreateTexture(nil, "OVERLAY") -- where a click leads (25 Dec 2026)
+    c.way:SetSize(13, 13); c.way:SetPoint("BOTTOMRIGHT", -4, 3)
+    c.way:Hide()
     c:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     c:SetScript("OnEnter", function(self)
         local u = self.gx
@@ -900,6 +903,8 @@ for i = 1, 8 do
         end
         if m.src == "vendor" then
             GameTooltip:AddLine(TX("Click: Arrow to the nearest vendor.", "Klick: Richtungspfeil zum nächsten Händler."), 0.5, 0.75, 1, true)
+        elseif self.goes then
+            GameTooltip:AddLine(ns.Hunt.WayText(self.goes), 0.5, 0.75, 1, true)
         end
         GameTooltip:AddLine(TX("Shift + click: search at the auction house (or link in chat).",
             "Umschalt + Klick: im Auktionshaus suchen (oder Link in den Chat)."), 0.5, 0.75, 1, true)
@@ -931,6 +936,8 @@ for i = 1, 8 do
             else
                 FK().Print(TX("No vendor known for %s.", "Kein Händler für %s bekannt."):format(m.name))
             end
+        elseif self.goes then
+            ns.Hunt.Click(m.id, self.goes == "make" and "make" or nil, self.make)
         end
     end)
     c:Hide()
@@ -1159,6 +1166,7 @@ do
             f:Show()
         end
         if ns.Overview and ns.Overview.Follow then ns.Overview.Follow(key) end
+        if ns.Training and ns.Training.Follow then ns.Training.Follow(key) end
     end)
 end
 
@@ -1228,6 +1236,20 @@ ShowDetail = function(x)
             t = ORANGE .. TX("no price", "kein Preis") .. "|r"
         end
         c.src:SetText(t)
+        -- 25 Dec 2026 (Andreas): the icon says where a click leads
+        c.goes, c.make = nil, nil
+        if ns.Hunt then
+            c.goes = ns.Hunt.Way(m.id, m.src == "vendor" and "vendor" or nil)
+            if c.goes == "ah" and m.src == "make" then
+                for _, key in ipairs(D.ORDER) do
+                    for _, r in ipairs(FK().KnownList(key)) do
+                        if r.link and tonumber(r.link:match("item:(%d+)")) == m.id then c.goes, c.make = "make", { key, r.name } break end
+                    end
+                    if c.make then break end
+                end
+            end
+            ns.Hunt.WayIcon(c.way, c.goes)
+        end
         c:Show()
     end
 
@@ -1310,6 +1332,7 @@ function WB.ShowGoods(g)
         local c = matCells[i]
         if not c then break end
         c.m, c.gx = nil, u
+        c.way:Hide()
         SetIcon(c.box, RecipeIcon(u.x.key, u.x.r, u.x.pid), u.x.pid)
         c.box.count:SetText("")
         c.name:SetText("|cff" .. (D.DIFF_COLOR[u.x.kind] or "ffffff") .. u.x.r.name .. "|r")
@@ -1669,6 +1692,12 @@ function WB.OpenFor(key)
         WB.force = key
         f:Show()
     end
+end
+-- with one recipe chosen (gathering list, 25 Dec 2026)
+function WB.OpenRecipe(key, name)
+    WB.OpenFor(key)
+    state.sel = name
+    Refresh()
 end
 function WB.IsShown() return f:IsShown() end
 

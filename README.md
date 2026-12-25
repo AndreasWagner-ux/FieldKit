@@ -1,6 +1,6 @@
 # Fieldkit [Forever]
 
-A small profession helper for WoW Forever. It shows your professions and skill, which of your recipes are useful to your character, which recipe to learn next and where, what you still need for the recipes you want to make, and it shows you the way: an arrow to trainers, vendors, herbs and ore.
+A small profession helper for WoW Forever. It shows your professions and skill, which of your recipes are useful to your character, which recipe to learn next and where, what you still need for the recipes you want to make, where to find it on a hunting map, and it shows you the way: an arrow to trainers, vendors, herbs and ore.
 
 Fieldkit opens next to the profession window automatically.
 
@@ -14,7 +14,7 @@ Fieldkit opens next to the profession window automatically.
 
 Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 
-- **GatherMate2** (installed and enabled), ideally with its data package **GatherMate2_Data**: needed for the herb and ore arrow. Fieldkit loads the data package itself.
+- **GatherMate2** with its data package **GatherMate2_Data**: herb and ore spots from Forever, also in the new zones, for the arrow and the hunting map. Without it Fieldkit uses the Classic spots of NexusDB and what you find yourself. Fieldkit loads the data package itself.
 - **TomTom**: Fieldkit also sets TomTom waypoints, for its pins on the world map and minimap.
 - **Auctionator**: optional second price source (settings: automatic, Fieldkit scan or Auctionator).
 - **Skyborne Leyline & Convergence Marker** (Skyborne only): needed for the leyline / convergence arrow. Fieldkit uses its locations and adds only the arrow.
@@ -24,7 +24,8 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 
 - `/fk` or `/fieldkit` show or hide the overview
 - `/fk werkbank` (or `/fk workbench`, `/fk wb`) show or hide the workbench
-- `/fk training` (or `/fk ausbildung`) show or hide the training window
+- `/fk training` (or `/fk ausbildung`) show or hide the training window, `/fk training <profession>` for that profession
+- `/fk hunt` (or `/fk jagd`) hunting map for your gathering profession
 - `/fk config` settings window
 - `/fk list` show or hide the gathering list
 - `/fk book` (or `/fk buch`) show or hide the recipe book
@@ -38,12 +39,44 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk loot` (or `/fk beute`) test line of the loot text
 - `/fk rezepte` switch Fieldkit's recipe list in the profession window off and on again
 - `/fk ley reset` bring back all skipped leyline spots
-- `/fk kraut` herb arrow on or off (needs GatherMate2)
-- `/fk erz` ore arrow on or off (needs GatherMate2)
+- `/fk kraut` herb arrow on or off
+- `/fk erz` ore arrow on or off
 - `/fk auto` open together with the profession window on or off
 - `/fk reset` all Fieldkit windows back to the middle of the screen
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.16
+
+25 December 2026 / 25. Dezember 2026
+
+New files: restart the game once, a /reload is not enough. **Please update NexusDB to 0.1.6 as well**: the places of the hunting map are in it.
+
+### English
+
+- New: **Where do I find it?** Skinning, Herbalism, Mining and Fishing open with a new page in the overview: everything the profession gathers, the animal in 3D or the map of the zone with glowing spots, what it leaves, which of your characters needs it, and the five best places for your skill and level. Cooking, Tailoring and First Aid have it too, for ingredients and cloth that enemies drop; there it shows what you need now, "Show all" adds the rest.
+- New: **hunting map.** The zone in big with the best spots as a numbered round. Click a number to set the arrow. Also with `/fk hunt`.
+- New: **on the way.** "Take me there" starts a round: the arrow leads you from spot to spot, a small window counts what you pick up, how much per hour, what it is worth and how long it still takes, and tells you when something is complete.
+- New: **every material leads somewhere.** In the gathering list, the workbench and the training window an icon shows where a click goes: pin = hunting map, coin = arrow to the vendor, hammer = recipe in the workbench, scales = no good place known, better buy it.
+- **Training for all crafting professions:** Alchemy, Blacksmithing, Leatherworking, Engineering, Enchanting, Cooking and First Aid join Tailoring. Open it with the new "Training" button at each profession in the overview.
+- The **herb and ore arrow no longer needs GatherMate2.** Fieldkit also remembers every place where you find something yourself.
+- Fixed: the arrow led to a trainer who does not teach the recipe at all.
+- Fixed: the arrow led to a vendor on another continent although there was one on yours. If there is none, a line in the chat says so.
+- The places are Classic data: in the new zones of Forever only your own finds and GatherMate2_Data are known, and single places can differ.
+
+### Deutsch
+
+Neue Dateien: Spiel einmal ganz neu starten, ein /reload reicht nicht. **Bitte auch NexusDB auf 0.1.6 aktualisieren**, dort stehen die Orte der Jagdkarte.
+
+- Neu: **Wo finde ich was?** Kürschnerei, Kräuterkunde, Bergbau und Angeln öffnen in der Übersicht mit einer neuen Seite: alles, was der Beruf sammelt, das Tier in 3D oder die Karte des Gebiets mit leuchtenden Stellen, was es lässt, wer von deinen Charakteren es braucht, und die fünf besten Orte für deinen Skill und deine Stufe. Kochkunst, Schneiderei und Erste Hilfe haben die Seite auch, für Zutaten und Stoffe, die Gegner fallen lassen; dort steht, was du jetzt brauchst, "Alle zeigen" zeigt den Rest.
+- Neu: **Jagdkarte.** Das Gebiet in groß mit den besten Stellen als nummerierte Runde. Klick auf eine Zahl setzt den Richtungspfeil. Auch mit `/fk jagd`.
+- Neu: **Begleiter.** "Führ mich hin" startet eine Runde: Der Richtungspfeil führt dich von Stelle zu Stelle, ein kleines Fenster zählt mit, was du aufsammelst, wie viel pro Stunde, was es wert ist und wie lange es noch dauert, und meldet sich, wenn etwas komplett ist.
+- Neu: **Jedes Material führt irgendwohin.** In Sammelliste, Werkbank und Ausbildung zeigt ein Icon, wohin ein Klick geht: Nadel = Jagdkarte, Münze = Richtungspfeil zum Händler, Hammer = Rezept in der Werkbank, Waage = keine gute Stelle bekannt, besser kaufen.
+- **Ausbildung für alle Herstellungsberufe:** Alchemie, Schmiedekunst, Lederverarbeitung, Ingenieurskunst, Verzauberkunst, Kochkunst und Erste Hilfe kommen zur Schneiderei dazu. Öffnen mit dem neuen Button "Ausbildung" bei jedem Beruf in der Übersicht.
+- Der **Kräuter- und Erz-Richtungspfeil braucht GatherMate2 nicht mehr.** Fieldkit merkt sich außerdem jede Stelle, an der du selbst etwas findest.
+- Behoben: Der Richtungspfeil führte zu einem Lehrer, der das Rezept gar nicht lehrt.
+- Behoben: Der Richtungspfeil führte zu einem Händler auf einem anderen Kontinent, obwohl es auf deinem einen gab. Gibt es keinen, steht das im Chat.
+- Die Orte sind Classic-Daten: In den neuen Gebieten von Forever kennt Fieldkit nur deine eigenen Funde und GatherMate2_Data, und einzelne Stellen können abweichen.
 
 ## Version 0.6.15
 
@@ -444,7 +477,7 @@ A big update: Fieldkit moves into the profession window. **New files: restart th
 
 The data is in NexusDB. Trainer recipes, ranks, trainer locations and vendors: Data from ForeverDB.net (https://foreverdb.net).
 Forges, anvils and cooking fires: Classic positions from the CMaNGOS Classic DB (https://github.com/cmangos/classic-db, GPL-3.0), plus the ones you use in the game.
-Herb and ore spots: from GatherMate2 and GatherMate2_Data if you have them installed; Fieldkit itself bundles none.
+Animals, herbs, ore and what enemies drop: Classic places from the CMaNGOS Classic DB (GPL-3.0) in NexusDB, plus everything you find yourself. Herb and ore spots come from GatherMate2 and GatherMate2_Data instead if you have them installed.
 
 ## License
 

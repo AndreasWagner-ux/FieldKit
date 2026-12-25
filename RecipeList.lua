@@ -1428,8 +1428,8 @@ local function TitleButtons()
     train:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     train:SetScript("OnClick", function() if ns.Training then ns.Training.Toggle() end end)
     TitleTip(train, TX("Training", "Ausbildung"),
-        TX("The whole way of a profession up to a goal: what to make, what to learn where, and one shopping list. Tailoring for now. Also /fk training.",
-            "Der ganze Weg eines Berufs bis zu einem Ziel: was herstellen, was wo lernen, und eine Einkaufsliste. Vorerst Schneiderei. Auch /fk ausbildung."))
+        TX("The whole way of a profession up to a goal: what to make, what to learn where, and one shopping list. For every crafting profession, Cooking and First Aid. Also /fk training.",
+            "Der ganze Weg eines Berufs bis zu einem Ziel: was herstellen, was wo lernen, und eine Einkaufsliste. Für alle Handwerksberufe, Kochkunst und Erste Hilfe. Auch /fk ausbildung."))
     -- a lighter plate behind Fieldkit's buttons, so the icons stand out on the dark title bar
     local plate = CreateFrame("Frame", nil, PF, BackdropTemplateMixin and "BackdropTemplate" or nil)
     plate:SetFrameLevel(level - 1)

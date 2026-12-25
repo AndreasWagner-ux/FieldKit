@@ -1,9 +1,10 @@
 -- Fieldkit [Forever] - training (24 Dec 2026, Andreas)
 -- The way of a profession from the skill you have to a goal: what to make, how many, what to learn
--- from whom, and one shopping list for all of it. Starts with Tailoring.
+-- from whom, and one shopping list for all of it. Tailoring first, since 25 Dec 2026 also Alchemy and
+-- Blacksmithing (TRAIN below); the window shows one of them at a time.
 -- Only recipes from trainers and vendors (or known ones). What is made now is always a recipe the
 -- character knows; learning a better one is a step of its own, then the plan is made anew.
--- "Useful" (bags first, then good cloth gear, then what sells) or "Cheap" (fewest costs).
+-- "Useful" (what is worth having first, see TRAIN) or "Cheap" (fewest costs).
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -13,7 +14,7 @@ local TR = {}
 ns.Training = TR
 
 local W, H = 820, 624
-local KEY = "tailoring"
+local KEY = "tailoring" -- the profession shown right now
 local GOLD, GREY, GREEN, ORANGE, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffffb84d", "|cff7cc0ff"
 local DE = GetLocale() == "deDE"
 local function TX(en, de) return DE and de or en end
@@ -28,12 +29,183 @@ local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmNam
 local function ShortName(k) return (k:match("^(.-)%-") or k) end
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
+------------------------------------------------------------
+-- The professions with a training. tier(x): how useful a product is, 1 to 5; factor: what that is
+-- worth in "Useful" (small = preferred); free: things for later steps may be made for the points alone
+------------------------------------------------------------
+local KEYS = { "alchemy", "blacksmithing", "enchanting", "engineering", "leatherworking", "tailoring", "cooking", "firstaid" }
+-- buff food by class: what helps it first (Cooking)
+local FOOD = {
+    WARRIOR = "Strength Stamina Attack Armor", PALADIN = "Strength Stamina Attack Intellect Armor",
+    HUNTER = "Agility Stamina Attack", ROGUE = "Agility Stamina Attack Strength",
+    SHAMAN = "Strength Agility Stamina Attack Intellect Spell", DRUID = "Strength Agility Stamina Attack Intellect Spell",
+    MAGE = "Intellect Spell Stamina", PRIEST = "Intellect Spell Stamina", WARLOCK = "Intellect Spell Stamina",
+}
+-- never a way to train: camp objects (a point at most) and what is sold at Winter Veil only
+local function Camp(e) return e[23] == "Camping" or e[23] == "Winter Veil Treats" end
+-- Leatherworking patterns of its three specializations that vendors and trainers of others list too
+local SPECIAL = {}
+for _, id in ipairs({ 10619, 10621, 10630, 10632, 10647, 10650, 24655, 19050, 19077, 19061, 19062, 19067, 19068, 19080 }) do SPECIAL[id] = true end
+-- small leather sewn to bigger one: skinning and the auction house give it for far less
+local SEWN = { [2881] = true, [20648] = true, [20649] = true, [20650] = true, [22331] = true }
+-- no trainer: the book for Expert and the quest for Artisan, by side (names and places: NexusDB)
+local BOOK = {
+    firstaid = { Expert = { skill = 125, level = 0, item = 16084, A = 2805, H = 13476 },
+        Artisan = { skill = 225, level = 35, A = 12939, H = 12920 } },
+    cooking = { Expert = { skill = 125, level = 20, item = 16072, A = 3955, H = 12033 },
+        Artisan = { skill = 225, level = 35, A = 8125, H = 8125, bring = { 12207, 12, 7974, 10, 8932, 20 } } },
+}
+local TRAIN = {
+    tailoring = {
+        -- 1 bag, 2 good gear, 3 sells for more than it costs, 4 other gear, 5 shirts and the like
+        factor = { 0.4, 0.6, 0.7, 1.6, 2.5 },
+        label = { TX("bag", "Tasche"), TX("good gear", "gute Rüstung"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Bags first, then good cloth gear, then what sells for more than it costs. Shirts come last.",
+            "Zuerst Taschen, dann gute Stoffsachen, dann was mehr bringt, als es kostet. Hemden kommen zuletzt."),
+        tier = function(x)
+            if x.cat == "Bags" or x.cat == "Specialty Bags" or x.class == 1 then return 1
+            elseif x.q and x.q >= 2 and x.class == 4 and x.loc ~= "INVTYPE_BODY" then return 2
+            elseif x.sells then return 3
+            elseif x.cat == "Shirts" or x.cat == "Dressed for the Occasion" or x.loc == "INVTYPE_BODY" then return 5 end
+            return 4
+        end,
+    },
+    alchemy = {
+        free = true,
+        -- 1 mana potions, 2 elixirs and other potions, 3 sells, 4 the rest, 5 oils and dyes left over.
+        -- Plain healing potions belong to First Aid in Forever; the discolored ones hurt you afterwards.
+        factor = { 0.5, 0.7, 0.7, 1.6, 2.5 },
+        label = { TX("mana", "Mana"), TX("elixir, potion", "Elixier, Trank"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Mana potions first, then elixirs and other potions, then what sells for more than it costs. Healing potions belong to First Aid in Forever.",
+            "Zuerst Manatränke, dann Elixiere und andere Tränke, dann was mehr bringt, als es kostet. Heiltränke gehören in Forever zu Erste Hilfe."),
+        tier = function(x)
+            if x.cat == "Recovery Potions" and not x.name:find("Discolored") then return 1
+            elseif x.cat == "Elixirs" or x.cat == "Potions" then return 2
+            elseif x.sells then return 3
+            elseif x.cat == "Reagents" then return 5 end
+            return 4
+        end,
+        -- transmuting has to cool down for a day or longer, and a stone is made once: no way to train
+        leave = function(e) return e[23] == "Miscellaneous" or (e[23] or ""):find("Transmut") ~= nil end,
+    },
+    blacksmithing = {
+        free = true,
+        -- 1 good armor and weapons, 2 stones for weapons, 3 sells, 4 the rest, 5 grinding stones left over
+        factor = { 0.6, 0.7, 0.7, 1.6, 2.5 },
+        label = { TX("good gear", "gute Ausrüstung"), TX("for weapons", "für Waffen"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Good armor and weapons first, then stones for weapons, then what sells for more than it costs.",
+            "Zuerst gute Rüstung und Waffen, dann Steine für Waffen, dann was mehr bringt, als es kostet."),
+        tier = function(x)
+            if x.q and x.q >= 2 and (x.class == 4 or x.class == 2) then return 1
+            elseif x.cat == "Weapon Stones" then return 2
+            elseif x.sells then return 3
+            elseif x.cat == "Reagents" then return 5 end
+            return 4
+        end,
+    },
+    -- 25 Dec 2026 (Andreas): the other five. chain: whatever another recipe needs is made on the way.
+    leatherworking = {
+        free = true, chain = true,
+        -- 1 good armor and bags, 2 armor kits, 3 sells, 4 the rest, 5 cured hides left over
+        factor = { 0.6, 0.7, 0.7, 1.6, 2.5 },
+        label = { TX("good gear", "gute Ausrüstung"), TX("armor kit", "Rüstungsset"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Good leather and mail armor first, then armor kits, then what sells for more than it costs.",
+            "Zuerst gute Leder- und schwere Rüstung, dann Rüstungssets, dann was mehr bringt, als es kostet."),
+        tier = function(x)
+            if (x.q and x.q >= 2 and x.class == 4) or x.class == 1 or x.cat == "Bags" then return 1
+            elseif x.cat == "Armor Kits" then return 2
+            elseif x.sells then return 3
+            elseif x.cat == "Reagents" then return 5 end
+            return 4
+        end,
+        leave = function(e, id) return Camp(e) or SEWN[id] end,
+    },
+    engineering = {
+        free = true, chain = true, once = { 7430, 12590 },
+        -- 1 good gear, 2 bombs, ammunition, scopes and gadgets, 3 sells, 4 the rest, 5 parts left over
+        factor = { 0.6, 0.7, 0.7, 1.6, 2.5 },
+        label = { TX("good gear", "gute Ausrüstung"), TX("to use", "zum Benutzen"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Good gear first, then bombs, ammunition, scopes and gadgets, then what sells for more than it costs.",
+            "Zuerst gute Ausrüstung, dann Bomben, Munition, Zielfernrohre und Geräte, dann was mehr bringt, als es kostet."),
+        tier = function(x)
+            if x.q and x.q >= 2 and (x.class == 4 or x.class == 2) then return 1
+            elseif x.cat == "Explosives" or x.cat == "Ammunition" or x.cat == "Scopes" or x.cat == "Gadgets" or x.cat == "Devices" then return 2
+            elseif x.sells then return 3
+            elseif x.cat == "Parts" then return 5 end
+            return 4
+        end,
+        leave = Camp,
+    },
+    enchanting = {
+        free = true, chain = true, noItem = true,
+        once = { 7421, 7795, 13628, 13702 }, best = true, -- the rods: only the highest one is needed
+        -- 1 wands and oils, 3 sells, 4 enchants (they go on your own things), 5 dust left over
+        factor = { 0.6, 0.7, 0.7, 1, 2.5 },
+        label = { TX("wand, oil", "Zauberstab, Öl"), "", TX("sells well", "verkauft sich"), TX("enchant", "Verzauberung"), "" },
+        tip = TX("Wands and oils first, then the cheapest enchants. The same enchant can go on the same piece again and again.",
+            "Zuerst Zauberstäbe und Öle, dann die billigsten Verzauberungen. Dieselbe Verzauberung kann immer wieder auf dasselbe Teil."),
+        tier = function(x)
+            if x.cat == "Wands" or x.cat == "Wizard Oils" then return 1
+            elseif x.sells then return 3
+            elseif x.cat == "Reagents" then return 5 end
+            return 4
+        end,
+        leave = Camp,
+    },
+    firstaid = {
+        free = true,
+        -- 1 healing potions, 2 bandages, 3 sells, 4 the rest
+        factor = { 0.5, 0.6, 0.7, 1.4, 2.5 },
+        label = { TX("healing potion", "Heiltrank"), TX("bandage", "Verband"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Healing potions first, then bandages, then what sells for more than it costs.",
+            "Zuerst Heiltränke, dann Verbände, dann was mehr bringt, als es kostet."),
+        tier = function(x)
+            if x.cat == "Healing Potions" then return 1
+            elseif x.cat == "Bandages" then return 2
+            elseif x.sells then return 3 end
+            return 4
+        end,
+        leave = Camp,
+    },
+    cooking = {
+        free = true,
+        -- 1 buff food for your class, 2 other buff food, 3 sells, 4 the rest
+        factor = { 0.5, 0.8, 0.7, 1.6, 2.5 },
+        label = { TX("good for you", "gut für dich"), TX("buff food", "Essen mit Buff"), TX("sells well", "verkauft sich"), "", "" },
+        tip = TX("Food with a buff for your class first, then other buff food, then what sells for more than it costs.",
+            "Zuerst Essen mit einem Buff für deine Klasse, dann anderes Essen mit Buff, dann was mehr bringt, als es kostet."),
+        tier = function(x)
+            local stat = x.cat and x.cat:match("^(%a+).* Food$")
+            if stat then
+                local good = FOOD[select(2, UnitClass("player")) or ""] or ""
+                return good:find(stat, 1, true) and 1 or 2
+            end
+            return x.sells and 3 or 4
+        end,
+        leave = Camp,
+    },
+}
+function TR.Has(key) return TRAIN[key] ~= nil and ns.RecipeData.profs[key] ~= nil end
+
+-- what a character has set and done per profession: { goal, log, pins, on }. Version 0.6.15 kept
+-- Tailoring alone in fields of its own, they move over.
+local function Mine(c, key)
+    c.training = c.training or {}
+    if c.trainGoal or c.trainLog or c.trainPins or c.trainOn then
+        c.training.tailoring = c.training.tailoring or { goal = c.trainGoal, log = c.trainLog, pins = c.trainPins, on = c.trainOn }
+        c.trainGoal, c.trainLog, c.trainPins, c.trainOn = nil, nil, nil, nil
+    end
+    local t = c.training[key or KEY]
+    if not t then t = {}; c.training[key or KEY] = t end
+    return t
+end
+
 local function ProfName(key)
     local c = FK().Char()
     local pr = c and c.profs and c.profs[key]
     if pr and pr.name then return pr.name end
     local p = D.PROFS[key]
-    return p and p.spell and FK().SpellName(p.spell) or (key == "tailoring" and TX("Tailoring", "Schneiderei")) or key
+    return p and p.spell and FK().SpellName(p.spell) or (p and p.names and TX(p.names[1], p.names[2])) or key
 end
 local function RecipeName(o) return FK().SpellName(o.id) or o.e[1] end
 local function ItemName(id)
@@ -57,7 +229,24 @@ end
 ------------------------------------------------------------
 local CLOTH = { [2589] = true, [2592] = true, [4306] = true, [4338] = true, [14047] = true, [14256] = true }
 -- Mooncloth: once every few days, no way to train. Winter clothes: their vendors come only at Winter Veil
+-- (what a whole profession leaves out: TRAIN.leave)
 local LEAVE = { [18560] = true, [44950] = true, [44958] = true }
+
+-- bars and the like: what Mining makes (they come first in the shopping list, as cloth does)
+local LEATHER, DISENCHANT = {}, {}
+for _, id in ipairs({ 2934, 2318, 2319, 4234, 4304, 8170, 783, 4232, 4235, 8169, 8171 }) do LEATHER[id] = true end
+for _, id in ipairs({ 10940, 11083, 11137, 11176, 16204, 10938, 10939, 10998, 11082, 11134, 11135, 11174, 11175, 16202, 16203,
+    10978, 11084, 11138, 11139, 11177, 11178, 14343, 14344 }) do DISENCHANT[id] = true end
+local smelted
+local function Smelted(id)
+    if not smelted then
+        smelted = {}
+        for _, e in pairs(ns.RecipeData.profs.mining or {}) do if e[2] and e[2] > 0 then smelted[e[2]] = true end end
+    end
+    return smelted[id]
+end
+
+local function Main(id) return CLOTH[id] or LEATHER[id] or DISENCHANT[id] or Smelted(id) end
 
 -- one piece: vendor or auction price, else a guess from what a vendor pays; true = guessed
 local function Price(id)
@@ -80,15 +269,31 @@ local function Options(key)
     local c = FK().Char()
     local has = c and c.profs and c.profs[key]
     local out, byItem = {}, {}
+    local T = TRAIN[key]
+    local leave, second = T.leave, D.PROFS[key].secondary
+    -- 25 Dec 2026: trainers of a specialization (gnomes, weaponsmiths, dragonscale ...) teach a handful of
+    -- recipes and only to their own people; the ordinary ones of a main profession teach many more
+    local size = {}
+    for _, t in pairs(teach) do
+        for _, n in ipairs(fac == "H" and t[8] or t[7]) do size[math.abs(n)] = (size[math.abs(n)] or 0) + 1 end
+    end
+    local function Closed(id, skill)
+        if SPECIAL[id] then return true end
+        if second or key == "alchemy" or not teach[id] or skill < 200 then return false end
+        for _, n in ipairs(fac == "H" and teach[id][8] or teach[id][7]) do if size[math.abs(n)] >= 20 then return false end end
+        return true
+    end
     for id, e in pairs(all) do
         local o
         local y, g = e[6], e[8]
-        if y and g and e[2] and e[2] > 0 and e[11] and not LEAVE[id] then
+        if y and g and e[2] and (e[2] > 0 or T.noItem) and e[11] and not LEAVE[id] and not (leave and leave(e, id)) then
             local ways = e[14] or ""
             if has and FK().Known(key, id) then
                 o = { known = true, learn = 1, cost = 0 }
             elseif ways == "A" then
                 o = { known = true, learn = e[9] or 1, cost = 0 }
+            elseif Closed(id, e[9] or 1) then
+                o = nil
             elseif teach[id] then
                 o = { how = "T", learn = FK().SeenSkill(id) or teach[id][2] or e[9] or 1, cost = teach[id][3] or 0 }
             elseif ways:find("V", 1, true) and e[15] and not e[20] and not e[24]
@@ -107,41 +312,50 @@ local function Options(key)
             end
         end
         if o then
-            o.id, o.e, o.pid, o.y, o.g, o.mats = id, e, e[2], y, g, {}
+            o.id, o.e, o.pid, o.y, o.g, o.mats, o.out = id, e, e[2] > 0 and e[2] or nil, y, g, {}, math.max(1, e[3] or 1)
             for i = 1, #e[11], 2 do o.mats[#o.mats + 1] = { id = e[11][i], n = e[11][i + 1] } end
             out[#out + 1] = o
-            if e[23] == "Reagents" then byItem[o.pid] = o; o.inter = true end
+            if e[23] == "Reagents" and not T.chain and o.pid then byItem[o.pid] = o; o.inter = true end
         end
+    end
+    if T.chain then
+        local made, used = {}, {}
+        for _, o in ipairs(out) do
+            for _, m in ipairs(o.mats) do used[m.id] = true end
+            local b = o.pid and made[o.pid]
+            if o.pid and (not b or o.learn < b.learn or (o.learn == b.learn and o.id < b.id)) then made[o.pid] = o end
+        end
+        for item, o in pairs(made) do if used[item] then byItem[item] = o; o.inter = true end end
+    end
+    for i, id in ipairs(T.once or {}) do
+        for _, o in ipairs(out) do if o.id == id then o.once = i end end
     end
     table.sort(out, function(a, b) return a.id < b.id end)
     return out, byItem
 end
 
--- 1 bag, 2 good gear, 3 sells for more than it costs, 4 other gear, 5 shirts and the like
-local FACTOR = { 0.4, 0.6, 0.7, 1.6, 2.5 }
-local function Rate(o, byItem, useful)
+local function Rate(o, byItem, useful, T)
     if o.raw then return end
     local raw = 0
+    o.raw, o.depth = 1, 0 -- (for now, should two recipes need each other)
     for _, m in ipairs(o.mats) do
         local i = byItem[m.id]
         if i and i ~= o then
-            Rate(i, byItem, useful)
-            raw = raw + i.raw * m.n
-            if i.learn > (o.after or 0) then o.after = i.learn end -- its cloth must be there first
+            Rate(i, byItem, useful, T)
+            raw = raw + i.raw * m.n / i.out
+            o.after = math.max(o.after or 0, i.learn, i.after or 0) -- its cloth must be there first
+            o.depth = math.max(o.depth, (i.depth or 0) + 1)
         else
             raw = raw + Price(m.id) * m.n
         end
     end
     o.raw = math.max(1, raw)
     local cat = o.e[23]
-    local _, _, q, _, _, _, _, _, loc, _, _, class = GII(o.pid)
-    local sale = FK().AuctionPrice and FK().AuctionPrice(o.pid)
-    if cat == "Bags" or cat == "Specialty Bags" or class == 1 then o.tier = 1
-    elseif q and q >= 2 and class == 4 and loc ~= "INVTYPE_BODY" then o.tier = 2
-    elseif sale and sale * 0.95 > o.raw then o.tier = 3
-    elseif cat == "Shirts" or cat == "Dressed for the Occasion" or loc == "INVTYPE_BODY" then o.tier = 5
-    else o.tier = 4 end
-    o.eff = o.raw * (useful and FACTOR[o.tier] or 1)
+    local _, q, loc, class
+    if o.pid then _, _, q, _, _, _, _, _, loc, _, _, class = GII(o.pid) end
+    local sale = o.pid and FK().AuctionPrice and FK().AuctionPrice(o.pid)
+    o.tier = T.tier({ name = o.e[1], cat = cat, q = q, class = class, loc = loc, sells = sale and sale * 0.95 * o.out > o.raw })
+    o.eff = o.raw * (useful and T.factor[o.tier] or 1)
     -- trainers are the plain way (Andreas); a vendor somewhere in the world must be worth it
     o.trip = o.how == "V" and (o.few and 10000 or 3000) or 0
     if o.how == "V" then o.eff = o.eff * 1.4 end
@@ -157,16 +371,18 @@ end
 -- The best recipe for every skill point (backwards from the goal, so that a recipe is only worth
 -- learning when it is used long enough)
 ------------------------------------------------------------
-local function Policy(opts, from, goal)
+local function Policy(opts, from, goal, free)
     local pick = {}               -- pick[skill] = { best = o, stay = { [o] = true } }
     local nextBest, nextOf = 0, {} -- cost from the next skill point to the goal
     for s = goal - 1, from, -1 do
         local best, bestO, of, stay = nil, nil, {}, {}
         for _, o in ipairs(opts) do
-            if not o.inter and s >= o.learn and s >= (o.after or 0) then
+            if (free or not o.inter) and not o.once and s >= o.learn and s >= (o.after or 0) then
                 local ch = Chance(o, s)
                 if ch > 0 then
-                    local craft = o.eff / ch + math.min(nextOf[o] or math.huge, nextBest)
+                    -- 60 pieces for the last few points of a recipe: cheap, but nobody wants to stand there for it
+                    local dull = free and ch < 0.3 and 0.3 / ch or 1
+                    local craft = o.eff * dull / ch + math.min(nextOf[o] or math.huge, nextBest)
                     of[o] = craft
                     -- a change costs a way and is one more thing to do
                     local start = craft + (o.known and 0 or o.cost + o.trip) + o.eff * 3
@@ -186,12 +402,12 @@ local function Policy(opts, from, goal)
 end
 
 ------------------------------------------------------------
--- Walk the way once. bolts = how many of each intermediate item to make (they come first, because
+-- Walk the way once. bolts = how often to make each intermediate item (bolts of cloth, grinding stones, oils) (they come first, because
 -- they give skill points and are needed later anyway)
 ------------------------------------------------------------
 local function Walk(p, bolts)
     local steps, s, cap = {}, p.rank, p.cap
-    local know, rem, later = {}, {}, {}
+    local know, rem, later, tool = {}, {}, {}, {}
     for o, n in pairs(bolts) do rem[o] = n end
     local cur
     local function Add(st) steps[#steps + 1] = st return st end
@@ -245,7 +461,25 @@ local function Walk(p, bolts)
                 else bolt = o break end
             end
         end
-        if bolt then
+        -- a tool of the trade, once, as soon as it can be made (of the rods only the highest one)
+        local one
+        if not bolt then
+            for i = #p.once, 1, -1 do
+                local o = p.once[i]
+                if not tool[o] and Skill() >= math.max(o.learn, o.after or 0) then
+                    tool[o] = true
+                    if p.have(o.pid) <= 0 then one = o end
+                    if p.best then for j = 1, i do tool[p.once[j]] = true end end
+                    if one or p.best then break end
+                end
+            end
+        end
+        if one then
+            Learn(one)
+            local st = Add({ kind = "make", o = one, from = Skill(), n = 1, waste = 0, tool = true })
+            s = math.min(p.goal, s + (Skill() < cap and Chance(one, Skill()) or 0))
+            st.to = Skill()
+        elseif bolt then
             Learn(bolt)
             local st = Make(bolt, true)
             while rem[bolt] > 1e-6 and not later[bolt] and s < p.goal - 1e-6 do
@@ -279,11 +513,15 @@ local function Walk(p, bolts)
         end
     end
     -- what was put off comes right before the step that needs it
-    for o in pairs(later) do
+    -- (what is made of other parts first, so that those find it there)
+    local put = {}
+    for o in pairs(later) do put[#put + 1] = o end
+    table.sort(put, function(a, b) if a.depth ~= b.depth then return a.depth > b.depth end return a.id < b.id end)
+    for _, o in ipairs(put) do
         local stock, i = p.have(o.pid), 1
         while i <= #steps do
             local st = steps[i]
-            if st.kind == "make" and st.o == o then stock = stock + math.ceil(st.n - 1e-4)
+            if st.kind == "make" and st.o == o then stock = stock + math.ceil(st.n - 1e-4) * o.out
             elseif st.kind == "make" then
                 for _, m in ipairs(st.o.mats) do
                     if m.id == o.pid then
@@ -291,12 +529,13 @@ local function Walk(p, bolts)
                         local can = math.floor(stock / m.n)
                         if n > stock and can > 0 then
                             -- first the pieces there is cloth for, the rest after the next batch
+                            -- (with parts of parts the numbers are exact: every piece counts)
                             local all, sk = math.ceil(st.n - 1e-4), st.from
                             for _ = 1, can do sk = sk + Chance(st.o, math.floor(sk + 1e-6)) end
                             local mid = math.max(st.from, math.min(st.to, math.floor(sk + 1e-6)))
                             -- enough on average already: no extra batch for a last piece or two
-                            if mid < st.to then
-                                table.insert(steps, i + 1, { kind = "make", o = st.o, from = mid, to = st.to, n = all - can, waste = 0 })
+                            if mid < st.to or (p.exact and all > can) then
+                                table.insert(steps, i + 1, { kind = "make", o = st.o, from = mid, to = st.to, n = all - can, waste = 0, batch = st.batch })
                             end
                             st.n, st.to = can, mid
                             stock = stock - can * m.n
@@ -306,8 +545,9 @@ local function Walk(p, bolts)
                                 table.insert(steps, i, { kind = "learn", from = st.from, o = o, cost = o.cost })
                                 i = i + 1
                             end
-                            table.insert(steps, i, { kind = "make", o = o, from = st.from, to = st.from, n = n - stock, waste = n - stock, batch = true })
-                            stock, i = 0, i + 1
+                            local make = math.ceil((n - stock) / o.out)
+                            table.insert(steps, i, { kind = "make", o = o, from = st.from, to = st.from, n = make, waste = make, batch = true })
+                            stock, i = stock + make * o.out - n, i + 1
                         else
                             stock = stock - n
                         end
@@ -328,16 +568,50 @@ local function Walk(p, bolts)
     return steps, need
 end
 
+-- Is an intermediate item there whenever a step needs it? How many are missing at the worst moment, and
+-- how many come from steps made for their skill points alone (not from the batches for later).
+local function Shortage(p, steps, o)
+    local stock, worst, free = p.have(o.pid), 0, 0
+    for _, st in ipairs(steps) do
+        if st.kind == "make" then
+            for _, m in ipairs(st.o.mats) do if m.id == o.pid then stock = stock - m.n * st.n end end
+            worst = math.min(worst, stock)
+            if st.o == o then
+                stock = stock + st.n * o.out
+                if not st.batch then free = free + st.n * o.out end
+            end
+        end
+    end
+    return -worst, free
+end
+
 -- p = { key, has, rank, cap, level, goal, useful, have = function(item) }
 function TR.Plan(p)
     local opts, byItem = Options(p.key)
+    local T = TRAIN[p.key]
     p.ranks = ns.DB.ProfessionRanks(p.key)
+    -- the data says level 5 for beginners, but Andreas' Gildenmagd learned Tailoring at level 1
+    if p.ranks[1] then p.ranks[1].level = 0 end
     p.rank = p.has and math.max(1, p.rank) or 1
-    p.inter = {}
-    for _, o in ipairs(opts) do Rate(o, byItem, p.useful) end
-    for _, o in ipairs(opts) do if o.inter then p.inter[#p.inter + 1] = o end end
-    table.sort(p.inter, function(a, b) if a.learn ~= b.learn then return a.learn < b.learn end return a.id < b.id end)
-    p.pick = Policy(opts, p.rank, p.goal)
+    -- no trainer for the higher ranks: a book, a quest
+    for _, k in ipairs(p.ranks) do
+        local b = BOOK[p.key] and BOOK[p.key][k.name]
+        if b then
+            k.special, k.skill, k.level, k.cost = b, b.skill, b.level, 0
+            local stock = b.item and ns.VendorData.stock[b[FK().Faction()]]
+            for i = 1, #(stock or {}), 4 do if stock[i] == b.item then k.cost = stock[i + 1] end end
+        end
+    end
+    p.inter, p.once, p.best, p.exact = {}, {}, T.best, T.chain
+    for _, o in ipairs(opts) do Rate(o, byItem, p.useful, T) end
+    for _, o in ipairs(opts) do if o.inter then p.inter[#p.inter + 1] = o end; if o.once then p.once[#p.once + 1] = o end end
+    table.sort(p.once, function(a, b) return a.once < b.once end)
+    table.sort(p.inter, function(a, b)
+        if a.learn ~= b.learn then return a.learn < b.learn end
+        if a.depth ~= b.depth then return a.depth < b.depth end
+        return a.id < b.id
+    end)
+    p.pick = Policy(opts, p.rank, p.goal, T.free)
     local bolts, steps, need = {}, nil, nil
     for _, o in ipairs(p.inter) do bolts[o] = 0 end
     for round = 1, 40 do
@@ -345,6 +619,11 @@ function TR.Plan(p)
         local ok = true
         for _, o in ipairs(p.inter) do
             local want = math.max(0, (need[o.pid] or 0) - p.have(o.pid))
+            if T.free then
+                local short, free = Shortage(p, steps, o)
+                want = math.ceil(math.max(0, want - free) / o.out)
+                if short > 0 then want = math.max(want, bolts[o] + math.ceil(short / o.out)) end
+            end
             -- fewer bolts mean more pieces and more pieces need more bolts: meet in the middle
             if want > bolts[o] then
                 ok = false
@@ -363,7 +642,7 @@ function TR.Plan(p)
     end
     local learnCost = 0
     for _, st in ipairs(steps) do learnCost = learnCost + (st.cost or 0) end
-    return steps, list, learnCost
+    return steps, list, learnCost, byItem
 end
 
 ------------------------------------------------------------
@@ -373,8 +652,10 @@ local matIds
 local function MatIds()
     if matIds then return matIds end
     local set = {}
-    for _, e in pairs(ns.RecipeData.profs[KEY] or {}) do
-        for i = 1, #(e[11] or {}), 2 do set[e[11][i]] = true end
+    for _, key in ipairs(KEYS) do
+        for _, e in pairs(ns.RecipeData.profs[key] or {}) do
+            for i = 1, #(e[11] or {}), 2 do set[e[11][i]] = true end
+        end
     end
     matIds = set
     return set
@@ -410,20 +691,23 @@ TR.Stock = Stock
 ------------------------------------------------------------
 -- What is done already: skill points and the recipe that brought them
 ------------------------------------------------------------
-local lastCast, lastRank
+local lastCast, lastRank = {}, {} -- per profession
 local function LogSkill()
     local c = FK() and FK().Char()
-    local pr = c and c.profs and c.profs[KEY]
-    local rank = pr and pr.rank
-    if rank and lastRank and rank > lastRank and lastCast then
-        c.trainLog = c.trainLog or {}
-        local log = c.trainLog
-        local l = log[#log]
-        if l and l.id == lastCast and l.to == lastRank then l.to = rank
-        else log[#log + 1] = { id = lastCast, from = lastRank, to = rank } end
-        while #log > 10 do table.remove(log, 1) end
+    for _, key in ipairs(KEYS) do
+        local pr = c and c.profs and c.profs[key]
+        local rank, was, cast = pr and pr.rank, lastRank[key], lastCast[key]
+        if rank and was and rank > was and cast then
+            local t = Mine(c, key)
+            t.log = t.log or {}
+            local log = t.log
+            local l = log[#log]
+            if l and l.id == cast and l.to == was then l.to = rank
+            else log[#log + 1] = { id = cast, from = was, to = rank } end
+            while #log > 10 do table.remove(log, 1) end
+        end
+        lastRank[key] = rank
     end
-    lastRank = rank
 end
 
 ------------------------------------------------------------
@@ -431,6 +715,16 @@ end
 ------------------------------------------------------------
 local function RankWay(r)
     local TD, fac = ns.TrainerData, FK().Faction()
+    if r.special then
+        local id = r.special[fac]
+        local v = ns.VendorData.npcs[id]
+        local map, x, y, name
+        if v then name, map, x, y = v[1], v[2], v[3], v[4]
+        elseif TD.trainers[id] then name, map, x, y = unpack(TD.trainers[id], 1, 4) end
+        if not map then return nil end
+        name = ns.VendorData.names[id] or name
+        return { map = map, x = x, y = y, name = name, icon = FK().ProfIcon(KEY) }, name, FK().ZoneName(map)
+    end
     local ids = {}
     local c = FK().Char()
     for _, id in ipairs(ns.RankTrainers[KEY] and ns.RankTrainers[KEY][r.name] or {}) do
@@ -533,7 +827,7 @@ local function Tip(b, head, text)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(head, 1, 1, 1)
-        GameTooltip:AddLine(text, 1, 0.82, 0, true)
+        GameTooltip:AddLine(type(text) == "function" and text() or text, 1, 0.82, 0, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", GameTooltip_Hide)
@@ -570,7 +864,7 @@ for i, g in ipairs({ 75, 150, 225, 300 }) do
     b.goal = g
     b:SetScript("OnClick", function()
         local c = FK().Char()
-        if c then c.trainGoal = g end
+        if c then Mine(c).goal = g end
         offS, offM = 0, 0
         Refresh()
     end)
@@ -578,8 +872,7 @@ for i, g in ipairs({ 75, 150, 225, 300 }) do
 end
 local modes = {}
 for i, m in ipairs({
-    { "useful", TX("Useful", "Nützlich"), TX("Bags first, then good cloth gear, then what sells for more than it costs. Shirts come last.",
-        "Zuerst Taschen, dann gute Stoffsachen, dann was mehr bringt, als es kostet. Hemden kommen zuletzt.") },
+    { "useful", TX("Useful", "Nützlich"), function() return TRAIN[KEY].tip end },
     { "cheap", TX("Cheap", "Billig"), TX("As little money for materials as possible, whatever comes out of it.",
         "Möglichst wenig Geld für Materialien, egal, was dabei herauskommt.") } }) do
     local b = Flat(f)
@@ -598,11 +891,42 @@ for i, m in ipairs({
     modes[i] = b
 end
 
+-- which profession: one icon each at the top left (25 Dec 2026, Andreas: Alchemy and Blacksmithing too).
+-- As in the workbench, a click also switches Blizzard's profession window if you have the profession.
+local picks = {}
+for i, key in ipairs(KEYS) do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(24, 24)
+    b:SetPoint("TOPLEFT", 22 + (i - 1) * 30, -13)
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetPoint("TOPLEFT", -2, 2); b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    b.edge:SetColorTexture(1, 0.82, 0, 1)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b.key = key
+    b:SetScript("OnClick", function() TR.Open(key) end)
+    b:SetScript("OnEnter", function(self)
+        local c = FK().Char()
+        local pr = c and c.profs and c.profs[key]
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ProfName(key), 1, 1, 1)
+        GameTooltip:AddLine(pr and ((pr.rank or 0) .. " / " .. (pr.max or 0))
+            or TX("Not learned. The training begins at the trainer.", "Noch nicht gelernt. Die Ausbildung beginnt beim Lehrer."), 1, 0.82, 0, true)
+        GameTooltip:Show()
+        if pr and key ~= KEY and ns.ProfSwitch then ns.ProfSwitch.Cover(self, f, key, TR.Open, ProfName(key)) end
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    picks[i] = b
+end
+
 ------------------------------------------------------------
 -- open a recipe, set the arrow
 ------------------------------------------------------------
 local function BusyProfs()
     local c, t = FK().Char(), {}
+    if D.PROFS[KEY].secondary then return t end -- everybody can have all of these
     for _, key in ipairs(D.ORDER) do
         local pr = c.profs and c.profs[key]
         if pr and key ~= KEY and D.PROFS[key] and not D.PROFS[key].secondary then t[#t + 1] = (pr.name or key) .. " " .. (pr.rank or 0) end
@@ -660,12 +984,12 @@ local RANK_DE = { Apprentice = "Lehrling", Journeyman = "Geselle", Expert = "Exp
 local function RankName(r)
     return (ns.L and ns.L.RANKS and ns.L.RANKS[r.name]) or (DE and RANK_DE[r.name]) or r.name
 end
-local TIER = { TX("bag", "Tasche"), TX("good gear", "gute Rüstung"), TX("sells well", "verkauft sich"), "", "" }
 
 -- who of my characters would be better off with it
 local function BetterFor(o)
     local UP = ns.Upgrades
     if not (UP and UP.Gain and ns.GearCanUse) then return nil end
+    if not o.pid then return nil end
     local link, names = "item:" .. o.pid, {}
     for ck, c in pairs(Chars()) do
         local cls, lvl = c.info and c.info.class, c.info and c.info.level or 1
@@ -684,7 +1008,10 @@ local function RowTip(self)
     if not st then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if st.o then
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(st.o.pid) else GameTooltip:SetText(RecipeName(st.o), 1, 1, 1) end
+        local id = st.o.pid
+        if not (pcall(function() if id then GameTooltip:SetItemByID(id) else GameTooltip:SetSpellByID(st.o.id) end end)) then
+            GameTooltip:SetText(RecipeName(st.o), 1, 1, 1)
+        end
         GameTooltip:AddLine(" ")
         if st.kind == "make" then
             for _, m in ipairs(st.o.mats) do
@@ -709,7 +1036,15 @@ local function RowTip(self)
             GameTooltip:AddLine(TX("A character can have two main professions. You have to unlearn one of them first, its skill and recipes are lost.",
                 "Ein Charakter kann zwei Hauptberufe haben. Einen davon musst du erst verlernen, sein Skill und seine Rezepte sind dann weg."), 1, 0.6, 0.35, true)
         end
-        if st.kind == "rank" or (st.kind == "prof" and #BusyProfs() < 2) then
+        local bring = st.rank and st.rank.special and st.rank.special.bring
+        if st.kind == "rank" and bring then
+            local t = {}
+            for i = 1, #bring, 2 do t[#t + 1] = bring[i + 1] .. " " .. ItemName(bring[i]) end
+            GameTooltip:AddLine(TX("The quest wants: ", "Die Quest verlangt: ") .. table.concat(t, ", "), 1, 1, 1, true)
+        end
+        if st.kind == "rank" and st.rank.special then
+            GameTooltip:AddLine(TX("Click: arrow there.", "Klick: Richtungspfeil dorthin."), 0.5, 0.75, 1)
+        elseif st.kind == "rank" or (st.kind == "prof" and #BusyProfs() < 2) then
             GameTooltip:AddLine(TX("Click: arrow to the trainer.", "Klick: Richtungspfeil zum Lehrer."), 0.5, 0.75, 1)
         end
     end
@@ -768,8 +1103,8 @@ local function FillRow(r, st, first)
         range = st.to > st.from and (st.from .. TX(" to ", " bis ") .. st.to) or TX("at ", "bei ") .. st.from
         what = st.n .. " x " .. RecipeName(st.o)
         sub = Matline(st)
-        side = st.batch and TX("for later steps", "für später") or TIER[st.o.tier] or ""
-        icon = ItemIcon(st.o.pid)
+        side = st.batch and TX("for later steps", "für später") or st.tool and TX("tool", "Werkzeug") or TRAIN[KEY].label[st.o.tier] or ""
+        icon = st.o.pid and ItemIcon(st.o.pid) or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(st.o.id)) or FK().ProfIcon(KEY)
     elseif st.kind == "learn" then
         range = TX("at ", "bei ") .. st.from
         what = TX("Learn: ", "Lernen: ") .. RecipeName(st.o)
@@ -782,9 +1117,11 @@ local function FillRow(r, st, first)
         range = TX("at ", "bei ") .. st.from
         what = TX("Learn: ", "Lernen: ") .. RankName(st.rank) .. TX(" (up to ", " (bis ") .. st.rank.max .. ")"
         local _, name, zone = StepWay(st)
-        sub = TX("Trainer: ", "Lehrer: ") .. (name and (name .. ", " .. (zone or "?")) or "?")
-        side = FK().Money(st.cost)
-        icon = FK().ProfIcon(KEY)
+        local sp = st.rank.special
+        sub = (sp and (sp.item and TX("Book from: ", "Buch bei: ") or TX("Quest from: ", "Quest bei: ")) or TX("Trainer: ", "Lehrer: "))
+            .. (name and (name .. ", " .. (zone or "?")) or TX("not known", "nicht bekannt"))
+        side = sp and not sp.item and "Quest" or FK().Money(st.cost)
+        icon = sp and sp.item and ItemIcon(sp.item) or FK().ProfIcon(KEY)
         c1, c2, c3, bg = 0.49, 0.75, 1, { 0.07, 0.1, 0.13 }
     elseif st.kind == "prof" then
         range = TX("Start", "Anfang")
@@ -864,7 +1201,11 @@ for i = 1, MROWS do
     r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
     r.sub = Text(r)
     r.sub:SetPoint("BOTTOMLEFT", 31, 3)
-    r.sub:SetPoint("RIGHT", 0, 0)
+    r.sub:SetPoint("RIGHT", -18, 0)
+    r.way = r:CreateTexture(nil, "ARTWORK") -- where a click leads (25 Dec 2026)
+    r.way:SetSize(13, 13)
+    r.way:SetPoint("BOTTOMRIGHT", 0, 2)
+    r.way:Hide()
     r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     r:SetScript("OnEnter", function(self)
         local m = self.m
@@ -876,11 +1217,15 @@ for i = 1, MROWS do
         GameTooltip:AddDoubleLine(TX("Your bags", "Deine Taschen"), m.bags, 0.8, 0.8, 0.8, 1, 1, 1)
         if m.bank > 0 then GameTooltip:AddDoubleLine(TX("Your bank", "Deine Bank"), m.bank, 0.8, 0.8, 0.8, 1, 1, 1) end
         for _, o in ipairs(m.others) do GameTooltip:AddDoubleLine(o[1], o[2], 0.49, 0.75, 1, 1, 1, 1) end
+        if ns.Hunt and self.goes then GameTooltip:AddLine(ns.Hunt.WayText(self.goes), 0.5, 0.75, 1, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", function(self)
-        if self.m and ns.AHOpen and ns.AHOpen() and ns.AHSearch then ns.AHSearch(self.m.id) end
+        if not self.m then return end
+        -- what a vendor sells leads to the vendor, also with the auction house open
+        if self.goes ~= "vendor" and ns.AHOpen and ns.AHOpen() and ns.AHSearch then ns.AHSearch(self.m.id)
+        elseif ns.Hunt then ns.Hunt.Click(self.m.id, self.m.vendor and "vendor" or nil) end
     end)
     mrows[i] = r
 end
@@ -907,6 +1252,10 @@ local function FillMats()
         if m then
             r.icon:SetTexture(ItemIcon(m.id))
             r.name:SetText(ItemName(m.id))
+            if ns.Hunt then
+                r.goes = ns.Hunt.Way(m.id, m.vendor and "vendor" or nil)
+                ns.Hunt.WayIcon(r.way, r.goes)
+            end
             local own = m.bags + m.bank
             r.count:SetText((own >= m.need and GREEN or m.sum >= m.need and BLUE or ORANGE) .. m.sum .. " / " .. m.need .. "|r")
             local t = {}
@@ -915,8 +1264,12 @@ local function FillMats()
                 if m.bank > 0 then t[#t + 1] = TX("bank ", "Bank ") .. m.bank end
                 for _, o in ipairs(m.others) do t[#t + 1] = BLUE .. o[1] .. " " .. o[2] .. "|r" end
             end
-            r.sub:SetText(#t > 0 and table.concat(t, ", ") or m.vendor and TX("Vendor", "Händler")
-                or CLOTH[m.id] and TX("Loot, auction house", "Beute, Auktionshaus") or TX("Gather, auction house", "Sammeln, Auktionshaus"))
+            r.sub:SetText(#t > 0 and table.concat(t, ", ") or m.vendor and not DISENCHANT[m.id] and TX("Vendor", "Händler")
+                or CLOTH[m.id] and TX("Loot, auction house", "Beute, Auktionshaus")
+                or Smelted(m.id) and TX("Smelt, auction house", "Verhütten, Auktionshaus")
+                or LEATHER[m.id] and TX("Skin, auction house", "Kürschnern, Auktionshaus")
+                or DISENCHANT[m.id] and TX("Disenchant, auction house", "Entzaubern, Auktionshaus")
+                or KEY == "cooking" and TX("Loot, fishing, auction house", "Beute, Angeln, Auktionshaus") or TX("Gather, auction house", "Sammeln, Auktionshaus"))
             r.sub:SetTextColor(0.73, 0.68, 0.58)
         end
     end
@@ -938,21 +1291,21 @@ local function FillMats()
 end
 
 ------------------------------------------------------------
--- the gathering list: what comes out at the end (its cloth is worked out there)
+-- the gathering list: what comes out at the end (cloth, grinding stones and so on are worked out there)
 ------------------------------------------------------------
 local function FindKnown(o)
     for _, r in ipairs(FK().KnownList(KEY)) do if r.recipeID == o.id then return r end end
     return { recipeID = o.id, name = RecipeName(o) }
 end
 local function Pins()
-    local c = FK().Char()
-    c.trainPins = c.trainPins or {}
-    return c.trainPins
+    local t = Mine(FK().Char())
+    t.pins = t.pins or {}
+    return t.pins
 end
 local function Finals()
     local t = {}
     for _, st in ipairs(steps) do
-        if st.kind == "make" and not st.o.inter then
+        if st.kind == "make" and not st.batch then
             t[st.o.id] = t[st.o.id] or { o = st.o, n = 0 }
             t[st.o.id].n = t[st.o.id].n + st.n
         end
@@ -1052,7 +1405,7 @@ local function Compute(c)
     local pr = c.profs[KEY]
     local rank, cap = pr and pr.rank or 0, pr and pr.max or 0
     -- goal: chosen, else the end of the rank; reached ones go on by themselves
-    goal = c.trainGoal or 0
+    goal = Mine(c).goal or 0
     if goal <= rank then
         goal = 300
         for _, g in ipairs({ 225, 150, 75 }) do if g > rank then goal = g end end
@@ -1073,7 +1426,8 @@ local function Compute(c)
         mats[#mats + 1] = m
     end
     table.sort(mats, function(a, b)
-        local ca, cb = CLOTH[a.id] and 1 or a.vendor and 3 or 2, CLOTH[b.id] and 1 or b.vendor and 3 or 2
+        local ca = Main(a.id) and 1 or a.vendor and 3 or 2
+        local cb = Main(b.id) and 1 or b.vendor and 3 or 2
         if ca ~= cb then return ca < cb end
         if a.need ~= b.need then return a.need > b.need end
         return a.id < b.id
@@ -1087,17 +1441,24 @@ Refresh = function()
     local pr = c.profs[KEY]
     local rank, cap = pr and pr.rank or 0, pr and pr.max or 0
     Compute(c)
-    c.trainOn = true -- used here: vendors offer to sell what is missing
+    Mine(c).on = true -- used here: vendors offer to sell what is missing
     local useful = S().trMode ~= "cheap"
     for _, b in ipairs(goals) do Chosen(b, b.goal == goal); b:SetAlpha(b.goal <= rank and 0.4 or 1); b:EnableMouse(b.goal > rank) end
     for _, b in ipairs(modes) do Chosen(b, (b.mode == "useful") == useful) end
-    pIcon:SetTexture(FK().ProfIcon(KEY) or "Interface\\Icons\\Trade_Tailoring")
+    for _, b in ipairs(picks) do
+        local has, on = c.profs[b.key] ~= nil, b.key == KEY
+        b.icon:SetTexture(FK().ProfIcon(b.key) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        b.icon:SetDesaturated(not has and not on)
+        b.icon:SetAlpha(on and 1 or has and 0.8 or 0.45)
+        b.edge:SetShown(on)
+    end
+    pIcon:SetTexture(FK().ProfIcon(KEY) or "Interface\\Icons\\INV_Misc_QuestionMark")
     pName:SetText(ProfName(KEY))
     pRank:SetText(pr and (rank .. " / " .. cap) or GREY .. TX("not learned", "noch nicht gelernt") .. "|r")
     bar:SetWidth(math.max(1, 312 * math.min(1, rank / goal)))
 
     -- the last two things that are done, grey on top
-    local show, log = {}, pr and c.trainLog or {}
+    local show, log = {}, pr and Mine(c).log or {}
     for i = math.max(1, #log - 1), #log do
         if log[i] and log[i].to <= rank then show[#show + 1] = { kind = "done", id = log[i].id, from = log[i].from, to = log[i].to } end
     end
@@ -1115,6 +1476,31 @@ Refresh = function()
     FillNext(rank)
 end
 TR.Refresh = function() Refresh() end
+-- 25 Dec 2026, for "Where do I find it?" (Hunt.lua): what the way to the goal still misses, { [item] = number }
+local missing = {}
+function TR.Missing(key)
+    local c = FK().Char()
+    local pr = c and c.profs and c.profs[key]
+    if not pr or not TR.Has(key) or (pr.rank or 0) >= 300 then return {} end
+    local to = Mine(c, key).goal or 0
+    if to <= pr.rank then
+        to = 300
+        for _, g in ipairs({ 225, 150, 75 }) do if g > pr.rank then to = g end end
+    end
+    local m = missing[key]
+    if not m or m.rank ~= pr.rank or m.to ~= to or GetTime() - m.t > 120 then
+        local ok, _, list = pcall(TR.Plan, { key = key, has = true, rank = pr.rank, cap = pr.max or 0, level = UnitLevel("player") or 1,
+            goal = to, useful = S().trMode ~= "cheap", have = function(id) return math.max(Count(id), Count(id, true)) end })
+        m = { rank = pr.rank, to = to, t = GetTime(), list = ok and list or {} }
+        missing[key] = m
+    end
+    local out = {}
+    for _, x in ipairs(m.list) do
+        local n = x.need - math.max(Count(x.id), Count(x.id, true))
+        if n > 0 then out[x.id] = n end
+    end
+    return out
+end
 
 local soon
 local function Soon()
@@ -1147,8 +1533,33 @@ f:SetScript("OnHide", function()
     if ns.ProfSwitch then ns.ProfSwitch.Uncover() end
 end)
 
-function TR.Toggle()
-    if f:IsShown() then f:Hide() else f:Show() end
+-- without a choice: what Blizzard's window shows, else the last one, else the first this character has
+local function Pick()
+    local c, open, last = FK().Char(), FK().OpenProfKey(), S().trProf
+    local profs = c and c.profs or {}
+    if open and TR.Has(open) and profs[open] then return open end
+    if last and TR.Has(last) and profs[last] then return last end
+    for _, key in ipairs(KEYS) do if profs[key] and TR.Has(key) then return key end end
+    return TR.Has(last or "") and last or "tailoring"
+end
+local function Use(key)
+    if key ~= KEY then offS, offM = 0, 0 end
+    KEY = key
+    S().trProf = key
+end
+function TR.Open(key)
+    Use(TR.Has(key or "") and key or Pick())
+    if f:IsShown() then f:Raise(); Refresh() else f:Show() end
+end
+-- the same button again closes it; another profession only switches
+function TR.Toggle(key)
+    if not TR.Has(key or "") then key = nil end
+    if f:IsShown() and (not key or key == KEY) then f:Hide() else TR.Open(key) end
+end
+-- another profession was chosen in Blizzard's window (Workbench.lua)
+function TR.Follow(key)
+    local c = FK().Char()
+    if f:IsShown() and key ~= KEY and TR.Has(key) and c and c.profs and c.profs[key] then Use(key); Refresh() end
 end
 
 ------------------------------------------------------------
@@ -1170,13 +1581,25 @@ local function MerchantID(i)
     local link = GetMerchantItemLink and GetMerchantItemLink(i)
     return link and FK().LinkID(link)
 end
--- what to buy here: { { i, id, n, price }, ... }, the price of all
+-- what to buy here: { { i, id, n, price }, ... }, the price of all, for what ("Alchemy up to 150")
 local function Offers()
     local c = FK() and FK().Char()
-    if not (c and c.trainOn and c.profs and c.profs[KEY] and ns.RecipeData.profs[KEY]) then return {}, 0 end
-    Compute(c)
-    local want, out, sum = {}, {}, 0
-    for _, m in ipairs(mats) do if m.miss > 0 then want[m.id] = m.miss end end
+    local want, out, sum, forWhat = {}, {}, 0, {}
+    if not (c and c.profs) then return out, 0, forWhat end
+    -- every profession of this character that uses the training; what two of them need counts twice, what
+    -- is in the bags only once
+    local shown, need, got = KEY, {}, {}
+    for _, key in ipairs(KEYS) do
+        if c.profs[key] and TR.Has(key) and Mine(c, key).on then
+            KEY = key
+            Compute(c)
+            if #steps > 0 then forWhat[#forWhat + 1] = ProfName(key) .. TX(" up to ", " bis ") .. goal end
+            for _, m in ipairs(mats) do need[m.id], got[m.id] = (need[m.id] or 0) + m.need, m.sum end
+        end
+    end
+    KEY = shown
+    if f:IsShown() then Compute(c) end -- the open window goes on with its own numbers
+    for id, n in pairs(need) do if n > got[id] then want[id] = n - got[id] end end
     for i = 1, GetMerchantNumItems and GetMerchantNumItems() or 0 do
         local id = MerchantID(i)
         local n = id and want[id]
@@ -1192,7 +1615,7 @@ local function Offers()
             end
         end
     end
-    return out, math.ceil(sum)
+    return out, math.ceil(sum), forWhat
 end
 local function FreeSlots()
     local n = 0
@@ -1207,7 +1630,7 @@ local function UpdateBuy()
     local MF = _G.MerchantFrame
     if not (MF and MF:IsShown()) then return end
     if buying then return end
-    local list, sum = Offers()
+    local list, sum, forWhat = Offers()
     if #list == 0 then if buyBtn then buyBtn:Hide() end return end
     if not buyBtn then
         buyBtn = CreateFrame("Button", nil, MF, "UIPanelButtonTemplate")
@@ -1217,7 +1640,7 @@ local function UpdateBuy()
         buyBtn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(TX("Fieldkit: Training", "Fieldkit: Ausbildung"), 1, 0.82, 0)
-            GameTooltip:AddLine(TX("Buys what is still missing for the training up to %d:", "Kauft, was für die Ausbildung bis %d noch fehlt:"):format(goal), 1, 1, 1, true)
+            GameTooltip:AddLine(TX("Buys what is still missing for the training (%s):", "Kauft, was für die Ausbildung noch fehlt (%s):"):format(table.concat(self.forWhat or {}, ", ")), 1, 1, 1, true)
             for _, b in ipairs(self.list or {}) do
                 GameTooltip:AddDoubleLine(b.n .. " x " .. ItemName(b.id), FK().Money(math.ceil(b.price)), 1, 1, 1, 1, 0.82, 0)
             end
@@ -1279,7 +1702,7 @@ local function UpdateBuy()
             Next()
         end)
     end
-    buyBtn.list = list
+    buyBtn.list, buyBtn.forWhat = list, forWhat
     buyBtn:SetText(TX("Buy for the training: ", "Für die Ausbildung kaufen: ") .. FK().Money(sum))
     buyBtn:Show()
 end
@@ -1296,7 +1719,12 @@ local saving, looking = false, false
 ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if issecretvalue and (issecretvalue(unit) or issecretvalue(spell)) then return end
-        if unit == "player" and spell and ns.RecipeData.profs[KEY] and ns.RecipeData.profs[KEY][spell] then lastCast = spell end
+        if unit == "player" and spell then
+            for _, key in ipairs(KEYS) do
+                local all = ns.RecipeData.profs[key]
+                if all and all[spell] then lastCast[key] = spell end
+            end
+        end
         return
     end
     if event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" then C_Timer.After(0.4, LogSkill) end
@@ -1312,5 +1740,17 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     Soon()
 end)
 
-ns.Cmd["ausbildung"] = TR.Toggle
-ns.Cmd["training"] = TR.Toggle
+-- /fk training alchemy: that profession
+local function Command(rest)
+    rest = rest and rest:match("^%s*(.-)%s*$") or ""
+    local found
+    for _, key in ipairs(KEYS) do
+        local p = D.PROFS[key]
+        for _, n in ipairs({ key, p.names[1]:lower(), p.names[2]:lower() }) do
+            if rest ~= "" and n:sub(1, #rest) == rest then found = key end
+        end
+    end
+    TR.Toggle(found)
+end
+ns.Cmd["ausbildung"] = Command
+ns.Cmd["training"] = Command

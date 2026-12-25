@@ -1049,6 +1049,10 @@ local function RowEnter(self)
     if e.type == "mat" and e.mat.recipe and e.mat.hint ~= "" then
         GameTooltip:AddLine(TX("Costs: ", "Kostet: ") .. e.mat.hint, 1, 0.72, 0.3, true)
     end
+    if (e.type == "mat" or e.type == "cmat") and not e.mat.recipe and ns.Hunt then
+        local src = e.type == "mat" and e.mat.source or (Source(e.mat.id))
+        if src ~= "vendor" then GameTooltip:AddLine(ns.Hunt.WayText(ns.Hunt.Way(e.mat.id, src)), 0.5, 0.75, 1, true) end
+    end
     if e.type == "mat" or e.type == "cmat" or e.type == "bag" then
         GameTooltip:AddLine(L.TIP_SHIFT_AH, 0.5, 0.75, 1, true)
     end
@@ -1178,6 +1182,11 @@ local function RowClick(self, button)
     elseif e.type == "target" then
         -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
         G.Remove(e.target.key or e.block.key, e.target)
+    elseif button ~= "RightButton" and ns.Hunt and ((e.type == "mat" and e.mat.source ~= "vendor" and not e.mat.recipe)
+        or (e.type == "cmat" and not e.mat.recipe and (Source(e.mat.id)) ~= "vendor")) then
+        -- 25 Dec 2026 (Andreas): every material leads somewhere, the icon at the end of the row says where
+        local mk = e.mat.maker
+        ns.Hunt.Click(e.mat.id, e.type == "mat" and e.mat.source or (Source(e.mat.id)), mk and { mk.key, mk.r.name })
     elseif (e.type == "mat" and e.mat.source == "vendor")
         or (e.type == "cmat" and (e.mat.recipe or (Source(e.mat.id)) == "vendor")) then
         -- arrow to the nearest vendor (0.4.1); the right-click menu removes it
@@ -1261,6 +1270,10 @@ local function GetRow(i)
     row.cnt:SetJustifyH("RIGHT")
     row.cnt:SetWidth(52)
     row.cnt:SetPoint("RIGHT", -2, 0)
+    row.way = row:CreateTexture(nil, "ARTWORK")
+    row.way:SetSize(13, 13)
+    row.way:SetPoint("RIGHT", -15, 0)
+    row.way:Hide()
     -- - and + for the amount of a target recipe
     local function Step(label, delta)
         local b = CreateFrame("Button", nil, row)
@@ -1386,7 +1399,10 @@ Render = function()
         row.hint:SetText("")
         row.cnt:SetText("")
         row.minus:Hide(); row.plus:Hide()
-        row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", -15, 0); row.cnt:SetWidth(52)
+        local way = (e.type == "mat" or e.type == "cmat") and ns.Hunt
+            and (e.mat.recipe and "vendor" or ns.Hunt.Way(e.mat.id, e.type == "mat" and e.mat.source or (Source(e.mat.id)))) or nil
+        if way then ns.Hunt.WayIcon(row.way, way) else row.way:Hide() end
+        row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", way and -31 or -15, 0); row.cnt:SetWidth(way and 40 or 52)
         row.del:SetShown(CanDelete(e) and row:IsMouseOver())
         row.cnt:SetFontObject(GameFontHighlightSmall)
         if e.type == "header" then
