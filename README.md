@@ -46,6 +46,22 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.17
+
+26 December 2026 / 26. Dezember 2026
+
+No new files: a /reload is enough. Please update NexusDB to 0.1.7 as well: it has corrected skills for 32 recipes.
+
+### English
+
+- **Upgrades: recipes for Merchant's Favor can be switched off.** The new switch "Also for Merchant's Favor" is below "Recipes I could learn". When it is off, recipes that vendors sell only for Merchant's Favor stay out, and the next best recipe from a trainer or for gold takes their place. Recipes you already know always count. On by default, as before.
+
+### Deutsch
+
+Keine neuen Dateien: ein /reload reicht. Bitte auch NexusDB auf 0.1.7 aktualisieren, dort sind die Skillwerte von 32 Rezepten berichtigt.
+
+- **Upgrades: Rezepte für Händlergunst lassen sich ausschalten.** Der neue Schalter "Auch für Händlergunst" steht unter "Rezepte, die ich lernen könnte". Ist er aus, bleiben Rezepte weg, die es bei Händlern nur für Händlergunst gibt, und das nächstbeste Rezept vom Lehrer oder für Gold rückt nach. Was du schon gelernt hast, zählt immer. Standardmäßig an, also wie bisher.
+
 ## Version 0.6.16
 
 25 December 2026 / 25. Dezember 2026

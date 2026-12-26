@@ -292,7 +292,7 @@ local function Studies(out)
                         if ok and src and (src.T or src.V) then
                             local reagents = {}
                             for i = 1, #(e[11] or {}), 2 do reagents[#reagents + 1] = { ids = { e[11][i] }, need = e[11][i + 1] } end
-                            studyList[#studyList + 1] = { key = key, link = "item:" .. e[2], study = LearnAt(id, e), e = e,
+                            studyList[#studyList + 1] = { key = key, link = "item:" .. e[2], study = LearnAt(id, e), e = e, sold = not src.T,
                                 r = { recipeID = id, name = FK().SpellName(id) or e[1], link = "item:" .. e[2], reagents = reagents } }
                         end
                     end
@@ -301,9 +301,13 @@ local function Studies(out)
         end
     end
     local profs = {}
+    -- 26 Dec 2026 (Andreas): recipes for Favor crowded out all others. Left out here, before the best
+    -- one per slot is picked, so the next best recipe takes the place.
+    local noFavor = S().upNoFavor and ns.Vendors and ns.Vendors.FavorOnly
     for _, x in ipairs(studyList) do
         x.i = Info(x.link)
-        if x.i then
+        if noFavor and x.favor == nil then x.favor = x.sold and noFavor(x.e[12]) or false end -- asks every vendor, so only once
+        if x.i and not (noFavor and x.favor) then
             local pr = me.profs[x.key]
             x.miss = math.max(0, x.study - (pr.rank or 0))
             x.rank, x.cap = pr.rank or 0, (pr.max or 0) > 0 and pr.max or 300
@@ -1033,12 +1037,24 @@ end
 ------------------------------------------------------------
 maker:SetWidth(262)
 if ns.Switch then
-    local sw = ns.Switch(f, TX("Recipes I could learn", "Rezepte, die ich lernen könnte"), 292, -44,
-        function() return S().upStudy end, function(v) S().upStudy = v and true or nil; Refresh() end,
+    local favor
+    local sw = ns.Switch(f, TX("Recipes I could learn", "Rezepte, die ich lernen könnte"), 292, -36,
+        function() return S().upStudy end, function(v) S().upStudy = v and true or nil; favor.Dim(); Refresh() end,
         TX("Also shows in blue what trainers and vendors could teach you, up to 10 skill points away, if it beats everything you can make already.",
             "Zeigt in Blau auch, was du bei Lehrern und Händlern lernen könntest, bis zu 10 Skillpunkte voraus, wenn es besser ist als alles, was du schon herstellen kannst."))
-    sw:SetWidth(210)
-    f:HookScript("OnShow", function() sw.Update() end)
+    sw:SetSize(210, 18)
+    -- below it, only of use while the first one is on
+    favor = ns.Switch(f, TX("Also for Merchant's Favor", "Auch für Händlergunst"), 292, -54,
+        function() return not S().upNoFavor end, function(v) S().upNoFavor = not v or nil; Refresh() end,
+        TX("On: also shows recipes that vendors sell only for Merchant's Favor. Off: these stay out and the next best recipe takes their place. Recipes you already know always count.",
+            "An: zeigt auch Rezepte, die es bei Händlern nur für Händlergunst gibt. Aus: Diese bleiben weg, dafür rückt das nächstbeste Rezept nach. Was du schon gelernt hast, zählt immer."))
+    favor:SetSize(210, 18)
+    function favor.Dim()
+        local on = S().upStudy and true or false
+        favor:SetAlpha(on and 1 or 0.4)
+        favor:EnableMouse(on)
+    end
+    f:HookScript("OnShow", function() sw.Update(); favor.Update(); favor.Dim() end)
 end
 local p1 = CreateFrame("Frame", nil, f)
 p1:SetPoint("TOPLEFT", 16, -74); p1:SetPoint("BOTTOMRIGHT", -16, 16)

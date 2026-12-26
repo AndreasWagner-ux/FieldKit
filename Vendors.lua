@@ -358,6 +358,25 @@ function V.OtherCost(id)
     return V.CostText(id, n.v.npc)
 end
 
+-- Only for Favor (26 Dec 2026, Andreas): a Favor vendor of my faction has it and none takes plain gold.
+function V.FavorOnly(id)
+    local fac, favor = Faction(), false
+    for _, v in ipairs(id and Build() or {}) do
+        if not fac or v.side == "B" or v.side == fac then
+            for _, s in ipairs(v.stock) do
+                if s[1] == id then
+                    -- a Favor vendor without a price: only known from your own visit, not marked in the data
+                    local gold = s[4] % 8 < 4 and not (FAVOR[v.npc] and (s[2] or 0) == 0)
+                    if gold then return false end
+                    if FAVOR[v.npc] then favor = true end
+                    break
+                end
+            end
+        end
+    end
+    return favor
+end
+
 -- arrow to the nearest vendor of an item (recipe list, recipe book)
 function V.ArrowItem(id)
     local n = V.NearestFor(id)
