@@ -610,7 +610,11 @@ for i = 1, 3 do
     c.value:SetPoint("RIGHT", -8, 0)
     c.value:SetJustifyH("LEFT"); c.value:SetWordWrap(false)
     c:SetScript("OnClick", function(self)
-        if self.x then state.sel = self.x.r.name; ShowDetail(self.x); Refresh() end
+        local x = self.x
+        if x then
+            state.sel = x.r.name; ShowDetail(x); Refresh()
+            WB.SecondClick(self, x)
+        end
     end)
     cards[i] = c
 end
@@ -743,6 +747,7 @@ for i = 1, NROWS do
         state.sel = x.r.name
         ShowDetail(x)
         WB.FillRows()
+        WB.SecondClick(self, x)
     end)
     row:SetScript("OnEnter", function(self)
         local x = self.x
@@ -762,8 +767,8 @@ for i = 1, NROWS do
         if x.r.link then pcall(GameTooltip.SetHyperlink, GameTooltip, x.r.link) else GameTooltip:SetText(x.r.name) end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("|cff8fbf5aFieldkit|r")
-        GameTooltip:AddLine(TX("Click: details. Right-click: gathering list. Shift + click: link in chat.",
-            "Klick: Details. Rechtsklick: Sammelliste. Umschalt + Klick: Link in den Chat."), 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(TX("Click: details. Double-click: open the recipe in the profession window. Right-click: gathering list. Shift + click: link in chat.",
+            "Klick: Details. Doppelklick: Rezept im Berufefenster öffnen. Rechtsklick: Sammelliste. Umschalt + Klick: Link in den Chat."), 0.5, 0.75, 1, true)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", GameTooltip_Hide)
@@ -1056,6 +1061,76 @@ secure:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 secure:SetScript("OnLeave", GameTooltip_Hide)
+
+-- Double-click on a recipe (27 Dec 2026, Andreas): opens it like "Open recipe". Is another
+-- profession open (or none), only a secure button may switch: after the first click one lies over
+-- the row for half a second and takes the second click. Never in combat.
+local DOUBLE = 0.5
+local twice = CreateFrame("Button", "FieldkitWorkbenchRow", UIParent, "SecureActionButtonTemplate")
+twice:RegisterForClicks("AnyUp", "AnyDown")
+twice:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+twice:SetFrameStrata("DIALOG")
+twice:SetFrameLevel(50)
+twice:Hide()
+function WB.UncoverRow()
+    if InCombatLockdown() or not twice:IsShown() then return end
+    twice:SetAttribute("type1", nil)
+    twice:Hide()
+    twice:ClearAllPoints()
+    twice.x, twice.b, twice.held = nil, nil, nil
+end
+local first = {} -- the first click: recipe and time
+function WB.SecondClick(b, x)
+    local id, now = x.r.recipeID or x.r.name, GetTime()
+    local double = first.id == id and now - first.t <= DOUBLE
+    first.id, first.t = id, now
+    if not NeedSwitch(x) then
+        if double then first.id = nil; OpenNow(x) end
+        return
+    end
+    if InCombatLockdown() then
+        if double then
+            first.id = nil
+            FK().Print(TX("Not in combat: %s would have to be opened first.", "Im Kampf geht das nicht: %s müsste erst geöffnet werden."):format(ProfName(x.key)))
+        end
+        return
+    end
+    local spell = Opener(x.key)
+    if not spell or not b:IsVisible() then return end
+    -- only the plain left click casts
+    twice:SetAttribute("type1", "spell")
+    twice:SetAttribute("spell", spell)
+    twice:ClearAllPoints()
+    twice:SetAllPoints(b)
+    twice.x, twice.b, twice.held, twice.t = x, b, nil, now
+    twice:Show()
+    C_Timer.After(DOUBLE, function()
+        -- pressed and not let go yet: PostClick takes it away
+        if twice.t == now and not twice.held then WB.UncoverRow() end
+    end)
+end
+twice:SetScript("PostClick", function(self, button, down)
+    local x = self.x
+    if not x then return end
+    if button == "LeftButton" then
+        first.id = nil
+        -- down and up both arrive: only once
+        if not (switchTo and switchTo.id == x.r.recipeID and GetTime() - switchTo.t < 1) then
+            switchTo = { key = x.key, id = x.r.recipeID, name = x.r.name, x = x, t = GetTime() }
+        end
+    end
+    self.held = down or nil
+    if not down then WB.UncoverRow() end
+end)
+twice:SetScript("OnEnter", function(self)
+    local fn = self.b and self.b:GetScript("OnEnter")
+    if fn then fn(self.b) end
+end)
+twice:SetScript("OnLeave", function(self)
+    GameTooltip:Hide()
+    WB.UncoverRow()
+end)
+
 -- once the profession window shows the right profession: open the recipe
 local function CheckSwitch()
     if not switchTo then return end
@@ -1630,6 +1705,7 @@ ev:SetScript("OnEvent", function(_, event, a1)
         secure:Hide()
         secure:ClearAllPoints()
         PS.Uncover()
+        WB.UncoverRow()
     elseif event == "PLAYER_REGEN_ENABLED" then
         UpdateSecure()
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_CLOSE" or event == "TRADE_SKILL_LIST_UPDATE" then
@@ -1679,6 +1755,7 @@ f:SetScript("OnHide", function()
     switchTo = nil
     PS.Uncover()
     if not InCombatLockdown() then secure:SetAttribute("type", nil); secure:Hide(); secure:ClearAllPoints() end
+    WB.UncoverRow()
 end)
 
 -- open with one profession (overview cards); already open: switch to it

@@ -36,6 +36,7 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk vendors` (or `/fk haendler`) show or hide the vendor window, `/fk vendors <text>` with a search for a vendor or an item
 - `/fk repair` (or `/fk reparatur`) arrow to the nearest vendor who repairs
 - `/fk forge`, `/fk anvil`, `/fk fire` (or `/fk schmiede`, `/fk amboss`, `/fk feuer`) arrow to the nearest forge, anvil or cooking fire
+- `/fk mail`, `/fk ah` (or `/fk post`, `/fk auktionshaus`) arrow to the nearest mailbox or auction house
 - `/fk loot` (or `/fk beute`) test line of the loot text
 - `/fk rezepte` switch Fieldkit's recipe list in the profession window off and on again
 - `/fk ley reset` bring back all skipped leyline spots
@@ -45,6 +46,34 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk reset` all Fieldkit windows back to the middle of the screen
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.18
+
+27 December 2026 / 27. Dezember 2026
+
+No new files: a /reload is enough. Please update NexusDB to 0.1.8 as well: it has the mailboxes and auction houses.
+
+### English
+
+- **New: an icon bar for your standard recipes,** above the recipe list in the profession window: bolts of cloth, bars and other things many recipes need. The number says how many you can make from your bags.
+  - A click makes all of them, Shift + click makes one.
+  - Right-click on any recipe you know pins it to the bar. For pinned recipes a click makes one and Shift + click all of them.
+  - Right-click on an icon takes it off the bar. Each character has its own bar for each profession.
+- **New: the way to the nearest mailbox and auction house,** in the menu of the direction arrow (Shift + right-click), or with `/fk mail` and `/fk ah`.
+- **Workbench: a double-click on a recipe opens it in the profession window,** also when it belongs to another of your professions.
+- **Upgrades:** the slots of the character now show the item you could make, not the one you are wearing.
+
+### Deutsch
+
+Keine neuen Dateien: ein /reload reicht. Bitte auch NexusDB auf 0.1.8 aktualisieren, dort stehen die Briefkästen und Auktionshäuser.
+
+- **Neu: eine Icon-Leiste für deine Standardrezepte,** über der Rezeptliste im Berufefenster: Stoffballen, Barren und anderes, was viele Rezepte brauchen. Die Zahl sagt, wie viele du aus deinen Taschen herstellen kannst.
+  - Ein Klick stellt alle her, Umschalt + Klick eins.
+  - Rechtsklick auf ein gelerntes Rezept heftet es an die Leiste an. Bei angehefteten Rezepten stellt ein Klick eins her und Umschalt + Klick alle.
+  - Rechtsklick auf ein Icon nimmt es von der Leiste. Jeder Charakter hat für jeden Beruf seine eigene Leiste.
+- **Neu: der Weg zum nächsten Briefkasten und Auktionshaus,** im Menü am Richtungspfeil (Umschalt + Rechtsklick) oder mit `/fk post` und `/fk ah`.
+- **Werkbank: Ein Doppelklick auf ein Rezept öffnet es im Berufefenster,** auch wenn es zu einem anderen deiner Berufe gehört.
+- **Upgrades:** Die Plätze am Charakter zeigen jetzt den Gegenstand, den du herstellen könntest, nicht den, den du gerade trägst.
 
 ## Version 0.6.17
 

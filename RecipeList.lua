@@ -442,6 +442,7 @@ local function ShowBack(on)
     if backBtn then backBtn:SetShown(on and back ~= nil and back.target == selected or false) end
 end
 local Fill, Layout
+local BarLayout, BarFill -- the icon bar (further down)
 
 ------------------------------------------------------------
 -- Filters and views
@@ -534,6 +535,7 @@ Layout = function()
     local maps, here
     if s.view == "region" then maps, here = HereMaps() end
     products = FK().MyProducts()
+    BarLayout()
     local tracked = FK().TrackedSet()
     for _, x in ipairs(Collect(curKey)) do
         -- on the gathering list: Blizzard's "Track recipe" or pinned (shift + right-click)
@@ -743,6 +745,8 @@ local function RowClick(self, button)
             if IsShiftKeyDown() and x.known and ns.Gather then
                 ns.Gather.TogglePin(curKey, x.name)
                 C_Timer.After(0.25, function() if f:IsVisible() then Layout(); Fill() end end)
+            elseif x.known then
+                RL.RowMenu(x)
             end
             return
         end
@@ -962,6 +966,7 @@ Fill = function()
         end
     end
     slider:SetValue(offset)
+    BarFill()
 end
 
 slider:SetScript("OnValueChanged", function(_, v)
@@ -974,6 +979,299 @@ f:SetScript("OnMouseWheel", function(_, delta)
     Fill()
 end)
 body:SetScript("OnSizeChanged", function() if f:IsVisible() then Fill() end end)
+
+------------------------------------------------------------
+-- Icon bar over the list (27 Dec 2026, Andreas): the recipes you need again and again, so
+-- nobody has to look for them. By itself: learned recipes whose product goes into at least
+-- BAR_USES other recipes (bolts, bars, leather, grinding stones, parts). Pinned by hand:
+-- right-click on a recipe. Per character and profession, by recipe ID:
+-- char.rlBar[key][spell] = true (pinned) or false (taken off, although it would come by itself).
+-- A click makes them: all the bags allow; of a pinned recipe one.
+------------------------------------------------------------
+local BAR_USES, BAR_SIZE, BAR_GAP, BAR_H = 10, 26, 4, 34
+-- needed all the time, although few recipes use it: tin bar (for bronze)
+local BAR_ALWAYS = { [3576] = true }
+
+local uses -- item ID -> number of recipes that need it, over all professions
+local function Uses(id)
+    if not uses then
+        uses = {}
+        for _, recipes in pairs(RDP) do
+            for _, e in pairs(recipes) do
+                local m = type(e) == "table" and e[11]
+                if m then for i = 1, #m, 2 do uses[m[i]] = (uses[m[i]] or 0) + 1 end end
+            end
+        end
+    end
+    return uses[id] or 0
+end
+
+local function BarMarks()
+    local c = FK() and FK().Char()
+    if not c then return {} end
+    c.rlBar = c.rlBar or {}
+    c.rlBar[curKey] = c.rlBar[curKey] or {}
+    return c.rlBar[curKey]
+end
+
+local function BarAuto(x)
+    local e = x.e
+    local item = e and e[2]
+    if not (x.known and item and item > 0) then return false end
+    -- transmutes have a cooldown: never by itself
+    if e[23] and e[23]:find("Transmutation", 1, true) then return false end
+    return BAR_ALWAYS[item] or Uses(item) >= BAR_USES
+end
+
+local bar = CreateFrame("Frame", nil, f)
+bar:SetPoint("TOPLEFT", 10, -64)
+bar:SetPoint("TOPRIGHT", -10, -64)
+bar:SetHeight(BAR_H)
+bar:Hide()
+local barLine = bar:CreateTexture(nil, "ARTWORK")
+barLine:SetPoint("BOTTOMLEFT"); barLine:SetPoint("BOTTOMRIGHT"); barLine:SetHeight(1)
+barLine:SetColorTexture(1, 0.82, 0, 0.35)
+local barSplit = bar:CreateTexture(nil, "ARTWORK")
+barSplit:SetSize(1, BAR_SIZE - 4)
+barSplit:SetColorTexture(1, 0.82, 0, 0.5)
+local barItems, barBtns, barOn = {}, {}, false
+
+local function BarCount(x)
+    return x.e and Craftable(x.e) or x.craft or 0
+end
+-- how many a click makes; enchants without a product need a target, those are only opened
+local function BarAmount(d, shift)
+    local x = d.x
+    if not (x.e and x.e[2] and x.e[2] > 0) then return 0 end
+    local n = BarCount(x)
+    if d.pinned ~= (shift and true or false) then n = math.min(n, 1) end
+    return n
+end
+
+local function BarTip(b)
+    local d = b.d
+    if not d then return end
+    local x = d.x
+    local item = x.e and x.e[2]
+    GameTooltip:SetOwner(b, "ANCHOR_TOP")
+    GameTooltip:SetText(x.name, 1, 1, 1)
+    GameTooltip:AddLine(FK_HEAD)
+    local n = BarCount(x)
+    GameTooltip:AddLine(TX("From your bags: %d", "Aus deinen Taschen herstellbar: %d"):format(n), 1, 0.82, 0)
+    for _, mm in ipairs(x.mats or {}) do
+        local have = FK().BagCount(mm[1])
+        local ok = have >= mm[2]
+        GameTooltip:AddLine(("%d/%d %s"):format(have, mm[2], FK().ItemName(mm[1]) or ("item " .. mm[1])), ok and 0.8 or 1, ok and 0.8 or 0.4, ok and 0.8 or 0.4)
+    end
+    if item and item > 0 then
+        GameTooltip:AddLine(TX("You have: %d", "Du hast schon: %d"):format(FK().BagCount(item)), 0.8, 0.8, 0.8)
+    end
+    GameTooltip:AddLine(" ")
+    local a, s = BarAmount(d, false), BarAmount(d, true)
+    if a > 0 then
+        GameTooltip:AddLine(TX("Click: make %d", "Klick: %d herstellen"):format(a), 0.5, 0.75, 1)
+        if s ~= a then GameTooltip:AddLine(TX("Shift + click: make %d", "Umschalt + Klick: %d herstellen"):format(s), 0.5, 0.75, 1) end
+        if math.max(a, s) > 1 then GameTooltip:AddLine(TX("Moving stops it.", "Bewegen bricht ab."), 0.6, 0.6, 0.6) end
+    else
+        GameTooltip:AddLine(TX("Click: open the recipe", "Klick: Rezept öffnen"), 0.5, 0.75, 1)
+    end
+    GameTooltip:AddLine(TX("Right-click: take it off the bar", "Rechtsklick: aus der Leiste nehmen"), 0.5, 0.75, 1)
+    GameTooltip:Show()
+end
+
+local function BarBusy()
+    local T = C_TradeSkillUI
+    if T and T.GetRemainingRecasts then
+        local ok, n = pcall(T.GetRemainingRecasts)
+        if ok and type(n) == "number" and n > 0 then return true end
+    end
+    return UnitCastingInfo and UnitCastingInfo("player") ~= nil or false
+end
+
+local function BarClick(self, button)
+    local d = self.d
+    if not d then return end
+    local x = d.x
+    if button == "RightButton" then
+        RL.SetOnBar(x, false)
+        GameTooltip:Hide()
+        return
+    end
+    if InCombatLockdown() then
+        FK().Print(TX("Not in combat.", "Im Kampf geht das nicht."))
+        return
+    end
+    if BarBusy() then return end
+    local n = BarAmount(d, IsShiftKeyDown())
+    selected = x.spell
+    FK().OpenRecipe(x.spell, x.name)
+    local T = C_TradeSkillUI
+    if n > 0 and T and T.CraftRecipe then T.CraftRecipe(x.spell, n) end
+    Fill()
+end
+
+local function BarBtn(i)
+    local b = barBtns[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, bar)
+    b:SetSize(BAR_SIZE, BAR_SIZE)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.n = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    b.n:SetPoint("BOTTOMRIGHT", -1, 2)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetScript("OnEnter", BarTip)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    b:SetScript("OnClick", BarClick)
+    barBtns[i] = b
+    return b
+end
+
+-- which recipes are on the bar; it takes its place over the list only when there are some
+BarLayout = function()
+    local marks = BarMarks()
+    local auto, pins = {}, {}
+    for _, x in ipairs(Collect(curKey)) do
+        if x.known then
+            if BarAuto(x) then
+                if marks[x.spell] ~= false then auto[#auto + 1] = { x = x, pinned = false } end
+            elseif marks[x.spell] then
+                pins[#pins + 1] = { x = x, pinned = true }
+            end
+        end
+    end
+    local function Order(a, b)
+        local sa, sb = (a.x.e and a.x.e[9]) or a.x.skill or 0, (b.x.e and b.x.e[9]) or b.x.skill or 0
+        if sa ~= sb then return sa < sb end
+        return a.x.spell < b.x.spell
+    end
+    table.sort(auto, Order); table.sort(pins, Order)
+    -- one row: pinned ones first come in, then the newest of the others
+    local w = f:GetWidth() or 0
+    if w < 150 then w = 274 end
+    local max = math.max(1, math.floor((w - 20 - 9 + BAR_GAP) / (BAR_SIZE + BAR_GAP)))
+    while #pins > max do table.remove(pins, 1) end
+    while #auto > max - #pins do table.remove(auto, 1) end
+    wipe(barItems)
+    for _, d in ipairs(auto) do barItems[#barItems + 1] = d end
+    for _, d in ipairs(pins) do barItems[#barItems + 1] = d end
+    local on = #barItems > 0
+    if on ~= barOn then
+        barOn = on
+        bar:SetShown(on)
+        body:SetPoint("TOPLEFT", 8, on and -(68 + BAR_H) or -68)
+    end
+end
+
+BarFill = function()
+    local x0, split = 0, false
+    barSplit:Hide()
+    for i = 1, math.max(#barItems, #barBtns) do
+        local b, d = BarBtn(i), barItems[i]
+        b.d = d
+        if d then
+            if d.pinned and not split then
+                split = true
+                if i > 1 then
+                    barSplit:ClearAllPoints()
+                    barSplit:SetPoint("LEFT", bar, "LEFT", x0 + 2, 1)
+                    barSplit:Show()
+                    x0 = x0 + 9
+                end
+            end
+            b:ClearAllPoints()
+            b:SetPoint("LEFT", bar, "LEFT", x0, 1)
+            x0 = x0 + BAR_SIZE + BAR_GAP
+            local item = d.x.e and d.x.e[2]
+            local tex = item and item > 0 and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item)
+            tex = tex or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(d.x.spell)) or 134400
+            b.icon:SetTexture(tex)
+            local n = BarCount(d.x)
+            b.icon:SetDesaturated(n == 0)
+            b.icon:SetAlpha(n == 0 and 0.45 or 1)
+            b.n:SetText(n > 999 and "999" or tostring(n))
+            if selected == d.x.spell then b.edge:SetColorTexture(1, 0.82, 0, 1) else b.edge:SetColorTexture(0.35, 0.3, 0.22, 1) end
+            b:Show()
+            if GameTooltip:IsOwned(b) then BarTip(b) end
+        else
+            b:Hide()
+        end
+    end
+end
+
+function RL.OnBar(x)
+    local m = BarMarks()[x.spell]
+    if BarAuto(x) then return m ~= false end
+    return m == true
+end
+function RL.SetOnBar(x, on)
+    local marks = BarMarks()
+    if BarAuto(x) then
+        if on then marks[x.spell] = nil else marks[x.spell] = false end
+    else
+        marks[x.spell] = on and true or nil
+    end
+    Layout(); Fill()
+end
+
+-- right-click on a learned recipe (own flat menu, same look as in "Berufe aller Charaktere")
+local rowMenu = CreateFrame("Frame", "FieldkitRecipeMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+rowMenu:Hide()
+rowMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+rowMenu:SetClampedToScreen(true)
+rowMenu:EnableMouse(true)
+if rowMenu.SetBackdrop then
+    rowMenu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    rowMenu:SetBackdropColor(0.06, 0.05, 0.04, 0.97)
+    rowMenu:SetBackdropBorderColor(1, 0.82, 0, 0.6)
+end
+tinsert(UISpecialFrames, "FieldkitRecipeMenu")
+rowMenu.title = rowMenu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+rowMenu.title:SetPoint("TOPLEFT", 10, -8)
+rowMenu.items = {}
+for i = 1, 2 do
+    local b = CreateFrame("Button", nil, rowMenu)
+    b:SetHeight(20)
+    b:SetPoint("TOPLEFT", 4, -26 - (i - 1) * 20)
+    b:SetPoint("RIGHT", rowMenu, "RIGHT", -4, 0)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b.t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.t:SetPoint("LEFT", 8, 0)
+    b:SetScript("OnClick", function(self) rowMenu:Hide(); self.fn() end)
+    rowMenu.items[i] = b
+end
+rowMenu:SetScript("OnShow", function(self) pcall(self.RegisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+rowMenu:SetScript("OnHide", function(self) pcall(self.UnregisterEvent, self, "GLOBAL_MOUSE_DOWN") end)
+rowMenu:SetScript("OnEvent", function(self)
+    C_Timer.After(0, function() if not self:IsMouseOver() then self:Hide() end end)
+end)
+f:HookScript("OnHide", function() rowMenu:Hide() end)
+
+function RL.RowMenu(x)
+    GameTooltip:Hide()
+    local key, on, listed = curKey, RL.OnBar(x), x.tracked or x.pinned
+    rowMenu.title:SetText(x.name)
+    local a, b = rowMenu.items[1], rowMenu.items[2]
+    a.t:SetText(on and TX("Take it off the icon bar", "Aus der Icon-Leiste nehmen") or TX("Pin to the icon bar", "An die Icon-Leiste heften"))
+    a.fn = function() if key == curKey then RL.SetOnBar(x, not on) end end
+    b.t:SetText(listed and TX("Take it off the gathering list", "Von der Sammelliste nehmen") or TX("Put it on the gathering list", "Auf die Sammelliste setzen"))
+    b.fn = function()
+        if not ns.Gather then return end
+        if listed then ns.Gather.Remove(key, { r = { recipeID = x.spell, name = x.name } })
+        else ns.Gather.Add(key, { recipeID = x.spell, name = x.name }) end
+        C_Timer.After(0.25, function() if f:IsVisible() then Layout(); Fill() end end)
+    end
+    rowMenu:SetSize(math.max(180, rowMenu.title:GetStringWidth() + 20, a.t:GetStringWidth() + 24, b.t:GetStringWidth() + 24), 72)
+    local cx, cy = GetCursorPosition()
+    local s = UIParent:GetEffectiveScale()
+    rowMenu:ClearAllPoints()
+    rowMenu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", cx / s - 4, cy / s + 4)
+    rowMenu:Show()
+end
 
 ------------------------------------------------------------
 -- Menus: Filter and View

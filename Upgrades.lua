@@ -1593,7 +1593,9 @@ local function FillChar(list)
         b.cell.glow:SetShown(a ~= nil)
         b.cell.star:SetShown(u ~= nil and OnList(u.x))
         b.cell.book:SetShown(y ~= nil) -- also beside green or orange: there is something better to learn
-        b.cell.icon:SetTexture(i and i.icon or (SLOT_ART[s] and "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. SLOT_ART[s]))
+        -- 27 Dec 2026 (Andreas): with an upgrade its icon (like the tooltip), else what is worn
+        local icon = u and u.x.i and u.x.i.icon or i and i.icon
+        b.cell.icon:SetTexture(icon or (SLOT_ART[s] and "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. SLOT_ART[s]))
         b.cell.icon:SetDesaturated(not u and i ~= nil)
         b.cell.icon:SetAlpha(u and 1 or i and 0.6 or 0.4)
         if a then b.cell.border:SetColorTexture(0.25, 0.9, 0.25, 1)

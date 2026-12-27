@@ -2484,6 +2484,10 @@ SlashCmdList.FIELDKIT = function(msg)
         if ns.Vendors then ns.Vendors.ArrowStation("anvil") end
     elseif msg == "fire" or msg == "feuer" or msg == "kochfeuer" then
         if ns.Vendors then ns.Vendors.ArrowStation("fire") end
+    elseif msg == "mail" or msg == "mailbox" or msg == "post" or msg == "briefkasten" then
+        if ns.Vendors then ns.Vendors.ArrowStation("mailbox") end
+    elseif msg == "ah" or msg == "auktionshaus" then
+        if ns.Vendors then ns.Vendors.ArrowStation("auction") end
     elseif msg == "loot" or msg == "beute" then
         -- 14 Dec 2026: a test line of the loot text
         if ns.LootText then ns.LootText.Test() end

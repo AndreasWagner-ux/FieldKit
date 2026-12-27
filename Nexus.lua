@@ -54,6 +54,10 @@ do
     local npcs, stock, names = DB.Vendors()
     ns.VendorData = { npcs = npcs or {}, stock = stock or {}, names = names or {} }
     ns.StationData = { anvil = DB.Stations("anvil"), forge = DB.Stations("forge"), fire = DB.Stations("fire") }
+    -- 27 Dec 2026: mailboxes and auctioneers, by side (A, H, N = neutral); empty with an older NexusDB
+    for _, kind in ipairs({ "mailbox", "auction" }) do
+        for _, side in ipairs({ "A", "H", "N" }) do ns.StationData[kind .. side] = DB.Stations(kind .. side) end
+    end
 end
 
 -- what trainers showed you: the recipes have it already, the trainer lists follow

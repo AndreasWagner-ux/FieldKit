@@ -970,8 +970,13 @@ local STATION = {
         icon = "Interface\\Icons\\Spell_Fire_FlameBlades", profs = { "blacksmithing", "mining" } },
     fire = { name = TX("Cooking fire", "Kochfeuer"), to = TX("Arrow to the nearest cooking fire", "Richtungspfeil zum nächsten Kochfeuer"),
         icon = "Interface\\Icons\\Spell_Fire_Fire", profs = { "cooking" } },
+    -- 27 Dec 2026 (Andreas): for everybody, by side
+    mailbox = { name = TX("Mailbox", "Briefkasten"), to = TX("Arrow to the nearest mailbox", "Richtungspfeil zum nächsten Briefkasten"),
+        icon = "Interface\\Minimap\\Tracking\\Mailbox", sides = true },
+    auction = { name = TX("Auction house", "Auktionshaus"), to = TX("Arrow to the nearest auction house", "Richtungspfeil zum nächsten Auktionshaus"),
+        icon = "Interface\\Minimap\\Tracking\\Auctioneer", sides = true },
 }
-V.STATION_ORDER = { "anvil", "forge", "fire" }
+V.STATION_ORDER = { "mailbox", "auction", "anvil", "forge", "fire" }
 V.STATION = STATION
 local CONT_MAP = { [0] = 1415, [1] = 1414 } -- Eastern Kingdoms, Kalimdor
 
@@ -993,6 +998,7 @@ end
 
 -- does this character need it at all?
 function V.StationWanted(kind)
+    if not STATION[kind].profs then return true end
     local c = FK() and FK().Char()
     local profs = c and c.profs or {}
     for _, k in ipairs(STATION[kind].profs) do if profs[k] then return true end end
@@ -1046,6 +1052,22 @@ function V.NearestStation(kind)
         -- fires out in the wild are often in camps of hostile creatures
         if kind == "fire" and not seen and not InTown(c, x, y) then score = score + 250 end
         if not bestScore or score < bestScore then best, bestScore = { cont = c, wx = x, wy = y, dist = d, seen = seen }, score end
+    end
+    if STATION[kind].sides then
+        local side = Faction() or "N"
+        local function All(s, near)
+            local list = ns.StationData and ns.StationData[kind .. s] or {}
+            for i = 1, #list, 3 do
+                if not near or list[i] == pc and (list[i + 1] - px) ^ 2 + (list[i + 2] - py) ^ 2 < near * near then
+                    Try(list[i], list[i + 1], list[i + 2], false)
+                end
+            end
+        end
+        All(side)
+        for _, p in ipairs(ns.DB.StationVisits(kind .. side)) do Try(p[1], p[2], p[3], true) end
+        -- a neutral auction house has its own goods: only when you are in that town, or there is no other
+        All("N", kind == "auction" and best and 400 or nil)
+        return best
     end
     local list = ns.StationData and ns.StationData[kind] or {}
     for i = 1, #list, 3 do Try(list[i], list[i + 1], list[i + 2], false) end
@@ -1178,12 +1200,33 @@ local function HookForm()
     end)
 end
 
+-- mailboxes and auction houses you use are kept too, if the data has none close by (new places
+-- of Forever), for your side
+local function LearnPlace(kind)
+    if IsInInstance and IsInInstance() then return end
+    local pc, px, py = PlayerWorld()
+    if not pc then return end
+    for _, s in ipairs({ "A", "H", "N" }) do
+        local list = ns.StationData and ns.StationData[kind .. s] or {}
+        for i = 1, #list, 3 do
+            if list[i] == pc and (list[i + 1] - px) ^ 2 + (list[i + 2] - py) ^ 2 < 30 * 30 then return end
+        end
+    end
+    ns.DB.SeeStation(kind .. (Faction() or "N"), pc, px, py)
+end
+
 local sev = CreateFrame("Frame")
 sev:RegisterEvent("TRADE_SKILL_SHOW")
 sev:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+sev:RegisterEvent("MAIL_SHOW")
+sev:RegisterEvent("AUCTION_HOUSE_SHOW")
 sev:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if event == "TRADE_SKILL_SHOW" then
         pcall(HookForm)
+    elseif event == "MAIL_SHOW" then
+        pcall(LearnPlace, "mailbox")
+    elseif event == "AUCTION_HOUSE_SHOW" then
+        pcall(LearnPlace, "auction")
     elseif unit == "player" and spellID then
         pcall(Learn, spellID)
     end
