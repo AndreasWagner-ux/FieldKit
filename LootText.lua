@@ -175,6 +175,13 @@ local function Count(id)
     return ok and n or nil
 end
 
+-- the total is read again whenever the bags change while the line is still floating
+local function SetText(l)
+    local have = Count(l.id)
+    if have and have < l.qty then have = l.qty end -- the bags are behind: you have at least what you just got
+    l.text:SetText(l.head .. (have and ("  |cffd0d0d0(" .. TX("total ", "insgesamt ") .. have .. ")|r") or ""))
+end
+
 function LT.Show(id, qty, name)
     if not On() then return end
     Place()
@@ -183,11 +190,11 @@ function LT.Show(id, qty, name)
     l.t0 = math.max(now, nextStart)
     nextStart = l.t0 + GAP
     local kind = Kind(id)
-    local have = Count(id)
     l.icon:SetTexture(ItemIcon(id))
     l.icon:SetDesaturated(kind == "grey")
-    l.text:SetText(COLOR[kind] .. "+" .. (qty or 1) .. " " .. (name or ("Item " .. id)) .. "|r"
-        .. (have and ("  |cffd0d0d0(" .. TX("total ", "insgesamt ") .. have .. ")|r") or ""))
+    l.id, l.qty = id, qty or 1
+    l.head = COLOR[kind] .. "+" .. l.qty .. " " .. (name or ("Item " .. id)) .. "|r"
+    SetText(l)
     l:ClearAllPoints()
     l:SetPoint("CENTER", anchor, "CENTER", 0, 0)
     l:SetAlpha(0)
@@ -199,6 +206,15 @@ end
 ------------------------------------------------------------
 -- Reading the loot messages: only your own ("Ihr erhaltet Beute: ...")
 ------------------------------------------------------------
+-- 28 Dec 2026 (Andreas: two sharp claws looted, the text said 0 and then 1): the message can come
+-- well before the item is in the bag, 0.4 s were not always enough. So wait for the bags to change,
+-- at most 1.5 s; and a line that is already floating corrects itself (SetText).
+local lastBags = 0
+local function WhenInBags(t0, fn)
+    C_Timer.After(0.1, function()
+        if lastBags >= t0 or GetTime() - t0 >= 1.5 then fn() else WhenInBags(t0, fn) end
+    end)
+end
 local patterns
 local function Pattern(fmt)
     if type(fmt) ~= "string" then return nil end
@@ -230,8 +246,7 @@ local function OnLoot(msg)
             local name = link:match("|h%[(.-)%]|h") or link
             -- 25 Dec 2026: who else wants to know (Farm.lua), not for what you made yourself
             if k ~= 3 and k ~= 6 then for _, fn in ipairs(ns.OnLoot or {}) do pcall(fn, id, qty) end end
-            -- the bags count it a moment later
-            C_Timer.After(0.4, function() pcall(LT.Show, id, qty, name) end)
+            WhenInBags(GetTime() - 0.2, function() pcall(LT.Show, id, qty, name) end)
             return
         end
     end
@@ -241,11 +256,15 @@ LT._OnLoot = OnLoot -- for tests
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("CHAT_MSG_LOOT")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("SKILL_LINES_CHANGED")
 ev:SetScript("OnEvent", function(_, event, msg)
     if event == "CHAT_MSG_LOOT" then
         pcall(OnLoot, msg)
+    elseif event == "BAG_UPDATE_DELAYED" then
+        lastBags = GetTime()
+        for _, l in ipairs(live) do SetText(l) end
     elseif event == "PLAYER_LOGIN" then
         Place()
     else

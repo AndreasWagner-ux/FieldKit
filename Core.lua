@@ -898,6 +898,26 @@ local function PlayerWorld()
     return WorldPos(map, x * 100, y * 100)
 end
 
+-- How far a trainer teaches. The data has no limit (0) for some, like Charles Worth in the Alterac
+-- Mountains: then it follows from the highest recipe he teaches (28 Dec 2026, Andreas: sent to him at
+-- tailoring 123, because only Georgio Bolero counted as a high trainer).
+ns.trainerCaps = {}
+function ns.TrainerCap(key, npc)
+    local c = ns.trainerCaps[key]
+    if not c then
+        c = { data = {}, top = {} }
+        for _, t in ipairs(ns.DB.ProfessionTrainers(key)) do c.data[t[1]] = t[2] end
+        for _, r in ipairs(ns.DB.TrainerRecipes(key)) do
+            for _, t in ipairs(ns.DB.Teachers(r.id)) do c.top[t[1]] = math.max(c.top[t[1]] or 0, r.skill or 0) end
+        end
+        ns.trainerCaps[key] = c
+    end
+    local cap = c.data[npc] or 0
+    if cap > 0 then return cap end
+    local top = c.top[npc] or 0
+    return top > 225 and 300 or top > 150 and 225 or top
+end
+
 -- Some trainers send beginners away (24 Dec 2026, Andreas: Georgio Bolero, who teaches up to 225,
 -- "You need more training" at skill 61; Sellandus, up to 150, taught the same recipes). Seen only
 -- for the crafting main professions; mining, herbalism, skinning, cooking teach everybody.
@@ -907,13 +927,8 @@ function ns.TrainerNeeds(key, id)
     if not p or p.gather or p.secondary then return 0 end
     local v = ns.DB.TrainerVisits()[id]
     if v and v.teach and next(v.teach) then return 0 end -- showed you the list
-    for _, t in ipairs(TD and TD.profs[key] and TD.profs[key].trainers or {}) do
-        if t[1] == id then
-            local cap = t[2] or 0
-            return cap > 225 and 200 or cap > 150 and 125 or 0
-        end
-    end
-    return 0
+    local cap = ns.TrainerCap(key, id)
+    return cap > 225 and 200 or cap > 150 and 125 or 0
 end
 
 -- Of the trainers the data names for a recipe, those who really teach it (25 Dec 2026, Andreas: sent to
@@ -946,7 +961,10 @@ function ns.WhoTeaches(key, spell, ids, learnAt)
 end
 
 -- with key and skill: trainers who would send you away come last, with a note
-local function PickTrainers(ids, max, key, skill)
+-- with spell (28 Dec 2026, Andreas: sent to Georgio Bolero for the Azure Silk Hood, who had nothing for him):
+-- a trainer who showed you this recipe beats one who did not, unless that one is 1000 yards nearer
+-- (crafting main professions only, the others teach everybody)
+local function PickTrainers(ids, max, key, skill, spell)
     local here = PlayerMap()
     -- nearest on your continent first (5 Dec 2026: a trainer you had visited in
     -- Darnassus beat the ones in Stormwind, and no arrow works across continents)
@@ -977,6 +995,10 @@ local function PickTrainers(ids, max, key, skill)
             local need = key and ns.TrainerNeeds(key, id) or 0
             local no = need > (skill or 0) and need > 0
             if no then score = score + 2e6 end
+            local craft = spell and key and ns.Data.PROFS[key]
+            if craft and not craft.gather and not craft.secondary and not (mine and mine.teach and mine.teach[spell]) then
+                score = score + 1000
+            end
             list[#list + 1] = { id = id, score = score, seen = seen,
                 way = { map = mapID, x = x, y = y, name = (mine and mine.name) or (t and t[1]) or ("NPC " .. id) },
                 text = ((mine and mine.name) or (t and t[1]) or ("NPC " .. id)) .. ", "
@@ -1256,7 +1278,7 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
     local icon = ProfIcon(key)
     -- trainer chip
     local chips = {}
-    local pick, total = PickTrainers(ns.WhoTeaches(key, r[1], ids, learnAt), 4, key, math.max(rank, learnAt))
+    local pick, total = PickTrainers(ns.WhoTeaches(key, r[1], ids, learnAt), 4, key, math.max(rank, learnAt), r[1])
     if #pick > 0 then
         local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
         for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
@@ -1303,7 +1325,7 @@ local function DataEntry(key, spell, e, pname, rank, max, fac)
             local info = TD.trainers[t[1]]
             if info and (info[5] == fac or info[5] == "B") then ids[#ids + 1] = info[6] and t[1] or -t[1] end
         end
-        local pick, total = PickTrainers(ids, 4)
+        local pick, total = PickTrainers(ns.WhoTeaches(key, spell, ids, learnAt), 4, key, math.max(rank or 0, learnAt), spell)
         if #pick > 0 then
             local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
             for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end
@@ -2726,7 +2748,7 @@ ns.FK = {
                 if info and (info[5] == fac or info[5] == "B") then ids[#ids + 1] = info[6] and t[1] or -t[1] end
             end
             local mine = char and char.profs[key]
-            local pick, total = PickTrainers(ids, 4, key, mine and mine.rank or 0)
+            local pick, total = PickTrainers(ns.WhoTeaches(key, spell, ids, e[9]), 4, key, math.max(mine and mine.rank or 0, e[9] or 0), spell)
             if #pick > 0 then
                 local tl = { { T("TRAINERS", "Trainers:"), 1, 0.82, 0 } }
                 for _, p in ipairs(pick) do tl[#tl + 1] = { "  " .. p.text, 0.85, 0.85, 0.85 } end

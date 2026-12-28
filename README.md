@@ -47,6 +47,38 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.19
+
+28 December 2026 / 28. Dezember 2026
+
+No new files: a /reload is enough.
+
+### English
+
+- **New in the workbench: "Most profit", once at a vendor and once at the auction house.** Two fields at the top each show the one product from all your professions that brings the most profit right now.
+  - Materials count at the cheapest way to get them: vendor, auction house or made yourself. What you own counts at what selling it would bring.
+  - For the auction house the 5 % cut is taken off. Armor, weapons and bags offered at more than ten times the vendor's price do not count. The price is what sellers ask, so it is a hint and no promise.
+  - The mouse on a field shows the whole calculation. "Open recipe" opens the recipe in the profession window, "Make" makes as many as your bags allow.
+  - If nothing brings a profit, the field shows in orange what comes closest.
+- The two fields replace "Most gold" at the top. The "Gold" view stays.
+- The button for the gathering list is now called "To gathering list". The button "Search in AH" is gone: Shift + click on a material searches for it.
+- Fixed: **the loot text sometimes counted one too few,** because the item was not in the bag yet. It now waits for the bags and corrects itself.
+- Fixed: **the right trainer.** For the crafting main professions a trainer who has already shown you a recipe comes first, and high trainers come last until your skill is high enough.
+
+### Deutsch
+
+Keine neuen Dateien: ein /reload reicht.
+
+- **Neu in der Werkbank: "Am meisten Gewinn", einmal beim Händler und einmal im Auktionshaus.** Zwei Felder ganz oben zeigen je ein Produkt aus allen deinen Berufen, das gerade den meisten Gewinn bringt.
+  - Material zählt mit dem billigsten Weg: Händler, Auktionshaus oder selbst hergestellt. Was du schon hast, zählt mit dem, was es beim Verkauf bringen würde.
+  - Beim Auktionshaus sind 5 % Gebühr abgezogen. Rüstung, Waffen und Taschen, die mehr als das Zehnfache des Händlerpreises kosten sollen, zählen nicht. Der Preis ist, was Verkäufer verlangen, also ein Hinweis und kein Versprechen.
+  - Die Maus auf dem Feld zeigt die ganze Rechnung. "Rezept öffnen" öffnet das Rezept im Berufefenster, "Herstellen" stellt so viele her, wie deine Taschen hergeben.
+  - Bringt nichts Gewinn, steht in Orange, was am nächsten herankommt.
+- Die zwei Felder ersetzen oben "Meistes Gold". Die Ansicht "Gold" bleibt.
+- Der Button für die Sammelliste heißt jetzt "Auf Sammelliste". Der Button "Im AH suchen" ist weg: Umschalt + Klick auf ein Material sucht danach.
+- Behoben: **Der Beute-Text zählte manchmal eins zu wenig,** weil der Gegenstand noch nicht in der Tasche war. Er wartet jetzt auf die Taschen und korrigiert sich selbst.
+- Behoben: **der richtige Lehrer.** Bei den Haupt-Handwerksberufen kommt ein Lehrer zuerst, der dir ein Rezept schon gezeigt hat, und hohe Lehrer kommen zuletzt, solange dein Skill nicht reicht.
+
 ## Version 0.6.18
 
 27 December 2026 / 27. Dezember 2026

@@ -12,10 +12,10 @@ local D = ns.Data
 local WB = {}
 ns.Workbench = WB
 
-local W, H = 820, 624
+local W, H = 820, 656
 local LIST_W = 440
 local ROW_H = 26
-local TOP = -184            -- top of the list and the detail panel
+local TOP = -216            -- top of the list and the detail panel
 local GOLD, GREY, GREEN, RED, ORANGE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff6060", "|cffff8040"
 local LIVE_TTL = 600        -- live AH data counts for 10 minutes
 
@@ -271,6 +271,136 @@ local function UseValue(id, all)
     table.sort(out, function(a, b) return a.per > b.per end)
     return out
 end
+
+------------------------------------------------------------
+-- The one product that pays most when you simply sell it to a vendor, and the one that pays most
+-- at the auction house (28 Dec 2026, Andreas). Everything counts here: what you must buy at the
+-- cheapest price (vendor, AH, or made yourself from its materials), and what you own at what
+-- selling it would bring. So silk that sells better raw is not turned into trousers.
+------------------------------------------------------------
+do
+    local FANTASY = 10 -- single goods (armor, weapons, bags) offered at more than this times the vendor's price
+    local products, memo
+    local yields = {}
+    local function Yield(r)
+        local id = r.recipeID
+        if not id then return 1 end
+        if yields[id] then return yields[id] end
+        local T, n = C_TradeSkillUI, nil
+        if T and T.GetRecipeSchematic then
+            local ok, sch = pcall(T.GetRecipeSchematic, id, false)
+            if ok and sch and type(sch.quantityMin) == "number" and sch.quantityMin > 0 then
+                n = (sch.quantityMin + (sch.quantityMax or sch.quantityMin)) / 2
+            end
+        end
+        if n then yields[id] = n end
+        return n or 1
+    end
+    local function Waiting(r) -- cooldown, like a transmutation
+        local T = C_TradeSkillUI
+        if not (r.recipeID and T and T.GetRecipeCooldown) then return false end
+        local ok, cd = pcall(T.GetRecipeCooldown, r.recipeID)
+        return ok and type(cd) == "number" and cd > 0
+    end
+    local RecipeCost
+    -- n pieces you do not have: cost and how ("vendor", "ah", "make"), nil when they cannot be had now
+    local function Get(id, n, seen)
+        local vend, ah = FK().VendorPrice(id), FK().AuctionPrice(id)
+        local cost, how
+        local function Try(c, h) if c and (not cost or c < cost) then cost, how = c, h end end
+        if vend and ns.VENDOR and ns.VENDOR[id] then Try(vend * n, "vendor") end
+        local lc, _, short, e = LiveCost(id, n)
+        if e then
+            if lc and not short then Try(lc, "ah") end
+        elseif ah then
+            Try(ah * n, "ah")
+        end
+        if not cost and vend then Try(vend * n, "vendor") end
+        local p = products[id]
+        if p and not seen[id] and not Waiting(p) then
+            seen[id] = true
+            local y = Yield(p)
+            local c = RecipeCost(p, math.ceil(n / y), seen)
+            seen[id] = nil
+            if c then Try(c * n / (math.ceil(n / y) * y), "make") end
+        end
+        return cost, how
+    end
+    -- what one piece you own would bring if you sold it (never more than a new one costs)
+    local function Own(id)
+        if memo[id] then return memo[id] end
+        local v = math.max(VendorSell(id) or 0, (FK().AuctionPrice(id) or 0) * AH_CUT)
+        local new = Get(id, 1, {})
+        if new and new < v then v = new end
+        memo[id] = v
+        return v
+    end
+    -- materials for n crafts; parts = { { id, need, own, cost, how } } for the tooltip
+    function RecipeCost(r, n, seen, parts)
+        local sum = 0
+        for _, rg in ipairs(r.reagents or {}) do
+            local id = rg.ids and rg.ids[1]
+            if not id then return nil end
+            local need, have = rg.need * n, 0
+            for _, i in ipairs(rg.ids) do have = have + FK().BagCount(i) end
+            local own = math.min(have, need)
+            local cost, how = own > 0 and own * Own(id) or 0, nil
+            if own < need then
+                local c, h = Get(id, need - own, seen)
+                if not c then return nil end
+                cost, how = cost + c, h
+            end
+            sum = sum + cost
+            if parts then parts[#parts + 1] = { id = id, name = ItemName(id) or rg.name or "?", need = need, own = own, cost = cost, how = how } end
+        end
+        return sum
+    end
+    local function Single(id) -- not stackable
+        local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        return GII and (select(8, GII(id)) or 1) <= 1
+    end
+    -- returns two { x, cost, price, income, profit, parts }; when nothing pays, the one that loses
+    -- least (profit below 1)
+    function WB.BestSale(all)
+        products, memo = {}, {}
+        local c = FK().Char()
+        for _, rec in pairs(c and c.recipes or {}) do
+            for _, r in ipairs(rec.list or {}) do
+                local id = FK().LinkID(r.link)
+                if id and not products[id] and r.reagents and #r.reagents > 0 then products[id] = r end
+            end
+        end
+        local vendor, auction
+        for _, x in ipairs(all) do
+            if x.pid and not Waiting(x.r) then
+                if not x.vendorSell then ItemName(x.pid) end -- not loaded yet: asks the game for it
+                local ah = FK().AuctionPrice(x.pid)
+                if x.vendorSell then
+                    local parts = {}
+                    local cost = RecipeCost(x.r, 1, { [x.pid] = true }, parts)
+                    if cost then
+                        local y = Yield(x.r)
+                        local function Better(old, price, cut)
+                            local income = price * y * cut
+                            local profit = income - cost
+                            if not old or profit > old.profit
+                                or profit == old.profit and x.r.name < old.x.r.name then
+                                return { x = x, cost = cost, price = price, yield = y, income = income, profit = profit, parts = parts }
+                            end
+                            return old
+                        end
+                        vendor = Better(vendor, x.vendorSell, 1)
+                        if ah and not (Single(x.pid) and ah > x.vendorSell * FANTASY) then
+                            auction = Better(auction, ah, AH_CUT)
+                        end
+                    end
+                end
+            end
+        end
+        return vendor, auction
+    end
+end
+
 local function RawGoods(all)
     local ids, seen, list = {}, {}, {}
     for id in pairs(ns.GATHER or {}) do ids[#ids + 1] = id end
@@ -433,7 +563,7 @@ status:SetJustifyH("LEFT")
 local state = { key = nil, mode = "best", sel = nil, offset = 0 }
 local rows, cards, profBtns, modeBtns = {}, {}, {}, {}
 local list = {}          -- analysed recipes of the chosen profession, sorted
-local picks = {}         -- the three recommendations
+local picks = {}         -- cheapest skill point and easiest
 local Refresh            -- set below
 local ShowDetail         -- set below
 
@@ -561,12 +691,11 @@ for i = 1, #MODES do
 end
 
 ------------------------------------------------------------
--- the three recommendations
+-- the recommendations: two for selling (28 Dec 2026), below them skill point and easiest
 ------------------------------------------------------------
-local CARD_W = math.floor((W - 44 - 16) / 3)
+local CARD_W = math.floor((W - 44 - 8) / 2)
 local CARD_LABEL = {
     TX("Cheapest skill point", "Billigster Skillpunkt"),
-    TX("Most gold", "Meistes Gold"),
     TX("Easiest", "Am einfachsten"),
 }
 local function IconBox(parent, size)
@@ -587,36 +716,138 @@ local function SetIcon(box, tex, id)
     box.border:SetColorTexture(QColor(Quality(id)))
 end
 
-for i = 1, 3 do
+local function Card(w, h, x, y)
     local c = CreateFrame("Button", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    c:SetSize(CARD_W, 62)
-    c:SetPoint("TOPLEFT", 22 + (i - 1) * (CARD_W + 8), -112)
+    c:SetSize(w, h)
+    c:SetPoint("TOPLEFT", x, y)
     c:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     c:SetBackdropColor(0.09, 0.07, 0.05, 0.95)
     c:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
     c:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     c.label = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    c.label:SetPoint("TOPLEFT", 10, -7)
-    c.label:SetText(CARD_LABEL[i])
-    c.box = IconBox(c, 32)
-    c.box:SetPoint("TOPLEFT", 9, -22)
-    c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    c.name:SetPoint("TOPLEFT", c.box, "TOPRIGHT", 8, -1)
-    c.name:SetPoint("RIGHT", -8, 0)
-    c.name:SetJustifyH("LEFT"); c.name:SetWordWrap(false)
-    c.value = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.value:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
-    c.value:SetPoint("RIGHT", -8, 0)
-    c.value:SetJustifyH("LEFT"); c.value:SetWordWrap(false)
     c:SetScript("OnClick", function(self)
-        local x = self.x
-        if x then
-            state.sel = x.r.name; ShowDetail(x); Refresh()
-            WB.SecondClick(self, x)
+        local x2 = self.x
+        if x2 then
+            state.sel = x2.r.name; ShowDetail(x2); Refresh()
+            WB.SecondClick(self, x2)
         end
     end)
+    return c
+end
+local function Line(c, font)
+    local t = c:CreateFontString(nil, "OVERLAY", font)
+    t:SetJustifyH("LEFT"); t:SetWordWrap(false)
+    return t
+end
+
+-- sell to a vendor, sell at the auction house: one product each
+for i = 1, 2 do
+    local c = Card(CARD_W, 62, 22 + (i - 1) * (CARD_W + 8), -112)
+    -- the heading on a strip of its own (28 Dec 2026, Andreas: easier to see), the profession on its right
+    local strip = c:CreateTexture(nil, "BORDER")
+    strip:SetPoint("TOPLEFT", 4, -4); strip:SetPoint("TOPRIGHT", -4, -4); strip:SetHeight(18)
+    strip:SetColorTexture(0.36, 0.27, 0.08, 0.9)
+    c.label:SetFontObject("GameFontNormalSmall")
+    c.label:SetPoint("LEFT", strip, "LEFT", 7, 0)
+    c.head = i == 1 and TX("Most profit: Vendor", "Am meisten Gewinn: Händler")
+        or TX("Most profit: Auction house", "Am meisten Gewinn: Auktionshaus")
+    c.label:SetText(c.head)
+    c.prof = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.prof:SetPoint("RIGHT", strip, "RIGHT", -7, 0)
+    c:SetScript("OnClick", function(self)
+        local x = self.x
+        if x then WB.GoTo(x); Refresh(); WB.SecondClick(self, x) end
+    end)
+    c.box = IconBox(c, 32)
+    c.box:SetPoint("TOPLEFT", 9, -24)
+    c.name = Line(c, "GameFontNormal")
+    c.name:SetPoint("TOPLEFT", c.box, "TOPRIGHT", 8, -1)
+    c.name:SetPoint("RIGHT", -118, 0)
+    c.value = Line(c, "GameFontHighlightSmall")
+    c.value:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3)
+    c.value:SetPoint("RIGHT", -118, 0)
+    c.make = CreateFrame("Button", nil, c, "UIPanelButtonTemplate")
+    c.make:SetSize(104, 21); c.make:SetPoint("TOPRIGHT", -9, -30)
+    c.make:SetScript("OnClick", function() if c.x then WB.MakeBest(c.x) end end)
+    Tip(c.make, TX("Make", "Herstellen"),
+        TX("Opens the recipe in the profession window. If that is open and everything is in your bags, it makes as many as possible. Shift + click: one.",
+            "Öffnet das Rezept im Berufefenster. Ist das schon offen und alles in den Taschen, stellt der Button so viele her wie möglich. Umschalt + Klick: eins."))
+    c.make:HookScript("OnEnter", function(self) WB.CoverMake(self, c.x) end)
+    c:SetScript("OnEnter", function(self) WB.SaleTip(self, i) end)
+    c:SetScript("OnLeave", GameTooltip_Hide)
+    WB.sale = WB.sale or {}
+    WB.sale[i] = c
+end
+
+for i = 1, 2 do
+    local c = Card(CARD_W, 28, 22 + (i - 1) * (CARD_W + 8), -178)
+    c.box = IconBox(c, 18)
+    c.box:SetPoint("LEFT", 8, 0)
+    c.label:SetPoint("LEFT", c.box, "RIGHT", 6, 0)
+    c.label:SetText(CARD_LABEL[i])
+    c.value = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.value:SetPoint("RIGHT", -9, 0)
+    c.value:SetJustifyH("RIGHT")
+    c.name = Line(c, "GameFontNormalSmall")
+    c.name:SetPoint("LEFT", c.label, "RIGHT", 8, 0)
+    c.name:SetPoint("RIGHT", c.value, "LEFT", -6, 0)
     cards[i] = c
+end
+
+-- show a recipe that may belong to another profession than the chosen one
+function WB.GoTo(x)
+    if state.key ~= "all" and state.key ~= x.key then
+        state.key, state.offset = x.key, 0
+        S().wbProf = x.key
+    end
+    if state.mode == "raw" then state.mode = "best"; S().wbMode = "best" end
+    state.sel = x.r.name
+    ShowDetail(x)
+end
+
+function WB.SaleTip(c, i)
+    local b = c.best
+    GameTooltip:SetOwner(c, "ANCHOR_BOTTOM")
+    if not b then
+        GameTooltip:SetText(c.head, 1, 1, 1)
+        GameTooltip:AddLine(TX("No recipe can be worked out: a price is missing (scan once at the auction house).",
+            "Kein Rezept lässt sich ausrechnen: Es fehlt ein Preis (einmal im Auktionshaus scannen)."), 1, 0.82, 0, true)
+        GameTooltip:Show()
+        return
+    end
+    GameTooltip:SetText(b.x.r.name, 1, 1, 1)
+    local HOW = { vendor = TX("vendor", "Händler"), ah = "AH", make = TX("make it", "selbst herstellen") }
+    for _, p in ipairs(b.parts) do
+        local from = p.how and HOW[p.how]
+        if p.own > 0 then
+            local mine = p.own .. TX(" in your bags", " in Taschen")
+            from = from and (mine .. ", " .. from) or mine
+        end
+        GameTooltip:AddDoubleLine(p.need .. "x " .. p.name .. " |cff9d9d9d(" .. from .. ")|r", Money(p.cost), 1, 1, 1, 1, 1, 1)
+    end
+    GameTooltip:AddDoubleLine(TX("Materials", "Material"), Money(b.cost), 1, 0.82, 0, 1, 1, 1)
+    local n = b.yield ~= 1 and (" (" .. b.yield .. "x)") or ""
+    GameTooltip:AddDoubleLine((i == 1 and TX("Vendor pays", "Händler zahlt") or TX("AH after the 5 % cut", "AH nach 5 % Gebühr")) .. n,
+        Money(b.income), 1, 0.82, 0, 1, 1, 1)
+    if b.profit >= 1 then
+        GameTooltip:AddDoubleLine(TX("Profit", "Gewinn"), "+" .. Money(b.profit), 1, 0.82, 0, 0.25, 1, 0.25)
+    else
+        GameTooltip:AddDoubleLine(TX("Loss", "Verlust"), "-" .. Money(-b.profit), 1, 0.82, 0, 1, 0.5, 0.25)
+        GameTooltip:AddLine(TX("Right now nothing you can make brings a profit here. This one comes closest.",
+            "Gerade bringt hier nichts, was du herstellen kannst, einen Gewinn. Das hier kommt am nächsten heran."), 1, 0.82, 0, true)
+    end
+    if i == 2 then
+        local age = FK().PriceAge(b.x.pid)
+        if age then GameTooltip:AddLine(age, 0.6, 0.6, 0.6) end
+        GameTooltip:AddLine(TX("The price is what sellers ask. Nobody knows whether somebody buys it.",
+            "Der Preis ist, was Verkäufer verlangen. Ob es jemand kauft, weiß niemand."), 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:AddLine(TX("Materials you own count at what selling them would bring.",
+        "Eigenes Material zählt mit dem, was es beim Verkauf bringen würde."), 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine(TX("Click: show the recipe on the right. Double-click: open it.",
+        "Klick: Rezept rechts zeigen. Doppelklick: Rezept öffnen."), 0.5, 0.75, 1, true)
+    GameTooltip:Show()
 end
 
 ------------------------------------------------------------
@@ -972,8 +1203,6 @@ local function PanelButton(text, w)
     b:SetText(text)
     return b
 end
-local ahBtn = PanelButton(TX("Search in AH", "Im AH suchen"), DW - 24)
-ahBtn:SetPoint("BOTTOMLEFT", 12, 38)
 local openBtn = PanelButton(TX("Open recipe", "Rezept öffnen"), math.floor((DW - 28) / 2))
 openBtn:SetPoint("BOTTOMLEFT", 12, 12)
 local pinBtn = PanelButton(TX("Gathering list", "Sammelliste"), math.floor((DW - 28) / 2))
@@ -983,13 +1212,8 @@ Tip(openBtn, TX("Open recipe", "Rezept öffnen"),
 Tip(pinBtn, TX("Gathering list", "Sammelliste"),
     TX("Put the recipe on the gathering list or take it off (also Blizzard's \"Track recipe\").",
         "Setzt das Rezept auf die Sammelliste oder nimmt es herunter (auch Blizzards \"Rezept listen\")."))
-Tip(ahBtn, TX("Search in AH", "Im AH suchen"),
-    TX("Each click puts the next material you must buy into the search of the auction house.",
-        "Jeder Klick legt das nächste Material, das du kaufen musst, in die Suche des Auktionshauses."))
 
 local cur        -- the recipe shown on the right
-local curGoods   -- or the raw good shown on the right (mode "raw")
-local ahIndex = 0
 
 ------------------------------------------------------------
 -- "Open recipe" in another profession (13 Dec 2026, Andreas): e.g. Mining is open after
@@ -1013,6 +1237,29 @@ local function NeedSwitch(x)
     local PF = _G.ProfessionsFrame
     local shown = PF and PF:IsShown()
     return not (shown and FK().OpenProfKey() == x.key)
+end
+-- the button on the two selling cards (28 Dec 2026)
+function WB.MakeBest(x)
+    WB.GoTo(x)
+    Refresh()
+    if InCombatLockdown() then
+        FK().Print(TX("Not in combat.", "Im Kampf geht das nicht."))
+        return
+    end
+    if NeedSwitch(x) then -- only the secure button on the right may switch the profession
+        FK().Print(TX("Click \"Open recipe\" on the right first, it opens %s.",
+            "Klicke zuerst rechts auf \"Rezept öffnen\", das öffnet %s."):format(ProfName(x.key)))
+        return
+    end
+    OpenNow(x)
+    local n = FK().Craftable(x.r) or 0
+    if n > 1 and IsShiftKeyDown() then n = 1 end
+    local T = C_TradeSkillUI
+    if n < 1 or not x.r.recipeID or not (T and T.CraftRecipe) then return end
+    local ok, left = pcall(T.GetRemainingRecasts or function() return 0 end)
+    if ok and type(left) == "number" and left > 0 then return end
+    if UnitCastingInfo and UnitCastingInfo("player") then return end
+    T.CraftRecipe(x.r.recipeID, n)
 end
 local function Opener(key)
     local p = D.PROFS[key]
@@ -1077,7 +1324,21 @@ function WB.UncoverRow()
     twice:SetAttribute("type1", nil)
     twice:Hide()
     twice:ClearAllPoints()
-    twice.x, twice.b, twice.held = nil, nil, nil
+    twice.x, twice.b, twice.held, twice.go = nil, nil, nil, nil
+end
+-- 28 Dec 2026 (Andreas): "Open recipe" on the two selling cards opens the profession window too. While
+-- the mouse is on the button the same secure button lies over it, if another profession (or none) is open.
+function WB.CoverMake(b, x)
+    if InCombatLockdown() or not x or twice.go and twice.b == b and twice:IsShown() then return end
+    if not NeedSwitch(x) or ns.Covered and ns.Covered(f, b) then return end
+    local spell = Opener(x.key)
+    if not spell then return end
+    twice:SetAttribute("type1", "spell")
+    twice:SetAttribute("spell", spell)
+    twice:ClearAllPoints()
+    twice:SetAllPoints(b)
+    twice.x, twice.b, twice.held, twice.t, twice.go = x, b, nil, nil, true
+    twice:Show()
 end
 local first = {} -- the first click: recipe and time
 function WB.SecondClick(b, x)
@@ -1102,7 +1363,7 @@ function WB.SecondClick(b, x)
     twice:SetAttribute("spell", spell)
     twice:ClearAllPoints()
     twice:SetAllPoints(b)
-    twice.x, twice.b, twice.held, twice.t = x, b, nil, now
+    twice.x, twice.b, twice.held, twice.t, twice.go = x, b, nil, now, nil
     twice:Show()
     C_Timer.After(DOUBLE, function()
         -- pressed and not let go yet: PostClick takes it away
@@ -1117,6 +1378,7 @@ twice:SetScript("PostClick", function(self, button, down)
         -- down and up both arrive: only once
         if not (switchTo and switchTo.id == x.r.recipeID and GetTime() - switchTo.t < 1) then
             switchTo = { key = x.key, id = x.r.recipeID, name = x.r.name, x = x, t = GetTime() }
+            if self.go then WB.GoTo(x); Refresh() end
         end
     end
     self.held = down or nil
@@ -1245,23 +1507,13 @@ do
     end)
 end
 
-local function BuyList(x)
-    local out = {}
-    for _, m in ipairs(x.mats) do
-        if m.missing > 0 and (m.src == "ah" or m.src == "make") then out[#out + 1] = m end
-    end
-    return out
-end
-
 ShowDetail = function(x)
     cur = x
-    curGoods = nil
-    ahIndex = 0
     local shown = x ~= nil
     pBox:SetShown(shown); pName:SetShown(shown); pSub:SetShown(shown); matHead:SetShown(shown)
     sumLine:SetShown(shown)
     for _, s in ipairs(sums) do s.l:SetShown(shown); s.r:SetShown(shown) end
-    ahBtn:SetShown(shown); openBtn:SetShown(shown); pinBtn:SetShown(shown)
+    openBtn:SetShown(shown); pinBtn:SetShown(shown)
     pHint:SetShown(not shown)
     for _, c in ipairs(matCells) do c:Hide() end
     if not shown then UpdateSecure(); return end
@@ -1354,40 +1606,15 @@ ShowDetail = function(x)
         s.r:SetText(l and l[2] or "")
     end
 
-    local buy = BuyList(x)
-    ahBtn:SetEnabled(#buy > 0)
-    ahBtn:SetText(#buy == 0 and TX("Nothing to buy at the AH", "Nichts im AH zu kaufen")
-        or (AHOpen() and TX("Search in AH", "Im AH suchen") .. " (" .. #buy .. ")"
-        or TX("Search in AH (AH closed)", "Im AH suchen (AH zu)")))
     local tracked = x.r.recipeID and FK().TrackedSet and FK().TrackedSet()[x.r.recipeID]
     local pinned = tracked or FK().IsPinned(x.key, x.r.name)
-    pinBtn:SetText(pinned and TX("Off the list", "Von der Liste") or TX("On the list", "Auf die Liste"))
+    pinBtn:SetText(pinned and TX("Off gathering list", "Von Sammelliste") or TX("To gathering list", "Auf Sammelliste"))
     UpdateSecure()
 end
 
-ahBtn:SetScript("OnClick", function(self)
-    if curGoods and not cur then
-        if not AHOpen() then FK().Print(TX("Open the auction house first.", "Öffne zuerst das Auktionshaus.")); return end
-        if ns.AHSearch then ns.AHSearch(curGoods.id) end
-        return
-    end
-    if not cur then return end
-    local buy = BuyList(cur)
-    if #buy == 0 then return end
-    if not AHOpen() then
-        FK().Print(TX("Open the auction house first.", "Öffne zuerst das Auktionshaus."))
-        return
-    end
-    ahIndex = ahIndex % #buy + 1
-    local m = buy[ahIndex]
-    if ns.AHSearch and ns.AHSearch(m.id) then
-        self:SetText(TX("AH: ", "AH: ") .. m.name .. " (" .. ahIndex .. "/" .. #buy .. ")")
-    end
-end)
 -- raw goods on the right: sell or craft? (13 Dec 2026)
 function WB.ShowGoods(g)
     ShowDetail(nil)
-    curGoods = g
     if not g then return end
     pHint:Hide()
     pBox:Show(); pName:Show(); pSub:Show(); matHead:Show(); sumLine:Show()
@@ -1442,9 +1669,6 @@ function WB.ShowGoods(g)
         sm.l:SetText(l and (GREY .. l[1] .. "|r") or "")
         sm.r:SetText(l and l[2] or "")
     end
-    ahBtn:Show()
-    ahBtn:SetEnabled(true)
-    ahBtn:SetText(AHOpen() and TX("Search in AH", "Im AH suchen") or TX("Search in AH (AH closed)", "Im AH suchen (AH zu)"))
 end
 
 openBtn:SetScript("OnClick", function()
@@ -1506,9 +1730,9 @@ end
 local function PickTop()
     picks = {}
     local used = {}
-    for i, mode in ipairs({ "skill", "gold", "easy" }) do
+    for i, mode in ipairs({ "skill", "easy" }) do
         local less = Less(mode)
-        local function Ok(x) return Keep(mode, x) and not x.short and (mode ~= "gold" or (x.profit or 0) > 0) end
+        local function Ok(x) return Keep(mode, x) and not x.short end
         -- the best recipe that is not on another card yet; if there is none, the best one
         local best, any
         for _, x in ipairs(WB.all or {}) do
@@ -1532,8 +1756,6 @@ local function PickTop()
             if i == 1 then
                 v = x.perPoint <= 0 and (GREEN .. TX("free from your bags", "kostenlos aus Taschen") .. "|r")
                     or (GOLD .. Money(x.perPoint) .. TX(" per point", " / Punkt") .. "|r")
-            elseif i == 2 then
-                v = GREEN .. "+" .. Money(x.profit) .. TX(" profit", " Gewinn") .. "|r"
             else
                 if x.make > 0 then v = GREEN .. TX("all in your bags, ", "alles in Taschen, ") .. x.make .. "x|r"
                 elseif x.needAH then v = GOLD .. x.missKinds .. TX(" missing, AH ", " fehlen, AH ") .. Money(x.cost) .. "|r"
@@ -1545,8 +1767,45 @@ local function PickTop()
         else
             c.box:Hide()
             c.name:SetText(GREY .. TX("nothing right now", "gerade nichts") .. "|r")
-            c.value:SetText(i == 2 and not FK().PricesAvailable() and (ORANGE .. TX("no AH prices yet", "noch keine AH-Preise") .. "|r") or "")
+            c.value:SetText("")
             c:Disable()
+        end
+    end
+end
+
+-- every profession of the character counts, whichever is chosen above (28 Dec 2026, Andreas: with
+-- cooking chosen both fields said that nothing pays, the linen bag belongs to tailoring)
+local function PickSale()
+    local all, have, c0 = {}, {}, FK().Char()
+    for _, x in ipairs(WB.all or {}) do all[#all + 1] = x; have[x.key] = true end
+    local products
+    for _, key in ipairs(CraftKeys()) do
+        if not have[key] then
+            products = products or FK().MyProducts()
+            local rank = c0.profs[key] and c0.profs[key].rank or 0
+            for _, r in ipairs(c0.recipes[key].list) do
+                if r.reagents and #r.reagents > 0 then all[#all + 1] = Analyze(key, r, rank, products) end
+            end
+        end
+    end
+    local best = { WB.BestSale(all) }
+    for i = 1, 2 do
+        local c, b = WB.sale[i], best[i]
+        local x = b and b.x
+        c.best, c.x = b, x
+        c.prof:SetText(b and ProfName(x.key) or "")
+        c.box:SetShown(b ~= nil); c.make:SetShown(b ~= nil)
+        if b then
+            SetIcon(c.box, RecipeIcon(x.key, x.r, x.pid), x.pid)
+            c.box.count:SetText(x.make > 0 and x.make or "")
+            c.name:SetText("|cff" .. (D.DIFF_COLOR[x.kind] or "ffffff") .. x.r.name .. "|r")
+            c.value:SetText((b.profit >= 1 and (GREEN .. "+" .. Money(b.profit)) or (ORANGE .. TX("no profit, ", "kein Gewinn, ") .. "-" .. Money(-b.profit)))
+                .. "|r" .. GREY .. "  (" .. Money(b.cost) .. TX(" to ", " auf ") .. Money(b.income) .. ")|r")
+            c.make:SetText(x.make > 0 and not NeedSwitch(x) and (TX("Make ", "Herstellen ") .. x.make .. "x") or TX("Open recipe", "Rezept öffnen"))
+        else
+            c.name:SetText(GREY .. TX("no price known", "kein Preis bekannt") .. "|r")
+            c.value:SetText(i == 2 and not FK().PricesAvailable()
+                and (ORANGE .. TX("no AH prices yet", "noch keine AH-Preise") .. "|r") or "")
         end
     end
 end
@@ -1562,6 +1821,9 @@ local function QueueLive()
     end
     Add(cur)
     for _, x in ipairs(picks) do Add(x) end
+    for _, c in ipairs(WB.sale) do
+        for _, p in ipairs(c.best and c.best.parts or {}) do if p.how == "ah" then Queue(p.id) end end
+    end
     if state.mode ~= "raw" then
         for i = 1, math.min(#list, 12) do Add(list[state.offset + i] or list[i]) end
     end
@@ -1615,6 +1877,7 @@ Refresh = function()
                 "Kein Rezept bringt gerade Skillpunkte. Lerne neue Rezepte beim Lehrer."))
     end
     PickTop()
+    PickSale()
     if raw then
         local sel
         for _, g in ipairs(list) do if g.id == state.selGoods then sel = g end end
