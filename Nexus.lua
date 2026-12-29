@@ -12,6 +12,7 @@ local OLD = not DB or (DB.VERSION or 0) < 2
 -- too old: empty answers instead of errors, and a message at login
 if OLD then DB = setmetatable({}, { __index = function() return function() return {} end end }) end
 ns.DB = DB
+ns.NexusOld = OLD -- for the info window
 
 ------------------------------------------------------------
 -- The data

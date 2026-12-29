@@ -211,24 +211,10 @@ end
 ------------------------------------------------------------
 -- Info window
 ------------------------------------------------------------
-local info
+-- without a key the short window (Info.lua), with a key the long one at that Abschnitt (Help.lua)
 local function ToggleInfo(key)
-    -- 11 Dec 2026: the new info window (Help.lua) replaces this one; key = Abschnitt to open at
-    if ns.ToggleHelp then return ns.ToggleHelp(type(key) == "string" and key or nil) end
-    if not info then
-        info = Window("FieldkitInfo", 440, 200, L.INFO_TITLE)
-        local y = -38
-        for _, line in ipairs(L.INFO) do
-            local fs = info:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            fs:SetPoint("TOPLEFT", 16, y)
-            fs:SetWidth(408)
-            fs:SetJustifyH("LEFT")
-            fs:SetText(line)
-            y = y - math.max(10, fs:GetStringHeight()) - 3
-        end
-        info:SetHeight(-y + 16)
-    end
-    info:SetShown(not info:IsShown())
+    if type(key) == "string" then return ns.ToggleHelp(key) end
+    ns.Info.Toggle()
 end
 ns.ToggleInfo = ToggleInfo
 
@@ -591,7 +577,7 @@ local function ResetWindows()
     end
 end
 
-ns.ResetWindows = function(...) ResetWindows(...); if ns.Farm then ns.Farm.ResetPlace() end end
+ns.ResetWindows = function(...) ResetWindows(...); if ns.Farm then ns.Farm.ResetPlace() end; if ns.Better then ns.Better.ResetPlace() end end
 
 local function Build()
     win = Window("FieldkitSettings", COL_W * 2 + 14, 600, "Fieldkit [Forever] " .. Version())
@@ -633,6 +619,15 @@ local function Build()
                 function(v) S().sendBag = v end,
                 de and "Dieselbe Liste neben den offenen Taschen, damit du unterwegs siehst, was du verschicken kannst. Im Kampf, beim Händler, im Auktionshaus, beim Handeln und an der Bank bleibt sie weg."
                     or "The same list beside your open bags, so you see on the way what you can send. It stays away in combat, at vendors, the auction house, trades and the bank."))
+    end
+
+    -- 29 Dec 2026 (Andreas): something better to wear in the bags (Better.lua)
+    do
+        local de = GetLocale() == "deDE"
+        Pair(Chk(de and "Besseres in der Tasche melden" or "Tell me about better gear in my bags", function() return S().bagBetter ~= false end,
+            function(v) S().bagBetter = v; if ns.Better then ns.Better.Switched() end end,
+            de and "Liegt nach dem Looten, einer Quest oder einem Einkauf etwas in der Tasche, das mindestens 5 % besser ist als das, was du trägst, zeigt ein kleines Fenster, was sich ändert, mit \"Anziehen\" und \"In der Tasche lassen\". Nicht im Kampf. Jedes Teil nur einmal, alle auf einmal mit /fk tasche."
+                or "If something in your bags is at least 5 % better than what you wear, after looting, a quest or shopping, a small window shows what changes, with \"Equip\" and \"Leave in the bag\". Not in combat. Every item only once, all of them with /fk bags.", true))
     end
 
     -- Prices (auction house): source and Fieldkit's own scan (8 Dec 2026)
@@ -921,16 +916,17 @@ local function Build()
         self:ClearAllPoints()
         self:SetPoint("CENTER")
         self:Raise()
-        if ns.Modal then ns.Modal(true) end
         ns.SettingsRefresh()
         if ns.Arrow then ns.Arrow.SetMovable(true) end
         if ns.LootText then ns.LootText.SetMovable(true) end
     end)
     win:SetScript("OnHide", function()
-        if ns.Modal then ns.Modal(false) end
+        local h = _G.FieldkitHelp -- it lay above the setup
+        if h then h:SetFrameStrata("HIGH") end
         if ns.Arrow then ns.Arrow.SetMovable(false) end
         if ns.LootText then ns.LootText.SetMovable(false) end
     end)
+    ns.MakeModal(win)
 end
 
 function ns.SettingsRefresh()

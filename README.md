@@ -44,8 +44,46 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk erz` ore arrow on or off
 - `/fk auto` open together with the profession window on or off
 - `/fk reset` all Fieldkit windows back to the middle of the screen
+- `/fk bags` (or `/fk tasche`) everything in your bags that is better than what you wear
+- `/fk help` (or `/fk hilfe`) info window, with the changelog and all details
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
+
+## Version 0.6.20
+
+29 December 2026 / 29. Dezember 2026
+
+**New files: please restart the game,** a /reload is not enough. NexusDB 0.1.10 is recommended.
+
+### English
+
+- **New: better in your bags.** If something in your bags is at least 5 % better than what you wear, a small window shows what changes in plus and minus, with "Equip" and "Leave in the bag".
+  - It looks after looting, quests, shopping, mail and a new level, never in combat. Several items stand below each other, only the best one for each slot.
+  - Items that become soulbound when equipped are marked, and "Equip all" leaves them out. If one of your other characters could use such an item more, the window says so.
+  - Every item is asked about once. `/fk bags` shows all of them again. Trinkets stay out, because their effects cannot be judged. Switch in the setup under "General".
+- **New in Upgrades: "Buy from a vendor".** Shows in gold what vendors sell ready-made for gold, for you and all your alts, with the price. A click sets the arrow to the nearest vendor. It only counts if it is clearly better than what is worn and beats everything you can make.
+- **New: a short info window,** in English and German, with flags to choose the language. It opens once after the first login. The long help is behind the button "Details".
+- **New: changelog in the game.** It opens once after every update and shows the last five versions.
+- The Fieldkit icon in the title bar of every window opens the profession window along with the overview (not in combat).
+- **The setup always lies on top.** While it is open, the rest of the screen is slightly dark and takes no clicks. In combat this goes away by itself. The field for the loot text has a tooltip that explains it.
+- Thrown weapons are no upgrade for hunters any more. Items that only certain classes can wear are only suggested to them.
+- Fixed: the leyline arrow (Skyborne) casts your racial like the action bar does, so also while the buff is still running.
+
+### Deutsch
+
+**Neue Dateien: bitte das Spiel neu starten,** ein /reload reicht nicht. NexusDB 0.1.10 wird empfohlen.
+
+- **Neu: Besseres in der Tasche.** Liegt in deinen Taschen etwas, das mindestens 5 % besser ist als das, was du trägst, zeigt ein kleines Fenster die Änderungen in Plus und Minus, mit "Anziehen" und "In der Tasche lassen".
+  - Es schaut nach dem Looten, nach Quests, Einkäufen, Post und einer neuen Stufe nach, nie im Kampf. Mehrere Teile stehen untereinander, für jeden Platz nur das beste.
+  - Teile, die beim Anziehen seelengebunden werden, sind markiert, und "Alle anziehen" lässt sie aus. Bringt so ein Teil einem anderen deiner Charaktere mehr, steht das dabei.
+  - Jedes Teil wird einmal gefragt. `/fk tasche` zeigt alle noch einmal. Schmuckstücke fehlen, weil sich ihre Effekte nicht bewerten lassen. Schalter im Setup unter "Allgemein".
+- **Neu in Upgrades: "Beim Händler kaufen".** Zeigt in Gold, was es bei Händlern fertig für Gold gibt, für dich und alle deine Twinks, mit Preis. Ein Klick setzt den Richtungspfeil zum nächsten Händler. Es zählt nur, wenn es deutlich besser ist als das, was getragen wird, und besser als alles, was du herstellen kannst.
+- **Neu: ein kurzes Info-Fenster,** auf Deutsch und Englisch, mit Flaggen für die Sprache. Es öffnet sich einmal nach dem ersten Login. Die ausführliche Hilfe steht hinter dem Button "Details".
+- **Neu: Changelog im Spiel.** Er öffnet sich einmal nach jedem Update und zeigt die letzten fünf Versionen.
+- Das Fieldkit-Icon in der Titelleiste jedes Fensters öffnet neben der Übersicht auch das Berufefenster (nicht im Kampf).
+- **Das Setup liegt immer ganz oben.** Solange es offen ist, wird der Rest des Bildschirms leicht dunkel und nimmt keine Klicks an. Im Kampf verschwindet das von selbst. Das Feld für den Beute-Text hat einen Tooltip, der es erklärt.
+- Wurfwaffen sind für Jäger kein Upgrade mehr. Was nur bestimmte Klassen tragen können, wird nur ihnen vorgeschlagen.
+- Behoben: Der Leylinien-Pfeil (Skyborne) wirkt deine Volksfähigkeit wie die Aktionsleiste, also auch, solange der Buff noch läuft.
 
 ## Version 0.6.19
 

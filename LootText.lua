@@ -99,7 +99,7 @@ local function Place()
     anchor:SetPoint("CENTER", UIParent, "CENTER", p and p[1] or 0, p and p[2] or 60)
 end
 
-anchor:SetScript("OnDragStart", function(self) if self.movable then self:StartMoving() end end)
+anchor:SetScript("OnDragStart", function(self) if self.movable then GameTooltip:Hide(); self:StartMoving() end end)
 anchor:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local x, y = self:GetCenter()
@@ -108,11 +108,28 @@ anchor:SetScript("OnDragStop", function(self)
     Place()
 end)
 
+-- 29 Dec 2026 (Andreas): what is this field for? (takes the mouse only while the setup is open)
+anchor:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(TX("Loot text", "Beute-Text"), 1, 1, 1)
+    GameTooltip:AddLine(TX("Whatever you loot floats up from here and fades, with the number you now carry.",
+        "Was du erbeutest, schwebt von hier nach oben und verblasst, mit der Anzahl, die du jetzt dabeihast."), 1, 0.82, 0, true)
+    GameTooltip:AddLine(TX("Green: for this character's professions", "Grün: für die Berufe dieses Charakters"), 0.25, 1, 0.25, true)
+    GameTooltip:AddLine(TX("Yellow: for another of your characters", "Gelb: für einen anderen deiner Charaktere"), 1, 0.82, 0, true)
+    GameTooltip:AddLine(TX("Grey: the rest", "Grau: der Rest"), 0.63, 0.63, 0.63, true)
+    GameTooltip:AddLine(TX("Drag: move the start point. This field is only visible while the setup is open.",
+        "Ziehen: Startpunkt verschieben. Das Feld siehst du nur bei offenem Setup."), 0.5, 0.75, 1, true)
+    GameTooltip:Show()
+end)
+anchor:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 -- shown with a frame while the setup is open, so it can be moved
 function LT.SetMovable(on)
     anchor.movable = on and On() or false
     anchor:EnableMouse(anchor.movable)
+    if not anchor.movable and GameTooltip:IsOwned(anchor) then GameTooltip:Hide() end
     anchor:SetAlpha(anchor.movable and 1 or 0)
+    anchor:SetFrameStrata(anchor.movable and "FULLSCREEN_DIALOG" or "HIGH") -- the setup is modal
     Place()
 end
 

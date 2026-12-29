@@ -67,6 +67,9 @@ local function CanUse(cls, level, classID, subID, equipLoc, subType)
     return true
 end
 
+-- 29 Dec 2026 (Andreas): a hunter can wield a thrown weapon, but shots need a bow, crossbow or gun
+function ns.NoThrow(cls, classID, subID) return cls == "HUNTER" and classID == 2 and subID == 16 end
+
 local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
     local _, cls = UnitClass("player")
     local level = UnitLevel("player")
@@ -75,6 +78,9 @@ local function RateGear(link, minLevel, equipLoc, classID, subID, subType)
         return { state = "no", lines = { Line(TX("No bonus for your character (cosmetic item).", "Kein Vorteil für deinen Charakter (nur Aussehen)."), RED) } }
     end
     local ok, why = CanUse(cls, level, classID, subID, equipLoc, subType)
+    if ok and ns.NoThrow(cls, classID, subID) then
+        ok, why = false, TX("Thrown weapon: no replacement for a hunter's bow or gun.", "Wurfwaffe: für Jäger kein Ersatz für Bogen oder Schusswaffe.")
+    end
     if not ok then
         return { state = "no", lines = { Line(why, RED) } }
     end
@@ -272,11 +278,45 @@ function ns.DebugTooltipText(link)
     return TooltipText(link)
 end
 
+-- "Classes: Rogue" in the tooltip (29 Dec 2026, Andreas: rogue bracers for his hunter): the game has
+-- no function for it, so the line is read once for each item. link -> { CLASS = true } or false (all)
+local onlyFor = {}
+local function AllowedFor(cls, link)
+    local set = onlyFor[link]
+    if set == nil then
+        local get = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+        if not get then return true end
+        local ok, data = pcall(get, link)
+        if not (ok and data and data.lines and #data.lines > 1) then return true end -- not loaded yet: ask again
+        set = false
+        local head = (ITEM_CLASSES_ALLOWED or (DE and "Klassen: %s" or "Classes: %s")):match("^(.-)%%") or ""
+        for _, l in ipairs(data.lines) do
+            local t = l.leftText
+            if type(t) == "string" and not (issecretvalue and issecretvalue(t)) then
+                t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                if head ~= "" and t:sub(1, #head) == head then
+                    set = {}
+                    for name in t:sub(#head + 1):gmatch("[^,]+") do
+                        name = name:match("^%s*(.-)%s*$")
+                        for _, names in ipairs({ LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {} }) do
+                            for token, n in pairs(names) do if n == name then set[token] = true end end
+                        end
+                    end
+                    if not next(set) then set = false end -- names not understood: rather allow it
+                end
+            end
+        end
+        onlyFor[link] = set
+    end
+    return not set or set[cls] == true
+end
+
 -- For other characters (11 Dec 2026, Chars.lua): can a class use it, and its value for a class
 ns.GearCanUse = function(cls, level, link)
     local _, _, _, _, _, _, subType, _, equipLoc, _, _, classID, subID = GetInfo(link)
     if not equipLoc or not D.SLOTS[equipLoc] then return false end
-    return (CanUse(cls, level or 60, classID, subID, equipLoc, subType))
+    if not CanUse(cls, level or 60, classID, subID, equipLoc, subType) or ns.NoThrow(cls, classID, subID) then return false end
+    return AllowedFor(cls, link)
 end
 ns.GearScore = function(link, cls)
     return Score(Stats(link), D.WEIGHTS[cls] or D.WEIGHTS.DEFAULT)

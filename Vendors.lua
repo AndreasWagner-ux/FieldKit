@@ -308,14 +308,19 @@ function V.ArrowRepair()
 end
 
 -- nearest vendor that sells an item: { v, dist, price, stack, flags } or nil
-function V.NearestFor(id)
+-- plain (29 Dec 2026): only vendors seen in Forever that take gold and ask for no reputation;
+-- then also .more = how many others have it
+local function Plain(v, s) return v.seen and s[4] < 2 and (s[2] or 0) > 0 end
+function V.NearestFor(id, plain)
+    local count = 0
     local pc, px, py = PlayerWorld()
     local fac = Faction()
     local best, bestScore, bestD, row
     for _, v in ipairs(Build()) do
         if not fac or v.side == "B" or v.side == fac then
             for _, s in ipairs(v.stock) do
-                if s[1] == id then
+                if s[1] == id and (not plain or Plain(v, s)) then
+                    count = count + 1
                     local d = Dist(v, pc, px, py)
                     local score = d
                     -- confirmed vendors with normal stock first
@@ -331,8 +336,47 @@ function V.NearestFor(id)
         end
     end
     if not best then return nil end
-    return { v = best, dist = bestD, price = row[2], stack = row[3], flags = row[4] }
+    return { v = best, dist = bestD, price = row[2], stack = row[3], flags = row[4], more = count - 1 }
 end
+
+-- Armor and weapons my faction can buy ready-made for gold (29 Dec 2026, Andreas; Upgrades.lua):
+-- { { id, price }, ... }, the same table until the vendor list is made anew with something else in it
+-- Not these two (29 Dec 2026): Deliana and Mokvar only replace pieces of the level 60 dungeon sets
+-- for those who did the quests.
+local NO_GEAR = { [230319] = true, [230317] = true }
+local gear, gearAll, gearSum
+function V.Gear()
+    local list = Build()
+    if gear and gearAll == list then return gear end
+    local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not instant then return {} end
+    local fac, low, sum = Faction(), {}, 0
+    for _, v in ipairs(list) do
+        if not NO_GEAR[v.npc] and (not fac or v.side == "B" or v.side == fac) then
+            for _, s in ipairs(v.stock) do
+                if Plain(v, s) then
+                    local price = s[2] / math.max(1, s[3] or 1)
+                    if not low[s[1]] or price < low[s[1]] then low[s[1]] = price end
+                end
+            end
+        end
+    end
+    local out = {}
+    for id, price in pairs(low) do
+        local _, _, _, loc, _, class = instant(id)
+        if (class == 2 or class == 4) and ns.Data.SLOTS[loc] then
+            out[#out + 1] = { id = id, price = price }
+            sum = sum + id + price
+        end
+    end
+    gearAll = list
+    if not gear or sum ~= gearSum then
+        table.sort(out, function(a, b) return a.id < b.id end)
+        gear, gearSum = out, sum
+    end
+    return gear
+end
+function V.ArrowToVendor(v, id) ArrowTo(v, ItemIcon(id)) end
 
 -- Not for gold (24 Dec 2026, Andreas: Haldor went to Redridge for a pattern that costs Favor).
 -- The real price is read at the vendor (Gather.lua, LearnVendor) and kept: costSeen[item] = { gold, n, name, ... }.

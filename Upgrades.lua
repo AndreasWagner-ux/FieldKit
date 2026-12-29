@@ -2,7 +2,8 @@
 -- What this character can craft (learned recipes only) that makes one of my characters stronger.
 -- Page 1: every character with what helps right now (green) and, for a chosen number of levels
 -- ahead, what comes later (orange); with a switch also recipes to learn from trainers or vendors
--- (blue). Page 2: one character with every slot, worn against craftable.
+-- (blue) and ready-made things to buy from vendors (gold, 29 Dec 2026). Page 2: one character with
+-- every slot, worn against craftable.
 -- Judged by talent tree, not by class alone. Every character saves what it wears, its talents and
 -- its experience, so the others can be judged while they are logged out.
 -- License: GPL-3.0-or-later
@@ -13,7 +14,7 @@ local D = ns.Data
 local UP = {}
 ns.Upgrades = UP
 
-local W, H = 820, 624
+local W, H = 820, 642
 local GOLD, GREY, GREEN, ORANGE, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffffb84d", "|cff7cc0ff"
 local DE = GetLocale() == "deDE"
 local function TX(en, de) return DE and de or en end
@@ -97,14 +98,14 @@ local pending = false   -- an item was not in the game's memory yet: look again 
 -- "item:2304::::" without color and name: those are in the client language of the day it was saved
 local function Bare(link) return type(link) == "string" and link:match("item:[%-%d:]+") or nil end
 local function Info(link)
-    local name, _, q, _, minLevel, _, _, _, loc, icon, _, classID, _, bind = GII(link)
+    local name, _, q, ilvl, minLevel, _, _, _, loc, icon, _, classID, _, bind = GII(link)
     if not name then
         pending = true
         local id = tonumber(link:match("item:(%d+)"))
         if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
         return nil
     end
-    return { name = name, q = q or 1, min = minLevel or 0, loc = loc, icon = icon, class = classID, bind = bind }
+    return { name = name, q = q or 1, min = minLevel or 0, ilvl = ilvl or 0, loc = loc, icon = icon, class = classID, bind = bind }
 end
 local statCache = {}
 local function Stats(link)
@@ -233,6 +234,14 @@ function UP.Gain(c, link)
     if not (cls and c.wear and link) then return nil end
     local i = Info(link)
     if not (i and D.SLOTS[i.loc]) then return nil end
+    -- Worn things the game has not loaded yet would count as nothing, and everything would look better
+    -- (29 Dec 2026, Andreas: a worse robe for Wilhelm). Ask for them and judge when they are there.
+    if i.loc == "INVTYPE_2HWEAPON" or D.SLOTS[i.loc][1] == 17 then
+        if c.wear[16] and not Info(c.wear[16]) or c.wear[17] and not Info(c.wear[17]) then return nil end
+    end
+    for _, s in ipairs(D.SLOTS[i.loc]) do
+        if c.wear[s] and not Info(c.wear[s]) then return nil end
+    end
     local tree = TreeOf(c)
     local olds, slot = Replaces(c, i.loc, cls, tree)
     local old = 0
@@ -317,6 +326,99 @@ local function Studies(out)
     end
     return profs
 end
+-- Ready-made armor and weapons from vendors (29 Dec 2026, Andreas). The game loads what it does not
+-- know yet, BATCH at a time; goodsN goes up when more is known, then the characters are judged anew.
+do -- a file can only have 200 locals
+local BATCH = 80
+local goods, goodsFrom, goodsN, goodsTimer = {}, nil, 0, nil
+function UP.Goods()
+    if S().upNoBuy or not (ns.Vendors and ns.Vendors.Gear) then return nil end
+    local list = ns.Vendors.Gear()
+    if list ~= goodsFrom then
+        local old = {}
+        for _, x in ipairs(goods) do old[x.id] = x end
+        goodsFrom, goods, goodsN = list, {}, goodsN + 1
+        for _, e in ipairs(list) do
+            local x = old[e.id] or { id = e.id, link = "item:" .. e.id, r = {}, buy = true }
+            x.price = e.price
+            goods[#goods + 1] = x
+        end
+    end
+    local now, asked, open = GetTime(), 0, false
+    for _, x in ipairs(goods) do
+        if not x.i and (x.tries or 0) <= 3 then
+            if GII(x.link) then
+                x.i, goodsN = Info(x.link), goodsN + 1
+                -- no level on it, but far too good: made for the level that such items normally need
+                if x.i.min == 0 and x.i.ilvl > 10 then x.i.min = math.min(60, x.i.ilvl - 5) end
+            elseif not x.askT or now - x.askT > 5 then
+                if asked < BATCH then
+                    asked, x.askT, x.tries = asked + 1, now, (x.tries or 0) + 1
+                    if x.tries <= 3 then Info(x.link) end -- asks the game for it
+                end
+                open = true
+            else
+                open = true
+            end
+        end
+    end
+    -- more to ask for: come back, also when the game does not answer
+    if open and not goodsTimer then
+        goodsTimer = C_Timer.NewTimer(0.6, function() goodsTimer = nil; if UP.Refresh then UP.Refresh() end end)
+    end
+    return goods
+end
+-- the best thing to buy for every slot: wearable now, else within the levels looked ahead.
+-- Kept until the character, the switches or the list of goods change.
+local buyCache = {}
+function UP.BestBuys(ck, c, cls, level, tree, ahead, list)
+    local sig = { cls, level, tree or 0, ahead, goodsN, c.arms and 1 or 0 }
+    for slot = 1, 18 do
+        local w = c.wear[slot]
+        sig[#sig + 1] = w and (w .. (Info(w) and "" or "?")) or "-" -- "?": not loaded yet, judge again later
+    end
+    for sub in pairs(ARMS) do if c.arms and c.arms[sub] then sig[6] = sig[6] + 2 ^ sub end end
+    sig = table.concat(sig, "/")
+    local b = buyCache[ck]
+    if b and b.sig == sig then return b end
+    b = { sig = sig, now = {}, later = {}, any = false }
+    for _, x in ipairs(list) do
+        if x.i and x.i.min - level <= ahead and ns.GearCanUse(cls, 60, x.link) then
+            b.any = true
+            local need = x.i.min
+            if not ns.GearCanUse(cls, level, x.link) then need = math.max(need, 40) end -- mail or plate
+            local learn = UP.Unlearned(c, x.link)
+            if learn == true and WeaponSub(x.link) == 6 then need = math.max(need, 20) end
+            if learn ~= "?" and need - level <= ahead then
+                local gain, slot, olds = UP.Gain(c, x.link)
+                -- it costs money: at least a tenth better than what is worn
+                if gain and gain >= MIN_GAIN and gain >= 0.1 * (Score(x.link, cls, tree) - gain) then
+                    local two = x.i.loc == "INVTYPE_2HWEAPON" and c.wear[17] and true or nil
+                    local t = need <= level and not learn and not two and b.now or b.later
+                    local u = t[slot]
+                    -- as good but cheaper wins too
+                    if not u or gain > u.gain or (gain == u.gain and x.price < u.x.price) then
+                        t[slot] = { x = x, gain = gain, slot = slot, olds = olds, need = need, lv = need - level, learn = learn, two = two }
+                    end
+                end
+            end
+        end
+    end
+    buyCache[ck] = b
+    return b
+end
+
+end
+-- "59s 6c": the two biggest coins, short enough to stand under an icon
+function UP.ShortPrice(c)
+    c = math.floor((c or 0) + 0.5)
+    local g, si, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+    local function coin(n, tex) return n .. "|TInterface\\MoneyFrame\\UI-" .. tex .. "Icon:11:11|t" end
+    if g > 0 then return coin(g, "Gold") .. (si > 0 and g < 100 and (" " .. coin(si, "Silver")) or "") end
+    if si > 0 then return coin(si, "Silver") .. (k > 0 and (" " .. coin(k, "Copper")) or "") end
+    return coin(k, "Copper")
+end
+
 -- what else it takes to get the recipe: reputation, a quest
 local function Condition(x)
     local e, out = x.e, {}
@@ -357,8 +459,8 @@ function UP.OtherCost(x)
     return nil
 end
 
-local function Check(ck, c, cands, ahead)
-    local res = { ck = ck, c = c, now = {}, later = {}, study = {}, nNow = 0, nLater = 0, any = false, noData = not c.wear }
+local function Check(ck, c, cands, ahead, shop)
+    local res = { ck = ck, c = c, now = {}, later = {}, study = {}, buy = {}, nNow = 0, nLater = 0, nBuy = 0, any = false, noData = not c.wear }
     local cls, level = c.info and c.info.class, c.info and c.info.level or 1
     local me = ck == MyKey()
     if me then level = UnitLevel("player") or level end
@@ -397,6 +499,20 @@ local function Check(ck, c, cands, ahead)
         local n, l = res.now[slot], res.later[slot]
         if (n and u.gain < n.gain + MIN_GAIN) or (l and u.gain < l.gain + MIN_GAIN) then res.study[slot] = nil end
     end
+    -- to buy: only what beats everything that can be made by then
+    if shop and c.wear then
+        local b = UP.BestBuys(ck, c, cls, level, res.tree, ahead, shop)
+        res.any = res.any or b.any
+        for slot, u in pairs(b.now) do
+            local n = res.now[slot]
+            if not n or u.gain >= n.gain + MIN_GAIN then res.buy[slot] = u end
+        end
+        for slot, u in pairs(b.later) do
+            local n, l = res.now[slot], res.later[slot]
+            if not res.buy[slot] and (not n or u.gain >= n.gain + MIN_GAIN) and (not l or u.gain >= l.gain + MIN_GAIN) then res.buy[slot] = u end
+        end
+    end
+    for _ in pairs(res.buy) do res.nBuy = res.nBuy + 1 end
     for _ in pairs(res.now) do res.nNow = res.nNow + 1 end
     for _ in pairs(res.later) do res.nLater = res.nLater + 1 end
     return res
@@ -413,10 +529,11 @@ function UP.Results()
         for _, key in ipairs(D.ORDER) do if more[key] and not have[key] then profs[#profs + 1] = key end end
     end
     local list, fac = {}, UnitFactionGroup("player")
+    local shop = UP.Goods()
     for ck, c in pairs(Chars()) do
         local f = c.info and c.info.faction
         if ck == MyKey() or (not c.hidden and (not f or f == fac)) then
-            local res = Check(ck, c, cands, Ahead())
+            local res = Check(ck, c, cands, Ahead(), shop)
             -- who can never wear any of it is not in the list
             if res.any then list[#list + 1] = res end
         end
@@ -426,6 +543,7 @@ function UP.Results()
         if a.noData ~= b.noData then return b.noData end
         if a.nNow ~= b.nNow then return a.nNow > b.nNow end
         if a.nLater ~= b.nLater then return a.nLater > b.nLater end
+        if a.nBuy ~= b.nBuy then return a.nBuy > b.nBuy end
         return a.ck < b.ck
     end)
     return list, profs, #cands
@@ -719,6 +837,9 @@ local function StatName(k)
     return _G[k] or k
 end
 
+-- for Better.lua (something better in the bags)
+UP.Bare, UP.Score, UP.TreeOf, UP.Diffs, UP.Signed, UP.StatName = Bare, Score, TreeOf, Diffs, Signed, StatName
+
 -- an item icon with a border
 local function Cell(parent, size)
     local b = CreateFrame("Button", nil, parent)
@@ -749,6 +870,11 @@ local function Cell(parent, size)
     b.book:SetSize(size * 0.42, size * 0.42)
     b.book:SetPoint("BOTTOMRIGHT", 3, -3)
     b.book:Hide()
+    b.coin = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    b.coin:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+    b.coin:SetSize(size * 0.42, size * 0.42)
+    b.coin:SetPoint("BOTTOMRIGHT", 3, -3)
+    b.coin:Hide()
     return b
 end
 -- The game compares an item with what the logged-in character wears ("always compare items", or
@@ -775,7 +901,19 @@ local function ItemTip(self, link, u, res)
         for _, x in ipairs(Diffs(u, res)) do
             GameTooltip:AddLine("  " .. Signed(x.d) .. " " .. StatName(x.k), x.d > 0 and 0.25 or 1, x.d > 0 and 1 or 0.45, x.d > 0 and 0.25 or 0.3)
         end
-        if u.x.study then
+        if u.x.buy then
+            local n = ns.Vendors.NearestFor(u.x.id, true)
+            if n then
+                GameTooltip:AddLine(TX("Vendor: ", "Händler: ") .. n.v.name .. " (" .. ns.Vendors.Util.ZoneName(n.v.map) .. ")", 1, 0.82, 0, true)
+                GameTooltip:AddLine(TX("Costs: ", "Kostet: ") .. FK().Coins(n.price), 1, 0.82, 0, true)
+                if n.flags % 2 == 1 then GameTooltip:AddLine(TX("Only a few in stock, may be sold out.", "Nur wenige auf Lager, kann ausverkauft sein."), 1, 0.72, 0.3, true) end
+            end
+            if u.x.i.bind == 1 and not res.me then
+                GameTooltip:AddLine(TX("Binds when picked up: %s has to buy it.", "Wird beim Aufheben gebunden: %s muss es selbst kaufen."):format(ShortName(res.ck)), 1, 0.72, 0.3, true)
+            end
+            GameTooltip:AddLine(TX("Click: arrow to the vendor and the list of all who have it.",
+                "Klick: Richtungspfeil zum Händler und die Liste aller, die es haben."), 0.5, 0.75, 1, true)
+        elseif u.x.study then
             local src = SourceOf(u.x)
             GameTooltip:AddLine(TX("You have to learn this recipe first.", "Dieses Rezept musst du erst lernen."), 0.49, 0.75, 1, true)
             if src then GameTooltip:AddLine((src.kind == "T" and TX("Trainer: ", "Lehrer: ") or TX("Vendor: ", "Händler: ")) .. src.name .. " (" .. (src.zone or "?") .. ")", 0.49, 0.75, 1, true) end
@@ -810,6 +948,7 @@ end
 ------------------------------------------------------------
 local waiting -- { x, t }: the profession window is switching, then the recipe opens
 local function OnList(x)
+    if x.buy then return false end
     if x.study then return ns.Gather and ns.Gather.IsLearn(x.r.recipeID) or false end
     local T, id = C_TradeSkillUI, x.r.recipeID
     if id and T and T.IsRecipeTracked then
@@ -892,12 +1031,26 @@ local function GoLearn(x)
     FK().Print(TX("Arrow to %s (%s) for %s.", "Richtungspfeil zu %s (%s) für %s."):format(src.name, src.zone or "?", x.i.name)
         .. (x.miss > 0 and " " .. ORANGE .. TX("You still need skill %d, you have %d.", "Du brauchst noch Skill %d, du hast %d."):format(x.study, x.rank) .. "|r" or ""))
 end
+-- something to buy: the arrow to the nearest vendor, and (all) the list of everyone who has it
+function UP.GoBuy(x, all, noArrow)
+    if all then
+        ns.Vendors.Search(x.i.name)
+        local w = _G.FieldkitVendors
+        if w then w:Raise() end
+    end
+    if noArrow then return end
+    local n = ns.Vendors.NearestFor(x.id, true)
+    if not n then Say(TX("No vendor known for %s.", "Kein Händler für %s bekannt."):format(x.i.name)) return end
+    ns.Vendors.ArrowToVendor(n.v, x.id)
+    FK().Print(TX("Arrow to %s (%s) for %s.", "Richtungspfeil zu %s (%s) für %s."):format(n.v.name, ns.Vendors.Util.ZoneName(n.v.map), x.i.name))
+end
 -- a click on an upgrade; switched = the secure button is opening its profession right now
 local function Act(self, button, switched)
     local u = self.u
     if not u or ChatLink(u.x.link) then return end
     if self.select then self:select() end
-    if button == "RightButton" then ToggleList(u.x)
+    if u.x.buy then UP.GoBuy(u.x, true)
+    elseif button == "RightButton" then ToggleList(u.x)
     elseif u.x.study then GoLearn(u.x) -- 23 Dec 2026 (Andreas): straight to the trainer or vendor
     elseif switched then waiting = { x = u.x, t = GetTime() }
     elseif RightProf(u.x.key) then OpenNow(u.x)
@@ -918,7 +1071,7 @@ local function Uncover()
 end
 local function Cover(b)
     if InCombatLockdown() then return end
-    local p = b.u and not b.u.x.study and D.PROFS[b.u.x.key]
+    local p = b.u and b.u.x.key and not b.u.x.study and D.PROFS[b.u.x.key]
     local spell = p and p.opener and not RightProf(b.u.x.key) and not (ns.Covered and ns.Covered(f, b))
         and (FK().SpellName(p.opener) or p.opener)
     if not spell then Uncover() return end
@@ -1054,10 +1207,15 @@ if ns.Switch then
         favor:SetAlpha(on and 1 or 0.4)
         favor:EnableMouse(on)
     end
-    f:HookScript("OnShow", function() sw.Update(); favor.Update(); favor.Dim() end)
+    local buy = ns.Switch(f, TX("Buy from a vendor", "Beim Händler kaufen"), 292, -72,
+        function() return not S().upNoBuy end, function(v) S().upNoBuy = not v or nil; Refresh() end,
+        TX("Shows in gold with a coin what vendors sell ready-made for gold, if it is clearly better than what is worn and beats everything you can make. What needs reputation or another currency stays out.",
+            "Zeigt in Gold mit Münze, was es bei Händlern fertig für Gold gibt, wenn es deutlich besser ist als das, was getragen wird, und besser als alles, was du herstellen kannst. Was Ruf oder eine andere Währung braucht, bleibt weg."))
+    buy:SetSize(210, 18)
+    f:HookScript("OnShow", function() sw.Update(); favor.Update(); favor.Dim(); buy.Update() end)
 end
 local p1 = CreateFrame("Frame", nil, f)
-p1:SetPoint("TOPLEFT", 16, -74); p1:SetPoint("BOTTOMRIGHT", -16, 16)
+p1:SetPoint("TOPLEFT", 16, -92); p1:SetPoint("BOTTOMRIGHT", -16, 16)
 local ROWS, ROW_H, CELLS, CELL_W = 6, 84, 9, 58
 local rows = {}
 local empty = Text(p1, "GameFontHighlight", "CENTER")
@@ -1105,9 +1263,10 @@ for i = 1, ROWS do
 end
 local foot = Text(p1)
 foot:SetPoint("BOTTOMLEFT", 6, 4)
-foot:SetText("|cff40ff40" .. TX("Green", "Grün") .. "|r: " .. TX("wearable now", "jetzt tragbar") .. "     " .. ORANGE
+foot:SetText("|cff40ff40" .. TX("Green", "Grün") .. "|r: " .. TX("wearable now", "jetzt tragbar") .. "    " .. ORANGE
     .. TX("Orange", "Orange") .. "|r: " .. TX("later, or with a condition", "später oder mit Bedingung")
-    .. "     " .. BLUE .. TX("Blue", "Blau") .. "|r: " .. TX("recipe to learn", "Rezept lernen")
+    .. "    " .. BLUE .. TX("Blue", "Blau") .. "|r: " .. TX("recipe to learn", "Rezept lernen")
+    .. "    " .. GOLD .. "Gold|r: " .. TX("buy from a vendor", "beim Händler kaufen")
 )
 local more = Text(p1, nil, "RIGHT")
 more:SetPoint("BOTTOMRIGHT", -8, 4)
@@ -1144,12 +1303,23 @@ local function FillRow(r, res)
     h.xp:SetText(text or "")
     h.time:SetText(GREY .. (t or "") .. (rested and ((t ~= "" and ", " or "") .. TX("rested", "ausgeruht")) or "") .. "|r")
     local now, later, study = Sorted(res.now), Sorted(res.later), Sorted(res.study)
+    local buy, buyLater, coin = {}, {}, {}
+    for _, u in ipairs(Sorted(res.buy)) do
+        local t = NotYet(u) and (u.lv > 0 or u.learn or u.two) and buyLater or buy
+        t[#t + 1] = u
+    end
     -- no room for all: a recipe to learn for a slot that is already there becomes the book on that icon
     local book = {}
-    if #now + #later + #study > CELLS then
+    if #now + #later + #study + #buy + #buyLater > CELLS then
         for i = #study, 1, -1 do
             local s = study[i].slot
             if res.now[s] or res.later[s] then book[s] = true; table.remove(study, i) end
+        end
+        for _, t in ipairs({ buy, buyLater }) do
+            for i = #t, 1, -1 do
+                local s = t[i].slot
+                if res.now[s] or res.later[s] then coin[s] = true; table.remove(t, i) end
+            end
         end
     end
     local x, n = 224, 0
@@ -1164,22 +1334,27 @@ local function FillRow(r, res)
         c.icon:SetTexture(u.x.i.icon)
         c.star:SetShown(OnList(u.x))
         local blue = u.x.study ~= nil
-        if blue then c.border:SetColorTexture(0.49, 0.75, 1, 1)
+        local gold = u.x.buy == true
+        if gold then c.border:SetColorTexture(1, 0.82, 0, 1)
+        elseif blue then c.border:SetColorTexture(0.49, 0.75, 1, 1)
         elseif isLater then c.border:SetColorTexture(1, 0.72, 0.3, 1) else c.border:SetColorTexture(0.25, 0.9, 0.25, 1) end
         c.book:SetShown(blue or book[u.slot] == true)
+        c.coin:SetShown(gold or coin[u.slot] == true)
         c.icon:SetAlpha(isLater and not blue and 0.75 or 1)
-        local col = blue and BLUE or isLater and ORANGE or GREEN
+        local col = gold and GOLD or blue and BLUE or isLater and ORANGE or GREEN
         c.t1:SetText(col .. SlotName(u.slot) .. "|r")
-        c.t2:SetText(col .. (isLater and NotYet(u) or TX("now", "jetzt")) .. "|r")
+        c.t2:SetText(gold and not isLater and UP.ShortPrice(u.x.price) or (gold and ORANGE or col) .. (isLater and NotYet(u) or TX("now", "jetzt")) .. "|r")
         c:Show()
     end
     for _, u in ipairs(now) do put(u, false) end
-    if #now > 0 and #later + #study > 0 and #now < CELLS then
+    for _, u in ipairs(buy) do put(u, false) end
+    if #now + #buy > 0 and #later + #study + #buyLater > 0 and #now + #buy < CELLS then
         r.split:ClearAllPoints(); r.split:SetPoint("LEFT", x + 3, 0); r.split:Show()
         x = x + 7
     end
     for _, u in ipairs(later) do put(u, true) end
     for _, u in ipairs(study) do put(u, true) end
+    for _, u in ipairs(buyLater) do put(u, true) end
     r.more:SetText(n > CELLS and "+" .. (n - CELLS) or "")
     for i = n + 1, CELLS do r.cells[i].u = nil; r.cells[i]:Hide() end
     r.note:SetText(res.noData and LOGIN or (n == 0 and NOTHING) or "")
@@ -1189,7 +1364,7 @@ end
 -- Page 2: one character
 ------------------------------------------------------------
 local p2 = CreateFrame("Frame", nil, f)
-p2:SetPoint("TOPLEFT", 16, -74); p2:SetPoint("BOTTOMRIGHT", -16, 16)
+p2:SetPoint("TOPLEFT", 16, -92); p2:SetPoint("BOTTOMRIGHT", -16, 16)
 p2:Hide()
 
 local tabs = {}      -- the characters along the top
@@ -1298,7 +1473,8 @@ for i, s in ipairs(BOTTOM) do MakeSlot(s, "B", i) end
 local dollFoot = Text(doll, "GameFontHighlightSmall", "CENTER")
 dollFoot:SetPoint("BOTTOM", 0, 8)
 dollFoot:SetText("|cff40ff40" .. TX("Green", "Grün") .. "|r: " .. TX("better now", "jetzt besser") .. "     " .. ORANGE
-    .. TX("Orange", "Orange") .. "|r: " .. TX("later, or with a condition", "später oder mit Bedingung"))
+    .. TX("Orange", "Orange") .. "|r: " .. TX("later, or with a condition", "später oder mit Bedingung")
+    .. "     " .. GOLD .. "Gold|r: " .. TX("buy", "kaufen"))
 
 -- the right side: worn against craftable
 local DW = 296
@@ -1403,6 +1579,55 @@ learnBtn:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 learnBtn:SetScript("OnLeave", GameTooltip_Hide)
+-- something to buy: vendor, place, price
+do
+local buyLines = {}
+for i = 1, 5 do
+    buyLines[i] = Text(panel)
+    buyLines[i]:SetPoint("TOPLEFT", 14, -250 - (i - 1) * 17); buyLines[i]:SetPoint("RIGHT", -10, 0)
+end
+local buyBtn = PanelButton(TX("Arrow to vendor", "Zum Händler")); buyBtn:SetPoint("BOTTOMLEFT", 14, 12)
+buyBtn:SetScript("OnClick", function(self) if self.x then UP.GoBuy(self.x) end end)
+local buyAll = PanelButton(TX("All vendors", "Alle Händler")); buyAll:SetPoint("BOTTOMRIGHT", -14, 12)
+buyAll:SetScript("OnClick", function() if buyBtn.x then UP.GoBuy(buyBtn.x, true, true) end end)
+function UP.FillBuy(u, res)
+    local on = u ~= nil and u.x.buy == true
+    buyBtn.x = on and u.x or nil
+    buyBtn:SetShown(on); buyAll:SetShown(on)
+    for _, l in ipairs(buyLines) do l:SetShown(on); l:SetText("") end
+    if not on then return end
+    local n = ns.Vendors.NearestFor(u.x.id, true)
+    buyBtn:SetEnabled(n ~= nil)
+    if not n then buyLines[1]:SetText(GREY .. TX("No vendor known.", "Kein Händler bekannt.") .. "|r") return end
+    local dist = ns.Vendors.DistText(n.dist)
+    buyLines[1]:SetText(GOLD .. TX("Vendor: ", "Händler: ") .. "|r" .. n.v.name)
+    buyLines[2]:SetText(GOLD .. TX("Place: ", "Ort: ") .. "|r" .. ns.Vendors.Util.ZoneName(n.v.map) .. (dist ~= "" and (", " .. dist) or ""))
+    buyLines[3]:SetText(GOLD .. TX("Costs: ", "Kostet: ") .. "|r" .. FK().Coins(n.price))
+    local i = 4
+    if n.flags % 2 == 1 then
+        buyLines[i]:SetText(ORANGE .. TX("Only a few in stock.", "Nur wenige auf Lager.") .. "|r")
+        i = i + 1
+    elseif n.more > 0 then
+        buyLines[i]:SetText(GREY .. (n.more == 1 and TX("One other vendor has it too.", "Gibt es noch bei einem anderen Händler.")
+            or TX("%d other vendors have it too.", "Gibt es noch bei %d anderen Händlern."):format(n.more)) .. "|r")
+        i = i + 1
+    end
+    if u.x.i.bind == 1 and not res.me then
+        buyLines[i]:SetText(ORANGE .. TX("%s has to buy it.", "%s muss es selbst kaufen."):format(ShortName(res.ck)) .. "|r")
+    end
+end
+end
+-- everything for a slot, in the order it is shown: wearable now, to buy now, later, to learn, to buy later
+function UP.Choices(res, slot)
+    local out, b = {}, res.buy[slot]
+    local ready = b and b.lv <= 0 and not b.learn and not b.two
+    if res.now[slot] then out[#out + 1] = { "now", res.now[slot] } end
+    if b and ready then out[#out + 1] = { "buy", b } end
+    if res.later[slot] then out[#out + 1] = { "later", res.later[slot] } end
+    if res.study[slot] then out[#out + 1] = { "study", res.study[slot] } end
+    if b and not ready then out[#out + 1] = { "buy", b } end
+    return out
+end
 UpgradeButton(openBtn, function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(TX("Open recipe", "Rezept öffnen"), 1, 1, 1)
@@ -1431,16 +1656,10 @@ end
 local function FillDetail(res)
     local slot = state.slot
     local now, later, study = res.now[slot], res.later[slot], res.study[slot]
-    -- up to three: now, later, to learn. The box below leads from one to the next.
-    local all, at = {}, 1
-    for _, k in ipairs({ "now", "later", "study" }) do
-        if res[k][slot] then
-            all[#all + 1] = { k, res[k][slot] }
-            if state.show == k then at = #all end
-        end
-    end
+    -- up to four: now, to buy, later, to learn. The box below leads from one to the next.
+    local all, at = UP.Choices(res, slot), 1
+    for i, k in ipairs(all) do if state.show == k[1] then at = i end end
     local u = all[at] and all[at][2]
-    local late = u ~= nil and u == later
     local nxt = #all > 1 and all[at % #all + 1] or nil
     local other = nxt and nxt[2]
     alt.to = nxt and nxt[1]
@@ -1457,10 +1676,14 @@ local function FillDetail(res)
     FillSide(dNew, u and u.x.link, u, res)
     dNew.cell.star:SetShown(u ~= nil and OnList(u.x))
     dNew.cell.book:SetShown(u ~= nil and u == study)
+    dNew.cell.coin:SetShown(u ~= nil and u.x.buy == true)
+    dNew.head:SetText(u and u.x.buy and TX("To buy", "Zu kaufen") or TX("Craftable", "Herstellbar"))
+    UP.FillBuy(u, res)
     dNew.cell.glow:SetShown(u ~= nil and u == now)
     if not u then dNew.name:SetText("") end
     dWhen:SetText(not u and "" or u.x.study and (BLUE .. TX("learn the recipe first", "erst Rezept lernen") .. "|r") or u.learn and (ORANGE .. TX("learn %s first", "erst lernen: %s"):format((UP.ArmName(u.x.link))) .. "|r") or u.two and u.lv <= 0 and (ORANGE .. TX("without off-hand", "ohne Schildhand") .. "|r")
-        or late and (ORANGE .. TX("from level %d (%s)", "ab Stufe %d (%s)"):format(u.need, InLevels(u.lv)) .. "|r")
+        or u.lv > 0 and (ORANGE .. TX("from level %d (%s)", "ab Stufe %d (%s)"):format(u.need, InLevels(u.lv)) .. "|r")
+        or u.x.buy and (GOLD .. TX("buy from a vendor", "beim Händler kaufen") .. "|r")
         or (GREEN .. TX("wearable now", "jetzt tragbar") .. "|r"))
     local diffs = u and Diffs(u, res) or {}
     local top = 0
@@ -1477,7 +1700,7 @@ local function FillDetail(res)
             if good then r.fill:SetColorTexture(0.25, 0.85, 0.25, 1) else r.fill:SetColorTexture(1, 0.45, 0.3, 1) end
         end
     end
-    matHead:SetShown(u ~= nil)
+    matHead:SetShown(u ~= nil and not u.x.buy)
     for i, c in ipairs(mats) do
         local rg = u and u.x.r.reagents and u.x.r.reagents[i]
         c:SetShown(rg ~= nil and rg.ids ~= nil)
@@ -1494,9 +1717,10 @@ local function FillDetail(res)
     alt:SetShown(other ~= nil)
     if other then
         local r, g, b = 0.25, 0.9, 0.25
-        if other == later then r, g, b = 1, 0.72, 0.3 elseif other == study then r, g, b = 0.49, 0.75, 1 end
+        if other == later then r, g, b = 1, 0.72, 0.3 elseif other == study then r, g, b = 0.49, 0.75, 1 elseif other.x.buy then r, g, b = 1, 0.82, 0 end
         if alt.SetBackdropBorderColor then alt:SetBackdropBorderColor(r, g, b, 1) end
         alt.t1:SetText(other == now and TX("Craftable already now:", "Schon jetzt herstellbar:")
+            or other.x.buy and (other.lv > 0 and TX("From a vendor, %s:", "Beim Händler, %s:"):format(InLevels(other.lv)) or TX("Better, from a vendor:", "Besser, beim Händler:"))
             or other == study and TX("Better still, a recipe to learn:", "Noch besser, Rezept erst lernen:")
             or other.learn and TX("Even better, but learn %s first:", "Noch besser, aber erst lernen: %s"):format((UP.ArmName(other.x.link)))
             or other.two and other.lv <= 0 and TX("Or two-handed, without off-hand:", "Oder zweihändig, ohne Schildhand:")
@@ -1504,8 +1728,9 @@ local function FillDetail(res)
         alt.t1:SetTextColor(r, g, b)
         alt.t2:SetText(other.x.i.name)
     end
-    openBtn:SetShown(u ~= nil); pinBtn:SetShown(u ~= nil)
-    if u then
+    local make = u ~= nil and not u.x.buy
+    openBtn:SetShown(make); pinBtn:SetShown(make)
+    if make then
         pinBtn:SetText(OnList(u.x) and TX("Off the list", "Von der Liste") or TX("Gathering list", "Sammelliste"))
     end
     -- where to learn it, what it costs, the skill
@@ -1528,7 +1753,7 @@ local function FillDetail(res)
         learnBtn:SetEnabled(x.miss > 0 or (src and src.way) and true or false)
     end
     none:SetShown(u == nil)
-    none:SetText(res.noData and LOGIN or TX("You know no better recipe for this slot right now.", "Für diesen Platz kennst du gerade kein besseres Rezept."))
+    none:SetText(res.noData and LOGIN or TX("Nothing better for this slot right now.", "Für diesen Platz gibt es gerade nichts Besseres."))
 end
 
 local function FillChar(list)
@@ -1581,10 +1806,12 @@ local function FillChar(list)
     local first
     for _, b in ipairs(slotBtns) do
         local s = b.base
-        if (s == 11 or s == 13) and not (res.now[s] or res.later[s] or res.study[s]) and (res.now[s + 1] or res.later[s + 1] or res.study[s + 1]) then s = s + 1 end
+        if (s == 11 or s == 13) and not (res.now[s] or res.later[s] or res.study[s] or res.buy[s]) and (res.now[s + 1] or res.later[s + 1] or res.study[s + 1] or res.buy[s + 1]) then s = s + 1 end
         local a, z = res.now[s], res.later[s]
         local y = res.study[s]
-        local u = a or z or y
+        local pick = UP.Choices(res, s)[1]
+        local u = pick and pick[2]
+        local w = u and u.x.buy and u -- nothing to make that is wearable now, but something to buy
         local worn = res.c.wear and res.c.wear[s]
         local i = worn and Info(worn)
         b.slot, b.u, b.res = s, u, res
@@ -1592,17 +1819,20 @@ local function FillChar(list)
         b.t1:SetText(SlotName(s))
         b.cell.glow:SetShown(a ~= nil)
         b.cell.star:SetShown(u ~= nil and OnList(u.x))
-        b.cell.book:SetShown(y ~= nil) -- also beside green or orange: there is something better to learn
+        b.cell.book:SetShown(y ~= nil and not w) -- also beside green or orange: there is something better to learn
         -- 27 Dec 2026 (Andreas): with an upgrade its icon (like the tooltip), else what is worn
         local icon = u and u.x.i and u.x.i.icon or i and i.icon
         b.cell.icon:SetTexture(icon or (SLOT_ART[s] and "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. SLOT_ART[s]))
         b.cell.icon:SetDesaturated(not u and i ~= nil)
         b.cell.icon:SetAlpha(u and 1 or i and 0.6 or 0.4)
-        if a then b.cell.border:SetColorTexture(0.25, 0.9, 0.25, 1)
+        b.cell.coin:SetShown(res.buy[s] ~= nil and (w ~= nil and w ~= false or not y)) -- the book has the same corner
+        if w then b.cell.border:SetColorTexture(1, 0.82, 0, 1)
+        elseif a then b.cell.border:SetColorTexture(0.25, 0.9, 0.25, 1)
         elseif z then b.cell.border:SetColorTexture(1, 0.72, 0.3, 1)
         elseif y then b.cell.border:SetColorTexture(0.49, 0.75, 1, 1)
         else b.cell.border:SetColorTexture(0.35, 0.3, 0.2, 1) end
-        if a then
+        if w then b.t2:SetText((w.lv > 0 or w.learn or w.two) and (ORANGE .. NotYet(w) .. "|r") or UP.ShortPrice(w.x.price))
+        elseif a then
             local d = Diffs(a, res)
             local x = d[1]
             for _, y in ipairs(d) do if y.d > 0 then x = y; break end end
@@ -1639,12 +1869,13 @@ Refresh = function()
         local max = math.max(0, #list - ROWS)
         state.offset = math.max(0, math.min(state.offset, max))
         for i, r in ipairs(rows) do FillRow(r, list[i + state.offset]) end
-        more:SetText(max > 0 and (GREY .. TX("%d to %d of %d, scroll with the mouse wheel", "%d bis %d von %d, Mausrad blättert"):format(
+        more:SetText(max > 0 and (GREY .. TX("%d to %d of %d (mouse wheel)", "%d bis %d von %d (Mausrad)"):format(
             state.offset + 1, math.min(#list, state.offset + ROWS), #list) .. "|r") or "")
         empty:SetShown(#list == 0)
         empty:SetText(pending and TX("Loading items ...", "Gegenstände werden geladen ...")
-            or TX("This character knows no recipe for armor or weapons yet. Log in with your leatherworker, tailor or blacksmith.",
-                "Dieser Charakter kennt noch kein Rezept für Rüstung oder Waffen. Logge dich mit deinem Lederer, Schneider oder Schmied ein."))
+            or S().upNoBuy and TX("This character knows no recipe for armor or weapons yet. Log in with your leatherworker, tailor or blacksmith.",
+                "Dieser Charakter kennt noch kein Rezept für Rüstung oder Waffen. Logge dich mit deinem Lederer, Schneider oder Schmied ein.")
+            or NOTHING)
         foot:SetShown(#list > 0)
     end
     -- the upgrade under the mouse may be another one now

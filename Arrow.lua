@@ -627,7 +627,7 @@ function ns.Arrow.SetMovable(on)
     Wake()
     if frame then
         hint:SetShown(movable)
-        frame:SetFrameStrata(movable and "FULLSCREEN" or "DIALOG") -- over the setup, so you always see it there
+        frame:SetFrameStrata(movable and "FULLSCREEN_DIALOG" or "DIALOG") -- over the setup, so you always see it there
     end
 end
 

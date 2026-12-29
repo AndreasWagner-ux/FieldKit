@@ -8,7 +8,9 @@
 --   (labelW = width of the term column, default 150). Lines starting with "• " are list points.
 -- The texts follow the help document Fieldkit_Hilfe_Dokumentation_v0.6.3.docx.
 -- To move an Abschnitt, change its order. To add one, add an entry anywhere in the list.
--- Two lists: HELP_DE for the German client, HELP_EN for all others. Change both (23 Dec 2026).
+-- Two lists: HELP_DE and HELP_EN. Change both (23 Dec 2026), same Abschnitte in the same order.
+-- 29 Dec 2026 (Andreas): this is the long window ("Details"). The short one is in Info.lua. The two
+-- flags choose the language of both windows, whatever language the game has.
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
@@ -40,11 +42,11 @@ local HELP_DE = {
             "Fieldkit öffnet sich von selbst mit dem nächsten Berufefenster. Diese Elemente brauchst du am häufigsten:",
         },
         rows = {
-            { "Fieldkit-Icon", "In der Titelleiste jedes Fieldkit-Fensters: schließt alle Fieldkit-Fenster, auch die Sammelliste, und bringt dich zurück zur Übersicht. Nur das Berufefenster bleibt offen und springt auf den Tab \"Berufe\" (im Kampf nicht)." },
+            { "Fieldkit-Icon", "In der Titelleiste jedes Fieldkit-Fensters: schließt alle Fieldkit-Fenster, auch die Sammelliste, und bringt dich zurück zur Übersicht. Das Berufefenster geht mit auf und zeigt den Tab \"Berufe\" (im Kampf nicht)." },
             { "Minimap-Button", "Linksklick: Übersicht. Rechtsklick: Sammelliste. Umschalt + Klick: Setup. Strg + Klick: Berufe aller Charaktere. Ziehen: am Rand verschieben." },
             { "Fenster", "Jedes weitere Fieldkit-Fenster öffnet sich unter der Titelleiste des vorherigen und ein Stück nach rechts. So bleiben alle Titelleisten sichtbar, ein Klick holt ein Fenster nach vorn." },
             { "Titelleiste", "Im Berufefenster, von links: FieldKit (Übersicht), Werkbank, Upgrades, Ausbildung, Sammelliste an/aus, Berufe aller Charaktere, Lehrer, Händler, Rezeptbuch, Info (?) und Setup." },
-            { "Info", "Das \"?\" in der Titelleiste oder der Info-Button im Setup öffnet diese Hilfe." },
+            { "Info", "Das \"?\" in der Titelleiste des Berufefensters oder /fk help öffnet das kurze Info-Fenster, der Button \"Details\" darin diese Hilfe, \"Changelog\" zeigt, was in den letzten fünf Versionen neu ist. Das \"?\" in den anderen Fenstern und der Info-Button im Setup springen gleich zum passenden Abschnitt. Die Flaggen oben rechts wechseln die Sprache dieser beiden Fenster." },
         },
         labelW = 120,
     },
@@ -132,7 +134,7 @@ local HELP_DE = {
         key = "upgrades",
         title = "|TInterface\\Icons\\INV_Chest_Leather_08:18|t  Upgrades",
         text = {
-            "Welche Rüstung und Waffen, die du herstellen kannst, machen einen deiner Charaktere stärker? Öffnen mit dem Icon neben der Werkbank, dem Button in der Werkbank oder /fk upgrades.",
+            "Welche Rüstung und Waffen, die du herstellen oder beim Händler kaufen kannst, machen einen deiner Charaktere stärker? Öffnen mit dem Icon neben der Werkbank, dem Button in der Werkbank oder /fk upgrades.",
             "• Startseite: alle Charaktere, die so etwas tragen können, der eingeloggte zuerst. |cff33ff33Grün|r ist jetzt schon tragbar und besser. Mit \"+1\" bis \"+5\" siehst du in |cffffb84dOrange|r auch, was in so vielen Stufen besser wird.",
             "• Klick auf ein Upgrade öffnet das Rezept im Berufefenster, Rechtsklick setzt es mit seinen Materialien auf die Sammelliste (Stern) oder nimmt es wieder herunter.",
             "• Klick auf einen Charakter: Du siehst jeden Platz, daneben getragen und herstellbar mit den Unterschieden und den Materialien.",
@@ -142,8 +144,10 @@ local HELP_DE = {
             "• Jeder Charakter merkt sich, was er trägt, seine Waffenfertigkeiten, seine Talente und seine Erfahrung, wenn du mit ihm eingeloggt bist. Mit jedem musst du dich dafür einmal einloggen.",
             "• Schalter |cffffd100Rezepte, die ich lernen könnte|r: zeigt in |cff7cc0ffBlau|r mit Buch-Icon, was Lehrer und Händler dir beibringen könnten, bis zu 10 Skillpunkte voraus und nur, wenn es besser ist als alles, was du schon herstellen kannst. Ein Klick setzt den Richtungspfeil zum nächsten Lehrer oder Händler und öffnet das Lehrer- oder Händlerfenster mit allen, die das Rezept haben. Preis und nötiger Skill stehen im Tooltip.",
             "• Schalter |cffffd100Auch für Händlergunst|r (darunter): aus heißt, Rezepte, die es bei Händlern nur für Händlergunst gibt, bleiben weg. Dafür rückt das nächstbeste Rezept vom Lehrer oder für Gold nach.",
-            "• Ohne den Schalter |cffffd100Rezepte, die ich lernen könnte|r zählen nur gelernte Rezepte. Was beim Herstellen seelengebunden wird, erscheint nur bei dir selbst. Besondere Effekte (\"Anlegen: ...\", \"Trefferchance: ...\") kann Fieldkit nicht immer bewerten, sieh dafür in den Tooltip.",
+            "• Schalter |cffffd100Beim Händler kaufen|r: zeigt in |cffffd100Gold|r mit Münze, was es bei Händlern fertig für Gold gibt, mit dem Preis darunter. Nur, wenn es deutlich besser ist als das, was getragen wird, und besser als alles, was du herstellen kannst. Ein Klick setzt den Richtungspfeil zum nächsten Händler und öffnet die Liste aller, die es haben. Was Ruf oder eine andere Währung braucht, bleibt weg. Beim ersten Öffnen lädt das Spiel die Gegenstände, das dauert ein paar Sekunden.",
+            "• Ohne den Schalter |cffffd100Rezepte, die ich lernen könnte|r zählen bei den Rezepten nur gelernte. Was beim Herstellen seelengebunden wird, erscheint nur bei dir selbst. Besondere Effekte (\"Anlegen: ...\", \"Trefferchance: ...\") kann Fieldkit nicht immer bewerten, sieh dafür in den Tooltip.",
             "• Ausgeblendete Charaktere (Berufe aller Charaktere) und die andere Fraktion erscheinen hier nicht.",
+            "• |cffffd100Besseres in der Tasche|r: Hast du etwas in der Tasche, das mindestens 5 % besser ist als das, was du trägst, zeigt ein kleines Fenster die Unterschiede, mit \"Anziehen\" und \"In der Tasche lassen\". Nicht im Kampf, jedes Teil nur einmal, ohne Schmuckstücke. Alles auf einmal: /fk tasche. Schalter im Setup unter Allgemein.",
         },
     },
     {
@@ -245,7 +249,7 @@ local HELP_DE = {
             "Öffnen mit /fk config, dem Zahnrad in der Titelleiste oder Umschalt + Klick auf den Minimap-Button. Jeder Bereich hat einen Tab, jeder Schalter einen Tooltip. Unten, in jedem Tab: Sammelliste, Info und \"Fenster zurücksetzen\" (alle Fieldkit-Fenster in die Bildschirmmitte).",
         },
         rows = {
-            { "Allgemein", "Mit dem Berufefenster öffnen, Buttons, Minimap-Button, Plunder verkaufen und reparieren, Taschen am Briefkasten" },
+            { "Allgemein", "Mit dem Berufefenster öffnen, Buttons, Minimap-Button, Plunder verkaufen und reparieren, Taschen am Briefkasten, Besseres in der Tasche" },
             { "Preise", "Preisquelle (Automatisch, Fieldkit oder Auctionator) und automatischer Scan" },
             { "Lernen", "Erinnerung an den Lehrer und wie weit \"Bald\" vorausschaut" },
             { "Wegweiser", "Größe des Richtungspfeils, Meter oder Yards, Töne, Beute-Text, Minimap-Verfolgung" },
@@ -259,9 +263,10 @@ local HELP_DE = {
         order = 150,
         title = "Zusatzaddons",
         text = {
-            "Fieldkit läuft vollständig ohne andere Addons. Einige Funktionen kommen erst mit einem Zusatzaddon dazu. Alle gibt es auf CurseForge.",
+            "Außer NexusDB braucht Fieldkit kein anderes Addon. Einige Funktionen kommen erst mit einem Zusatzaddon dazu.",
         },
         rows = {
+            { "NexusDB", "|cffff6060Nötig.|r Die gemeinsame Datenbank mit Rezepten, Lehrern, Händlern und Fundorten. Welche Version läuft, steht unten im kurzen Info-Fenster." },
             { "GatherMate2", "|cff8fbf5aOptional.|r Der Kräuter- und Erz-Richtungspfeil nutzt dann auch deine Funde aus GatherMate2." },
             { "GatherMate2_Data", "|cff8fbf5aOptional.|r Fundorte aus Forever, auch in den neuen Gebieten. Fieldkit nimmt sie dann statt der Classic-Fundorte aus NexusDB." },
             { "Skyborne Leyline &\nConvergence Marker", "|cffff6060Nötig|r für den Leylinien- und Konvergenz-Richtungspfeil (von tr0tsky)." },
@@ -282,12 +287,15 @@ local HELP_DE = {
             { "/fk", "Übersicht ein oder aus" },
             { "/fk werkbank", "Werkbank" },
             { "/fk upgrades", "Upgrades" },
+            { "/fk tasche", "Alles Bessere in deinen Taschen" },
             { "/fk ausbildung", "Ausbildung: der Weg eines Berufs" },
             { "/fk config", "Setup" },
+            { "/fk help", "Das kurze Info-Fenster" },
             { "/fk liste", "Sammelliste ein oder aus" },
             { "/fk buch", "Rezeptbuch mit Einkaufsliste" },
             { "/fk chars", "Berufe aller Charaktere" },
             { "/fk versand", "Versandliste" },
+            { "/fk jagd", "Jagdkarte für deinen Sammelberuf" },
             { "/fk haendler", "Händlerfenster" },
             { "/fk haendler faden", "Händlerfenster mit Suche nach einem Händler oder Gegenstand" },
             { "/fk reparatur", "Richtungspfeil zum nächsten Händler, der repariert" },
@@ -310,7 +318,7 @@ local HELP_DE = {
         order = 170,
         title = "Woher kommen die Daten?",
         text = {
-            "• Rezepte, Lehrer, Händler und Fundorte stammen von ForeverDB, wo nötig ergänzt durch Classic-Daten von CMaNGOS. Danke an das ForeverDB-Team!",
+            "• Rezepte, Lehrer, Händler und Fundorte liegen in NexusDB. Sie stammen von ForeverDB, wo nötig ergänzt durch Classic-Daten von CMaNGOS. Danke an das ForeverDB-Team!",
             "• Was du im Spiel entdeckst, etwa beim Lehrer oder Händler, verbessert die Daten. Das gilt sofort für alle deine Charaktere, auch für neue.",
             "• Fieldkit bekommt keine Daten von anderen Spielern und schickt nichts weg. Alles bleibt auf deinem Computer.",
             "• Preise kommen aus dem Fieldkit-Scan oder aus Auctionator, immer mit Datum.",
@@ -344,11 +352,11 @@ local HELP_EN = {
             "Fieldkit opens by itself the next time you open a profession window. These are the things you will need most:",
         },
         rows = {
-            { "Fieldkit icon", "In the title bar of every Fieldkit window: closes all Fieldkit windows, the gathering list too, and takes you back to the overview. Only the profession window stays open and goes to its tab \"Professions\" (not in combat)." },
+            { "Fieldkit icon", "In the title bar of every Fieldkit window: closes all Fieldkit windows, the gathering list too, and takes you back to the overview. The profession window opens too, on its tab \"Professions\" (not in combat)." },
             { "Minimap button", "Left-click: overview. Right-click: gathering list. Shift + click: setup. Ctrl + click: professions of all characters. Drag: move it around the edge." },
             { "Windows", "Every further Fieldkit window opens below the title bar of the one before it and a little to the right. So all title bars stay visible, and a click brings a window to the front." },
             { "Title bar", "In the profession window, from the left: FieldKit (overview), workbench, upgrades, training, gathering list on/off, professions of all characters, trainers, vendors, recipe book, info (?) and setup." },
-            { "Info", "The \"?\" in the title bar or the Info button in the setup opens this help." },
+            { "Info", "The \"?\" in the title bar of the profession window or /fk help opens the short info window, its button \"Details\" opens this help, \"Changelog\" shows what is new in the last five versions. The \"?\" in the other windows and the Info button in the setup go straight to the right part. The flags at the top right switch the language of these two windows." },
         },
         labelW = 120,
     },
@@ -435,7 +443,7 @@ local HELP_EN = {
         key = "upgrades",
         title = "|TInterface\\Icons\\INV_Chest_Leather_08:18|t  Upgrades",
         text = {
-            "Which armor and weapons you can make would make one of your characters stronger? Open it with the icon beside the workbench, the button in the workbench or /fk upgrades.",
+            "Which armor and weapons you can make or buy from a vendor would make one of your characters stronger? Open it with the icon beside the workbench, the button in the workbench or /fk upgrades.",
             "• Start page: all characters who can wear such gear, the one you are logged in with first. |cff33ff33Green|r is wearable right now and better. With \"+1\" to \"+5\" you also see in |cffffb84dorange|r what gets better within that many levels.",
             "• A click on an upgrade opens the recipe in the profession window, a right-click puts it with its materials on the gathering list (star) or takes it off again.",
             "• Click on a character: you see every slot, and beside it what is worn and what you can make, with the differences and the materials.",
@@ -445,8 +453,10 @@ local HELP_EN = {
             "• Every character remembers what it wears, its weapon skills, talents and experience while you are logged in with it. So log in once with each of them.",
             "• Switch |cffffd100Recipes I could learn|r: shows in |cff7cc0ffblue|r with a book icon what trainers and vendors could teach you, up to 10 skill points ahead and only if it beats everything you can make already. A click sets the arrow to the nearest trainer or vendor and opens the trainer or vendor window with everyone who has the recipe. Price and skill needed are in the tooltip.",
             "• Switch |cffffd100Also for Merchant's Favor|r (below it): off means that recipes which vendors sell only for Merchant's Favor stay out. The next best recipe from a trainer or for gold takes their place.",
+            "• Switch |cffffd100Buy from a vendor|r: shows in |cffffd100gold|r with a coin what vendors sell ready-made for gold, with the price below it. Only if it is clearly better than what is worn and beats everything you can make. A click sets the arrow to the nearest vendor and opens the list of everyone who has it. What needs reputation or another currency stays out. The first time, the game loads the items, that takes a few seconds.",
             "• Without the switch |cffffd100Recipes I could learn|r only learned recipes count. What becomes soulbound when made only shows up for yourself. Fieldkit cannot always judge special effects (\"Equip: ...\", \"Chance on hit: ...\"), look at the tooltip for those.",
             "• Hidden characters (professions of all characters) and the other faction do not show up here.",
+            "• |cffffd100Better in your bags|r: if something in your bags is at least 5 % better than what you wear, a small window shows the differences, with \"Equip\" and \"Leave in the bag\". Not in combat, every item only once, no trinkets. All at once: /fk bags. Switch in the setup under General.",
         },
     },
     {
@@ -548,7 +558,7 @@ local HELP_EN = {
             "Open it with /fk config, the gear in the title bar or Shift + click on the minimap button. Every area has a tab, every switch a tooltip. At the bottom of every tab: gathering list, info and \"Reset windows\" (all Fieldkit windows to the middle of the screen).",
         },
         rows = {
-            { "General", "Open with the profession window, buttons, minimap button, sell junk and repair, bags at the mailbox" },
+            { "General", "Open with the profession window, buttons, minimap button, sell junk and repair, bags at the mailbox, better gear in the bags" },
             { "Prices", "Price source (automatic, Fieldkit or Auctionator) and automatic scan" },
             { "Learning", "Reminder to visit the trainer and how far \"Soon\" looks ahead" },
             { "Guide", "Size of the arrow, meters or yards, sounds, loot text, minimap tracking" },
@@ -562,9 +572,10 @@ local HELP_EN = {
         order = 150,
         title = "Optional addons",
         text = {
-            "Beyond NexusDB, Fieldkit needs no other addon. A few functions only come with an extra addon. You find all of them on CurseForge.",
+            "Beyond NexusDB, Fieldkit needs no other addon. A few functions only come with an extra addon.",
         },
         rows = {
+            { "NexusDB", "|cffff6060Needed.|r The shared database with recipes, trainers, vendors and places. The short info window shows at the bottom which version is running." },
             { "GatherMate2", "|cff8fbf5aOptional.|r The herb and ore arrow then uses your finds in GatherMate2 as well." },
             { "GatherMate2_Data", "|cff8fbf5aOptional.|r Spots from Forever, also in the new zones. Fieldkit then takes them instead of the Classic ones in NexusDB." },
             { "Skyborne Leyline &\nConvergence Marker", "|cffff6060Needed|r for the leyline and convergence arrow (by tr0tsky)." },
@@ -585,12 +596,15 @@ local HELP_EN = {
             { "/fk", "Overview on or off" },
             { "/fk workbench", "Workbench" },
             { "/fk upgrades", "Upgrades" },
+            { "/fk bags", "Everything better in your bags" },
             { "/fk training", "Training: the way of a profession" },
             { "/fk config", "Setup" },
+            { "/fk help", "The short info window" },
             { "/fk list", "Gathering list on or off" },
             { "/fk book", "Recipe book with shopping list" },
             { "/fk chars", "Professions of all characters" },
             { "/fk send", "Send list" },
+            { "/fk hunt", "Hunting map for your gathering profession" },
             { "/fk vendors", "Vendor window" },
             { "/fk vendors thread", "Vendor window with a search for a vendor or an item" },
             { "/fk repair", "Arrow to the nearest vendor who repairs" },
@@ -613,7 +627,7 @@ local HELP_EN = {
         order = 170,
         title = "Where does the data come from?",
         text = {
-            "• Recipes, trainers, vendors and places come from ForeverDB, completed with Classic data from CMaNGOS where needed. Thanks to the ForeverDB team!",
+            "• Recipes, trainers, vendors and places are in NexusDB. They come from ForeverDB, completed with Classic data from CMaNGOS where needed. Thanks to the ForeverDB team!",
             "• What you discover in the game, for example at a trainer or vendor, improves the data. That counts right away for all your characters, new ones too.",
             "• Fieldkit gets no data from other players and sends nothing away. Everything stays on your computer.",
             "• Prices come from the Fieldkit scan or from Auctionator, always with their date.",
@@ -621,7 +635,7 @@ local HELP_EN = {
     },
 }
 
-ns.HelpSections = GetLocale() == "deDE" and HELP_DE or HELP_EN
+local HELP = { de = HELP_DE, en = HELP_EN }
 
 ------------------------------------------------------------
 -- Window (same flat look as the setup window)
@@ -632,8 +646,64 @@ local W, MAX_H = 840, 620       -- window width, highest window height (scrolls 
 local CARD_W = W - 28           -- width of an Abschnitt
 local PAD, GAP = 12, 10         -- inner margin of an Abschnitt, space between Abschnitte
 
-local win, content, sf
+local win, content, sf, flags
+local pages = {} -- language -> its frame, built when first needed
 local sectionY = {} -- key -> scroll position of its Abschnitt (13 Dec 2026: help opens at the right place)
+
+-- 29 Dec 2026 (Andreas): the language of the two info windows, "de" or "en". Without a click on a
+-- flag it is the game's language.
+function ns.InfoLang()
+    local s = FieldkitDB and FieldkitDB.settings
+    local l = s and s.infoLang
+    if l == "de" or l == "en" then return l end
+    return GetLocale() == "deDE" and "de" or "en"
+end
+
+-- Union Jack and German flag side by side; the chosen one bright with a blue frame
+function ns.FlagButtons(parent, w, h)
+    local box = CreateFrame("Frame", nil, parent)
+    box:SetSize(2 * w + 12, h)
+    local list = {}
+    for i, l in ipairs({ "en", "de" }) do
+        local b = CreateFrame("Button", nil, box)
+        b:SetSize(w, h)
+        b:SetPoint("LEFT", (i - 1) * (w + 12), 0)
+        b.edge = b:CreateTexture(nil, "BACKGROUND")
+        b.edge:SetPoint("TOPLEFT", -2, 2)
+        b.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+        b.flag = b:CreateTexture(nil, "ARTWORK")
+        b.flag:SetAllPoints()
+        b.flag:SetTexture(IMG .. "Fieldkit_flag_" .. l)
+        b:SetScript("OnEnter", function(self)
+            self.flag:SetAlpha(1)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(l == "de" and "Deutsch" or "English", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+            box.Update()
+        end)
+        b:SetScript("OnClick", function()
+            FieldkitDB.settings.infoLang = l
+            ns.RefreshHelp()
+            ns.Info.Refresh()
+        end)
+        list[l] = b
+    end
+    function box.Update()
+        local now = ns.InfoLang()
+        for l, b in pairs(list) do
+            b.flag:SetAlpha(l == now and 1 or 0.5)
+            if l == now then
+                b.edge:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+            else
+                b.edge:SetColorTexture(BORDER[1], BORDER[2], BORDER[3], 1)
+            end
+        end
+    end
+    return box
+end
 
 local function Version()
     local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -669,7 +739,7 @@ local function MakeWindow()
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", 12, -8)
     title:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
-    title:SetText("Fieldkit [Forever] " .. Version() .. ": Info")
+    title:SetText("Fieldkit [Forever] " .. Version() .. ": Details")
     local x = CreateFrame("Button", nil, f)
     x:SetSize(22, 22)
     x:SetPoint("TOPRIGHT", -3, -3)
@@ -679,7 +749,10 @@ local function MakeWindow()
     x:SetScript("OnEnter", function(self) self.t:SetTextColor(1, 0.4, 0.4) end)
     x:SetScript("OnLeave", function(self) self.t:SetTextColor(1, 1, 1) end)
     x:SetScript("OnClick", function() f:Hide() end)
-    ns.HomeButton(f):SetPoint("RIGHT", x, "LEFT", -4, 0)
+    local home = ns.HomeButton(f)
+    home:SetPoint("RIGHT", x, "LEFT", -4, 0)
+    flags = ns.FlagButtons(f, 25, 15)
+    flags:SetPoint("RIGHT", home, "LEFT", -12, 0)
 
     -- scroll area (mouse wheel) for when the Abschnitte are taller than the window
     sf = CreateFrame("ScrollFrame", nil, f)
@@ -690,14 +763,11 @@ local function MakeWindow()
         local max = math.max(0, content:GetHeight() - self:GetHeight())
         self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - delta * 60)))
     end)
-    content = CreateFrame("Frame", nil, sf)
-    content:SetSize(CARD_W, 10)
-    sf:SetScrollChild(content)
 
     f:Hide()
     f:SetScript("OnShow", function(self)
         -- opened from the setup: above it, else in line with the other windows
-        self:SetFrameStrata(ns.SetupOpen() and "DIALOG" or "HIGH")
+        self:SetFrameStrata(ns.SetupOpen() and "FULLSCREEN" or "HIGH")
         self:Raise()
         ns.Cascade(self)
     end)
@@ -771,22 +841,54 @@ local function MakeSection(s, y)
     return f:GetHeight()
 end
 
-local function Build()
-    win = MakeWindow()
-    local list = {}
-    for i, s in ipairs(ns.HelpSections) do list[#list + 1] = { s = s, i = i } end
-    table.sort(list, function(a, b)
-        local oa, ob = a.s.order or 0, b.s.order or 0
-        if oa ~= ob then return oa < ob end
-        return a.i < b.i
-    end)
-    local y = 0
-    for n, e in ipairs(list) do
-        if e.s.key then sectionY[e.s.key] = -y end
-        y = y - MakeSection(e.s, y) - (n < #list and GAP or 0)
+-- the Abschnitte in the chosen language
+local function UseLang()
+    local lang = ns.InfoLang()
+    flags.Update()
+    local p = pages[lang]
+    if p and content == p.frame then return end
+    if content then content:Hide() end
+    if not p then
+        p = { y = {}, tops = {} }
+        p.frame = CreateFrame("Frame", nil, sf)
+        p.frame:SetSize(CARD_W, 10)
+        pages[lang] = p
+        content = p.frame -- MakeSection builds into it
+        local list = {}
+        for i, s in ipairs(HELP[lang]) do list[#list + 1] = { s = s, i = i } end
+        table.sort(list, function(a, b)
+            local oa, ob = a.s.order or 0, b.s.order or 0
+            if oa ~= ob then return oa < ob end
+            return a.i < b.i
+        end)
+        local y = 0
+        for n, e in ipairs(list) do
+            if e.s.key then p.y[e.s.key] = -y end
+            p.tops[n] = -y
+            y = y - MakeSection(e.s, y) - (n < #list and GAP or 0)
+        end
+        content:SetHeight(-y)
     end
-    content:SetHeight(-y)
-    win:SetHeight(math.min(MAX_H, -y + 36 + 12))
+    content, sectionY = p.frame, p.y
+    sf:SetScrollChild(content)
+    content:Show()
+    win:SetHeight(math.min(MAX_H, content:GetHeight() + 36 + 12))
+end
+
+local function ScrollTo(y)
+    sf:SetVerticalScroll(math.min(math.max(0, content:GetHeight() - (win:GetHeight() - 48)), y))
+end
+
+-- a flag was clicked: the same Abschnitt in the other language
+function ns.RefreshHelp()
+    if not (win and win:IsShown()) then return end
+    local old, at = nil, sf:GetVerticalScroll()
+    for _, p in pairs(pages) do if p.frame == content then old = p end end
+    UseLang()
+    local new, n = pages[ns.InfoLang()], 1
+    if not old or old == new then return end
+    for i, top in ipairs(old.tops) do if top <= at + 1 then n = i end end
+    ScrollTo(new.tops[n] or 0)
 end
 
 -- key (optional): open at that Abschnitt, e.g. "book" from the recipe book's "?" (13 Dec 2026).
@@ -810,17 +912,22 @@ function ns.ChildOf(child, parent)
 end
 
 function ns.ToggleHelp(key, parent)
-    if not win then Build() end
+    if not win then win = MakeWindow() end
     ns.ChildOf(win, parent)
     -- "?" in the setup while the info window lies dimmed under it: bring it up over the setup
-    if win:IsShown() and ns.SetupOpen() and win:GetFrameStrata() ~= "DIALOG" then win:Hide() end
+    if win:IsShown() and ns.SetupOpen() and win:GetFrameStrata() ~= "FULLSCREEN" then win:Hide() end
     if win:IsShown() and win.key == key then win:Hide(); return end
     win.key = key
+    UseLang()
     win:Show()
     win:Raise()
-    local y = (key and sectionY[key]) or 0
-    local max = math.max(0, content:GetHeight() - sf:GetHeight())
-    sf:SetVerticalScroll(math.min(max, y))
+    ScrollTo((key and sectionY[key]) or 0)
+end
+
+-- the button "Details" of the short window: from the top, never closes
+function ns.ShowHelp()
+    if win and win:IsShown() then win:Hide() end
+    ns.ToggleHelp()
 end
 
 ------------------------------------------------------------
@@ -935,53 +1042,35 @@ function ns.Cascade(f)
     f.fkBase, f.fkCascaded = base, true
     return true
 end
--- 15 Dec 2026 (Andreas): while the setup is open, the other Fieldkit windows are dimmed and take
--- no clicks. The Arrow and the loot text stay free, they can be moved while the setup is open.
-local shields = {}
-local function Shield(w)
-    local s = shields[w]
-    if not s then
-        s = CreateFrame("Frame", nil, w)
-        s:SetPoint("TOPLEFT", 4, -4)
-        s:SetPoint("BOTTOMRIGHT", -4, 4)
-        s:EnableMouse(true)
-        s:EnableMouseWheel(true)
-        s:SetScript("OnMouseWheel", function() end)
-        local t = s:CreateTexture(nil, "OVERLAY")
-        t:SetAllPoints()
-        t:SetColorTexture(0, 0, 0, 0.5)
-        shields[w] = s
+-- 29 Dec 2026 (Andreas): the setup always lies on top and is modal: a dark sheet over the whole
+-- screen takes every click beside it. In a fight the sheet goes away, so nothing is blocked.
+function ns.MakeModal(w)
+    local sheet = CreateFrame("Frame", nil, UIParent)
+    sheet:SetAllPoints(UIParent)
+    sheet:SetFrameStrata("FULLSCREEN")
+    sheet:EnableMouse(true)
+    sheet:EnableMouseWheel(true)
+    sheet:SetScript("OnMouseWheel", function() end)
+    local dark = sheet:CreateTexture(nil, "BACKGROUND")
+    dark:SetAllPoints()
+    dark:SetColorTexture(0, 0, 0, 0.35)
+    sheet:Hide()
+    local function Put()
+        w:SetFrameStrata("FULLSCREEN")
+        w:SetFrameLevel(50)
+        w:SetToplevel(true)
+        w:Raise()
+        sheet:SetFrameLevel(math.max(1, w:GetFrameLevel() - 2))
+        sheet:SetShown(not InCombatLockdown())
     end
-    s:SetFrameStrata(w:GetFrameStrata())
-    s:SetFrameLevel(math.min(9000, w:GetFrameLevel() + 500))
-    s:Show()
-end
-local watch
-function ns.Modal(on)
-    if not watch then
-        watch = CreateFrame("Frame")
-        -- a window may also open while the setup is open (icons in Blizzard's window)
-        watch:SetScript("OnUpdate", function(self, e)
-            self.t = (self.t or 0) + e
-            if self.t < 0.1 then return end
-            self.t = 0
-            for _, w in ipairs(OpenWindows()) do
-                local s = shields[w]
-                if w:GetFrameStrata() == "DIALOG" then
-                    if s then s:Hide() end
-                elseif not (s and s:IsShown()) then
-                    Shield(w)
-                end
-            end
-        end)
-    end
-    watch.t = 1
-    watch:SetShown(on)
-    if not on then
-        for _, s in pairs(shields) do s:Hide() end
-        local h = _G.FieldkitHelp
-        if h then h:SetFrameStrata("HIGH") end
-    end
+    w:HookScript("OnShow", Put)
+    w:HookScript("OnHide", function() sheet:Hide() end)
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function(_, e)
+        if e == "PLAYER_REGEN_DISABLED" then sheet:Hide() elseif w:IsShown() then Put() end
+    end)
 end
 function ns.OtherWindowOpen(f) return #OpenWindows(f) > 0 end
 -- does another Fieldkit window lie over this button of window f? (for the secure buttons)
@@ -1018,7 +1107,7 @@ function ns.GoHome()
     ns.Overview.Home()
 end
 
--- Blizzard's profession window goes back to its "Berufe" tab too (15 Dec 2026, Andreas).
+-- Blizzard's profession window opens if it is closed and goes to its "Berufe" tab (15 and 29 Dec 2026, Andreas).
 -- If addon code switched the page, the page's big profession buttons would be filled in by an
 -- addon and the game would refuse the next click on them (they cast a spell). So the window is
 -- closed, set to that page while hidden, and opened again by a real click on the game's own
@@ -1030,14 +1119,17 @@ local function HomeTip(owner)
     GameTooltip:SetOwner(owner, "ANCHOR_TOP")
     local de = GetLocale() == "deDE"
     GameTooltip:SetText(de and "Übersicht" or "Overview", 1, 1, 1)
-    GameTooltip:AddLine(de and "Schließt alle Fieldkit-Fenster, auch die Sammelliste, und öffnet die Übersicht. Das Berufefenster bleibt offen und springt auf \"Berufe\"."
-        or "Closes every Fieldkit window, the gathering list too, and opens the overview. The profession window stays open and goes back to its first tab.", 1, 0.82, 0, true)
+    GameTooltip:AddLine(de and "Schließt alle Fieldkit-Fenster, auch die Sammelliste, und öffnet die Übersicht. Das Berufefenster geht mit auf und zeigt \"Berufe\" (nicht im Kampf)."
+        or "Closes every Fieldkit window, the gathering list too, and opens the overview. The profession window opens too, on its first tab (not in combat).", 1, 0.82, 0, true)
     GameTooltip:Show()
 end
 local function NeedTab()
+    if not (_G.ProfessionMicroButton and ProfessionMicroButton:IsEnabled() and HideUIPanel) then return false end
     local PF = _G.ProfessionsFrame
-    return PF and PF:IsShown() and PF.BookPage and PF.CraftingPage and PF.SelectBookPage
-        and not PF.BookPage:IsShown() and _G.ProfessionMicroButton and ProfessionMicroButton:IsEnabled() and HideUIPanel and true or false
+    -- 29 Dec 2026 (Andreas): closed, or not even loaded yet: the icon opens it too
+    if not PF then return true end
+    if not (PF.BookPage and PF.CraftingPage and PF.SelectBookPage) then return false end
+    return not PF:IsShown() or not PF.BookPage:IsShown()
 end
 local function CoverHome(b)
     if InCombatLockdown() or not NeedTab() then return end
@@ -1055,7 +1147,8 @@ local function CoverHome(b)
         o:SetScript("PreClick", function()
             local PF = _G.ProfessionsFrame
             if InCombatLockdown() or not NeedTab() then return end
-            HideUIPanel(PF)
+            if not PF then return end -- the game loads it and opens it on its first tab
+            if PF:IsShown() then HideUIPanel(PF) end
             PF.BookPage:Show()
             PF.CraftingPage:Hide()
             PF.selectedSkillLine = nil -- else the window opens the last profession again

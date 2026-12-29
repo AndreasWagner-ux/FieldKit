@@ -142,33 +142,6 @@ local L = {
     PANEL_BUTTON = "Open settings",
 
     -- info window
-    INFO_TITLE = "Fieldkit: Info",
-    INFO = {
-        "|cff80c0ffThe Fieldkit window|r",
-        "Opens beside the profession window. Clicking a profession shows \"Useful\" for it, the \"Professions\" tab at the top shows the overview.",
-        "|cffffd100Overview|r: your professions and skill.  |cffffd100Useful|r: your recipes, best first; a click opens the materials.",
-        "|cffffd100Learn|r: what to learn next and where; the chips (Trainer, Vendor, Drop, Quest, Chest) start the arrow.",
-        "|cffffd100Skill up|r: what to make now for skill points, cheapest point first, with what you still have to buy.",
-        "|cffffd100Gold|r: profit at the auction house, or (filter, view) the cheapest way to skill.",
-        "Search and filter sit below the tabs. A material marked \"your recipe >\" jumps to the recipe that makes it, \"Back\" returns.",
-        "Click a profession heading to fold it. The star puts a recipe on the gathering list.",
-        " ",
-        "|cff80c0ffGathering list|r",
-        "One block per profession: the target recipe with its amount, below the materials you still need.",
-        "|cff40ff40Gather|r yourself, |cffffd100Vendor|r, |cff80c0ffMake|r yourself (its materials are listed too), |cffff8040AH|r or loot.",
-        "Recipes come from the star in Fieldkit or \"Track recipe\" in the profession window. Click a recipe line to take it off.",
-        "- and + (or the mouse wheel) change the amount, with shift 5 at a time.",
-        "Without a chosen recipe a profession shows a grey suggestion; a click puts it on the list.",
-        "Drag the title bar to move the list, the corner bottom right to resize it. The box before a profession takes it off the list.",
-        " ",
-        "|cff80c0ffPrices|r",
-        "Open the auction house with any character and click \"Fieldkit: scan prices\". All your characters see the prices.",
-        " ",
-        "|cff80c0ffButtons|r",
-        "Minimap button: left-click Fieldkit window, right-click gathering list, shift + click settings.",
-        "FieldKit button at the profession window: left-click Fieldkit window, right-click settings. \"?\": the welcome page.",
-        "/fk config settings, /fk list gathering list.",
-    },
 }
 
 if GetLocale() == "deDE" then
@@ -301,33 +274,6 @@ if GetLocale() == "deDE" then
     L.CREDIT = "Rezept-, Lehrer- und Händlerdaten von ForeverDB.net (https://foreverdb.net), Classic-Daten von CMaNGOS"
     L.PANEL_TEXT = "Fieldkit hat ein eigenes Einstellungsfenster."
     L.PANEL_BUTTON = "Einstellungen öffnen"
-    L.INFO_TITLE = "Fieldkit: Info"
-    L.INFO = {
-        "|cff80c0ffDas Fieldkit-Fenster|r",
-        "Öffnet sich neben dem Berufefenster. Klick auf einen Beruf zeigt \"Nützlich\" dafür, der Berufe-Tab oben die Übersicht.",
-        "|cffffd100Übersicht|r: deine Berufe und dein Skill.  |cffffd100Nützlich|r: deine Rezepte, das Beste oben; ein Klick klappt die Materialien auf.",
-        "|cffffd100Lernen|r: was du als Nächstes lernst und wo; die Chips (Lehrer, Händler, Drop, Quest, Truhe) starten den Richtungspfeil.",
-        "|cffffd100Skillen|r: was du jetzt für Skill-Punkte herstellst, der billigste Punkt zuerst, mit dem, was du noch kaufen musst.",
-        "|cffffd100Gold|r: Gewinn im Auktionshaus, oder (Filter, Ansicht) der billigste Weg zum Skillen.",
-        "Suche und Filter sitzen unter den Reitern. Ein Material mit \"dein Rezept >\" springt zum Rezept, das es herstellt, \"Zurück\" wieder zurück.",
-        "Klick auf eine Berufs-Überschrift klappt sie zu. Der Stern setzt ein Rezept auf die Sammelliste.",
-        " ",
-        "|cff80c0ffSammelliste|r",
-        "Ein Block pro Beruf: oben das Ziel-Rezept mit der Menge, darunter die Materialien, die dir noch fehlen.",
-        "|cff40ff40Sammeln|r selbst, |cffffd100Händler|r, |cff80c0ffHerstellen|r selbst (die Materialien dafür stehen auch da), |cffff8040AH|r oder Beute.",
-        "Rezepte kommen vom Stern in Fieldkit oder von \"Rezept verfolgen\" im Berufefenster. Klick auf eine Rezeptzeile nimmt es wieder ab.",
-        "- und + (oder das Mausrad) ändern die Menge, mit Umschalt 5 auf einmal.",
-        "Ohne gewähltes Rezept zeigt ein Beruf einen grauen Vorschlag; ein Klick nimmt ihn auf.",
-        "Titelleiste ziehen verschiebt die Liste, die Ecke rechts unten ändert die Größe. Das Kästchen vor einem Beruf nimmt ihn aus der Liste.",
-        " ",
-        "|cff80c0ffPreise|r",
-        "Öffne mit einem beliebigen Charakter das Auktionshaus und klick auf \"Fieldkit: Preise scannen\". Alle deine Charaktere sehen die Preise.",
-        " ",
-        "|cff80c0ffButtons|r",
-        "Minimap-Button: Linksklick Fieldkit-Fenster, Rechtsklick Sammelliste, Umschalt + Klick Einstellungen.",
-        "FieldKit-Button am Berufefenster: Linksklick Fieldkit-Fenster, Rechtsklick Einstellungen. \"?\": die Willkommensseite.",
-        "/fk config Einstellungen, /fk list Sammelliste.",
-    }
 end
 
 ns.L = L

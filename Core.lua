@@ -2588,7 +2588,7 @@ SlashCmdList.FIELDKIT = function(msg)
         Print("Open profession window: " .. (host and host:GetName() or "none"))
         if host then Print("Tabs stick out on the right by: " .. OverhangRight(host) .. " pixels") end
     elseif msg == "help" or msg == "hilfe" or msg == "info" or msg == "?" then
-        ns.ToggleHelp("commands") -- the info window has the full list (23 Dec 2026)
+        ns.Info.Toggle() -- 29 Dec 2026: the short window; "Details" there has the full list
     else
         ns.Overview.Toggle()
     end
