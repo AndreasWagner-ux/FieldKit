@@ -17,7 +17,7 @@ ns.Upgrades = UP
 local W, H = 820, 642
 local GOLD, GREY, GREEN, ORANGE, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffffb84d", "|cff7cc0ff"
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S()
     FieldkitDB = FieldkitDB or {}
@@ -25,8 +25,8 @@ local function S()
     return FieldkitDB.settings
 end
 local function Chars() return (FieldkitDB and FieldkitDB.chars) or {} end
-local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
-local function ShortName(k) return (k:match("^(.-)%-") or k) end
+local MyKey = ns.MyKey
+local ShortName = ns.ShortName
 local function Num(v)
     if issecretvalue and issecretvalue(v) then return nil end
     return type(v) == "number" and v or nil
@@ -46,7 +46,6 @@ local TREES = {
     WARLOCK = { { "Affliction", "Gebrechen" }, { "Demonology", "Dämonologie" }, { "Destruction", "Zerstörung" } },
     DRUID   = { { "Balance", "Gleichgewicht" }, { "Feral Combat", "Wilder Kampf" }, { "Restoration", "Wiederherstellung" } },
 }
-UP.TREES = TREES
 
 local K = {
     STR = "ITEM_MOD_STRENGTH_SHORT", AGI = "ITEM_MOD_AGILITY_SHORT", STA = "ITEM_MOD_STAMINA_SHORT",
@@ -398,7 +397,7 @@ function UP.BestBuys(ck, c, cls, level, tree, ahead, list)
                     local u = t[slot]
                     -- as good but cheaper wins too
                     if not u or gain > u.gain or (gain == u.gain and x.price < u.x.price) then
-                        t[slot] = { x = x, gain = gain, slot = slot, olds = olds, need = need, lv = need - level, learn = learn, two = two }
+                        t[slot] = { x = x, ck = ck, gain = gain, slot = slot, olds = olds, need = need, lv = need - level, learn = learn, two = two }
                     end
                 end
             end
@@ -906,13 +905,14 @@ local function ItemTip(self, link, u, res)
             if n then
                 GameTooltip:AddLine(TX("Vendor: ", "Händler: ") .. n.v.name .. " (" .. ns.Vendors.Util.ZoneName(n.v.map) .. ")", 1, 0.82, 0, true)
                 GameTooltip:AddLine(TX("Costs: ", "Kostet: ") .. FK().Coins(n.price), 1, 0.82, 0, true)
-                if n.flags % 2 == 1 then GameTooltip:AddLine(TX("Only a few in stock, may be sold out.", "Nur wenige auf Lager, kann ausverkauft sein."), 1, 0.72, 0.3, true) end
+                if n.gone then GameTooltip:AddLine(ns.Vendors.GoneText(n.gone), 1, 0.45, 0.3, true) end
+                if n.flags % 2 == 1 then GameTooltip:AddLine(ns.Vendors.FEW, 1, 0.72, 0.3, true) end
             end
             if u.x.i.bind == 1 and not res.me then
                 GameTooltip:AddLine(TX("Binds when picked up: %s has to buy it.", "Wird beim Aufheben gebunden: %s muss es selbst kaufen."):format(ShortName(res.ck)), 1, 0.72, 0.3, true)
             end
-            GameTooltip:AddLine(TX("Click: arrow to the vendor and the list of all who have it.",
-                "Klick: Richtungspfeil zum Händler und die Liste aller, die es haben."), 0.5, 0.75, 1, true)
+            GameTooltip:AddLine(TX("Click: arrow to the vendor and the list of all who have it. Right-click: gathering list, on or off.",
+                "Klick: Richtungspfeil zum Händler und die Liste aller, die es haben. Rechtsklick: auf die Sammelliste oder herunter."), 0.5, 0.75, 1, true)
         elseif u.x.study then
             local src = SourceOf(u.x)
             GameTooltip:AddLine(TX("You have to learn this recipe first.", "Dieses Rezept musst du erst lernen."), 0.49, 0.75, 1, true)
@@ -947,8 +947,8 @@ end
 -- invisible one lies over the upgrade while the mouse is on it. Never in combat.
 ------------------------------------------------------------
 local waiting -- { x, t }: the profession window is switching, then the recipe opens
-local function OnList(x)
-    if x.buy then return false end
+local function OnList(x, ck) -- ck: for whom, only for what is bought
+    if x.buy then return ns.Gather and ck and ns.Gather.IsBuy(ck, x.id) or false end
     if x.study then return ns.Gather and ns.Gather.IsLearn(x.r.recipeID) or false end
     local T, id = C_TradeSkillUI, x.r.recipeID
     if id and T and T.IsRecipeTracked then
@@ -957,7 +957,16 @@ local function OnList(x)
     end
     return FK().IsPinned(x.key, x.r.name) and true or false
 end
-local function ToggleList(x)
+local function ToggleList(x, ck)
+    if x.buy then -- 30 Dec 2026 (Andreas): so it is not forgotten until somebody gets to the vendor
+        if not (ns.Gather and ck) then return end
+        local was = OnList(x, ck)
+        ns.Gather.ToggleBuy(ck, x.id, x.price)
+        FK().Print((was and TX("%s for %s is off the gathering list.", "%s für %s ist nicht mehr auf der Sammelliste.")
+            or TX("%s for %s is on the gathering list.", "%s für %s ist auf der Sammelliste.")):format(x.i.name, ShortName(ck)))
+        if f:IsShown() then Refresh() end
+        return
+    end
     if not (ns.Gather and ns.Gather.TogglePin) then return end
     local was = OnList(x)
     if x.study then ns.Gather.ToggleLearn(x.key, x.r.recipeID, x.r.name) else ns.Gather.TogglePin(x.key, x.r.name) end
@@ -1043,14 +1052,16 @@ function UP.GoBuy(x, all, noArrow)
     if not n then Say(TX("No vendor known for %s.", "Kein Händler für %s bekannt."):format(x.i.name)) return end
     ns.Vendors.ArrowToVendor(n.v, x.id)
     FK().Print(TX("Arrow to %s (%s) for %s.", "Richtungspfeil zu %s (%s) für %s."):format(n.v.name, ns.Vendors.Util.ZoneName(n.v.map), x.i.name))
+    -- before you walk there
+    if n.gone then Say(ns.Vendors.GoneText(n.gone)) elseif n.flags % 2 == 1 then Say(ns.Vendors.FEW) end
 end
 -- a click on an upgrade; switched = the secure button is opening its profession right now
 local function Act(self, button, switched)
     local u = self.u
     if not u or ChatLink(u.x.link) then return end
     if self.select then self:select() end
-    if u.x.buy then UP.GoBuy(u.x, true)
-    elseif button == "RightButton" then ToggleList(u.x)
+    if button == "RightButton" then ToggleList(u.x, u.ck)
+    elseif u.x.buy then UP.GoBuy(u.x, true)
     elseif u.x.study then GoLearn(u.x) -- 23 Dec 2026 (Andreas): straight to the trainer or vendor
     elseif switched then waiting = { x = u.x, t = GetTime() }
     elseif RightProf(u.x.key) then OpenNow(u.x)
@@ -1332,7 +1343,7 @@ local function FillRow(r, res)
         c:ClearAllPoints(); c:SetPoint("TOPLEFT", x + (CELL_W - 38) / 2, -8)
         x = x + CELL_W
         c.icon:SetTexture(u.x.i.icon)
-        c.star:SetShown(OnList(u.x))
+        c.star:SetShown(OnList(u.x, u.ck))
         local blue = u.x.study ~= nil
         local gold = u.x.buy == true
         if gold then c.border:SetColorTexture(1, 0.82, 0, 1)
@@ -1590,10 +1601,13 @@ local buyBtn = PanelButton(TX("Arrow to vendor", "Zum Händler")); buyBtn:SetPoi
 buyBtn:SetScript("OnClick", function(self) if self.x then UP.GoBuy(self.x) end end)
 local buyAll = PanelButton(TX("All vendors", "Alle Händler")); buyAll:SetPoint("BOTTOMRIGHT", -14, 12)
 buyAll:SetScript("OnClick", function() if buyBtn.x then UP.GoBuy(buyBtn.x, true, true) end end)
+local buyPin = PanelButton(""); buyPin:SetPoint("TOPLEFT", 14, -342); buyPin:SetWidth(DW - 28)
+buyPin:SetScript("OnClick", function(self) if self.u then ToggleList(self.u.x, self.u.ck) end end)
 function UP.FillBuy(u, res)
     local on = u ~= nil and u.x.buy == true
-    buyBtn.x = on and u.x or nil
-    buyBtn:SetShown(on); buyAll:SetShown(on)
+    buyBtn.x, buyPin.u = on and u.x or nil, on and u or nil
+    buyBtn:SetShown(on); buyAll:SetShown(on); buyPin:SetShown(on)
+    if on then buyPin:SetText(OnList(u.x, u.ck) and TX("Off the gathering list", "Von der Sammelliste") or TX("On the gathering list", "Auf Sammelliste")) end
     for _, l in ipairs(buyLines) do l:SetShown(on); l:SetText("") end
     if not on then return end
     local n = ns.Vendors.NearestFor(u.x.id, true)
@@ -1605,7 +1619,7 @@ function UP.FillBuy(u, res)
     buyLines[3]:SetText(GOLD .. TX("Costs: ", "Kostet: ") .. "|r" .. FK().Coins(n.price))
     local i = 4
     if n.flags % 2 == 1 then
-        buyLines[i]:SetText(ORANGE .. TX("Only a few in stock.", "Nur wenige auf Lager.") .. "|r")
+        buyLines[i]:SetText(ORANGE .. (n.gone and TX("Sold out when you were there.", "War bei deinem Besuch ausverkauft.") or TX("Limited, may be sold out.", "Begrenzt, kann ausverkauft sein.")) .. "|r")
         i = i + 1
     elseif n.more > 0 then
         buyLines[i]:SetText(GREY .. (n.more == 1 and TX("One other vendor has it too.", "Gibt es noch bei einem anderen Händler.")
@@ -1674,7 +1688,7 @@ local function FillDetail(res)
         dOld.name:SetText((dOld.name:GetText() or "") .. " + " .. (i2 and i2.name or "..."))
     end
     FillSide(dNew, u and u.x.link, u, res)
-    dNew.cell.star:SetShown(u ~= nil and OnList(u.x))
+    dNew.cell.star:SetShown(u ~= nil and OnList(u.x, u.ck))
     dNew.cell.book:SetShown(u ~= nil and u == study)
     dNew.cell.coin:SetShown(u ~= nil and u.x.buy == true)
     dNew.head:SetText(u and u.x.buy and TX("To buy", "Zu kaufen") or TX("Craftable", "Herstellbar"))
@@ -1818,7 +1832,7 @@ local function FillChar(list)
         b.link = u and u.x.link or worn
         b.t1:SetText(SlotName(s))
         b.cell.glow:SetShown(a ~= nil)
-        b.cell.star:SetShown(u ~= nil and OnList(u.x))
+        b.cell.star:SetShown(u ~= nil and OnList(u.x, u.ck))
         b.cell.book:SetShown(y ~= nil and not w) -- also beside green or orange: there is something better to learn
         -- 27 Dec 2026 (Andreas): with an upgrade its icon (like the tooltip), else what is worn
         local icon = u and u.x.i and u.x.i.icon or i and i.icon

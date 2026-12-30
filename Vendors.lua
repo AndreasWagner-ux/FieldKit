@@ -9,7 +9,6 @@
 -- License: GPL-3.0-or-later
 
 local ADDON, ns = ...
-local D = ns.Data
 
 local V = {}
 ns.Vendors = V
@@ -18,7 +17,7 @@ local ROW_H = 18
 local W, H = 470, 600
 local GOLD, GREY, GREEN, ORANGE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff8040"
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S() return FieldkitDB.settings end
 local function VD() return ns.VendorData or { npcs = {}, stock = {}, names = {} } end
@@ -171,6 +170,35 @@ V.Util = { PlayerMap = PlayerMap, PlayerWorld = PlayerWorld, Dist = Dist, DistTe
 ------------------------------------------------------------
 -- { npc, name, title, map, x, y, side, seen, stock = { {id, price, stack, flags}, ... }, repair }
 -- repair: true (seen), false (seen: no), "guess" (title), nil (unknown)
+-- Sold out (30 Dec 2026, Andreas: sent to Redridge for a belt that was not there): vendors have only one
+-- or two of some things, and what is gone is not in their window until they get new ones. You were there
+-- in the last 24 hours and it was missing: the time of that visit, else nil. (build 1 = visits taken over
+-- from old lists, they are not complete.)
+local GONE_FOR = 24 * 3600
+local function GoneAt(m, id)
+    if m and m.items and not m.items[id] and next(m.items) and (m.build or 1) ~= 1 and time() - (m.time or 0) < GONE_FOR then return m.time end
+end
+-- nobody of my faction who sells it for gold has it right now: when that was seen
+function V.SoldOut(id)
+    local data, mine, fac, last = VD(), Mine(), Faction(), nil
+    for _, npc in ipairs(byItem[id] or {}) do
+        local n, st = data.npcs[npc], data.stock[npc]
+        if n and n[6] and (not fac or n[5] == "B" or n[5] == fac) then
+            for i = 1, #st, 4 do
+                if st[i] == id and st[i + 3] < 2 and st[i + 1] > 0 then
+                    local t = GoneAt(mine[npc], id)
+                    if not t then return nil end
+                    last = math.max(last or 0, t)
+                    break
+                end
+            end
+        end
+    end
+    return last
+end
+function V.GoneText(t) return TX("Sold out there on %s.", "War dort am %s ausverkauft."):format(date(TX("%d/%m at %H:%M", "%d.%m. um %H:%M"), t)) end
+V.FEW = TX("Limited: only one or two in stock, may be sold out.", "Begrenzte Ware: nur ein oder zwei Stück auf Lager, kann ausverkauft sein.")
+
 local all, allAt = nil, 0
 local function Build()
     if all and GetTime() - allAt < 300 then return all end
@@ -195,7 +223,7 @@ local function Build()
         local st = data.stock and data.stock[npc]
         if st then
             for i = 1, #st, 4 do
-                v.stock[#v.stock + 1] = { st[i], st[i + 1], st[i + 2], st[i + 3] }
+                v.stock[#v.stock + 1] = { st[i], st[i + 1], st[i + 2], st[i + 3], GoneAt(m, st[i]) }
                 have[st[i]] = true
             end
         end
@@ -329,6 +357,7 @@ function V.NearestFor(id, plain)
                     -- 25 Dec 2026 (Andreas: the arrow stayed off): a vendor on another continent only when
                     -- this one has none, the arrow has no direction there
                     if d >= 1e6 then score = score + 4e8 end
+                    if s[5] then score = score + 4.5e8 end -- sold out when you were there
                     if not bestScore or score < bestScore then best, bestScore, bestD, row = v, score, d, s end
                     break
                 end
@@ -336,7 +365,7 @@ function V.NearestFor(id, plain)
         end
     end
     if not best then return nil end
-    return { v = best, dist = bestD, price = row[2], stack = row[3], flags = row[4], more = count - 1 }
+    return { v = best, dist = bestD, price = row[2], stack = row[3], flags = row[4], gone = row[5], more = count - 1 }
 end
 
 -- Armor and weapons my faction can buy ready-made for gold (29 Dec 2026, Andreas; Upgrades.lua):
@@ -354,7 +383,7 @@ function V.Gear()
     for _, v in ipairs(list) do
         if not NO_GEAR[v.npc] and (not fac or v.side == "B" or v.side == fac) then
             for _, s in ipairs(v.stock) do
-                if Plain(v, s) then
+                if Plain(v, s) and not s[5] then
                     local price = s[2] / math.max(1, s[3] or 1)
                     if not low[s[1]] or price < low[s[1]] then low[s[1]] = price end
                 end
@@ -446,6 +475,8 @@ function V.AddNearestLines(tt, id)
     elseif (n.flags or 0) % 8 >= 4 then
         tt:AddDoubleLine(TX("Price", "Preis"), V.CostText(id, n.v.npc), 1, 0.82, 0, 1, 0.72, 0.3)
     end
+    if n.gone then tt:AddLine(V.GoneText(n.gone), 1, 0.45, 0.3, true) end
+    if (n.flags or 0) % 2 == 1 then tt:AddLine(V.FEW, 1, 0.72, 0.3, true) end
     return true
 end
 
@@ -902,7 +933,7 @@ Fill = function()
                 row.icon:Show()
                 row.icon:SetTexture(ItemIcon(st[1]))
                 row.icon:ClearAllPoints(); row.icon:SetPoint("LEFT", 20, 0)
-                local pt = PriceText(st, d.v and d.v.npc)
+                local pt = st[5] and ("|cffff7350" .. TX("sold out", "ausverkauft") .. "|r") or PriceText(st, d.v and d.v.npc)
                 row.right:SetText(pt)
                 row.left:SetPoint("LEFT", 38, 0)
                 row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
@@ -991,7 +1022,7 @@ function V.Search(text)
     f:Show()
     search:SetText(text or "")
 end
-V._shown = shown -- for tests
+V._shown = shown -- Upgrades.lua looks whether the search found something
 
 function V.Toggle()
     if f:IsShown() then f:Hide() else f:Show() end
@@ -1261,7 +1292,7 @@ end
 
 local sev = CreateFrame("Frame")
 sev:RegisterEvent("TRADE_SKILL_SHOW")
-sev:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+sev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player") -- not the casts of everybody around you
 sev:RegisterEvent("MAIL_SHOW")
 sev:RegisterEvent("AUCTION_HOUSE_SHOW")
 sev:SetScript("OnEvent", function(_, event, unit, _, spellID)

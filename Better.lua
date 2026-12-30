@@ -12,13 +12,12 @@ local D, UP = ns.Data, ns.Upgrades
 local B = {}
 ns.Better = B
 
-local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function S() return FieldkitDB and FieldkitDB.settings or {} end
 local function On() return S().bagBetter ~= false end
 local function Me() return ns.FK and ns.FK.Char() end
-local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
-local function Print(t) DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. t) end
+local MyKey = ns.MyKey
+local Print = ns.Print
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
@@ -56,6 +55,13 @@ end
 -- gain as a share of what is worn there; 1e9 = the slot is empty
 local function Share(gain, score) local old = score - gain; return old > 0.01 and gain / old or 1e9 end
 local function Good(gain, score) return gain >= UP.MIN_GAIN and gain >= LEAST * (score - gain) end
+-- 30 Dec 2026 (Andreas: a grey cloak and belt were not offered though both slots were empty): early on
+-- items have only a few points of armor. Anything is better than an empty slot, and half as much
+-- again counts even if it is little.
+local function Worth(x, gain, score, olds)
+    if not next(olds) then return gain > 0 or x.class == 4 and gain >= 0 end
+    return Good(gain, score) or gain > 0 and gain >= 0.5 * (score - gain)
+end
 local function Percent(p) return p < 1e8 and ("+%d %%"):format(math.floor(p * 100 + 0.5)) or nil end
 
 -- can still go to another character: would it help one of them more?
@@ -121,7 +127,7 @@ local function Find(all)
                 local gain, slot, olds = UP.Gain(sim, x.link)
                 if not gain then waiting = true end
                 local score = UP.Score(x.link, cls, tree)
-                if gain and not taken[slot] and not (x.loc == "INVTYPE_2HWEAPON" and taken[17]) and Good(gain, score) then
+                if gain and not taken[slot] and not (x.loc == "INVTYPE_2HWEAPON" and taken[17]) and Worth(x, gain, score, olds) then
                     local a, old = asked[x.key], score - gain
                     -- asked before: only again if something weaker is worn there now
                     if all or not a or (a.s >= 0 and old > 0.01 and old < a.s - 0.01) then
@@ -153,7 +159,6 @@ local function Find(all)
     table.sort(out, function(a, b) return a.at < b.at end)
     return out
 end
-B.Find = Find
 
 ------------------------------------------------------------
 -- Window

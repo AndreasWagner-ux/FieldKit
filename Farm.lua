@@ -11,7 +11,7 @@ local FA = {}
 ns.Farm = FA
 
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S() return FieldkitDB and FieldkitDB.settings or {} end
 local GREY, GREEN = "|cff9d9d9d", "|cff5fd75f"
@@ -103,7 +103,7 @@ local function Build()
         f.tiles[i] = t
     end
     f.lines = {}
-    for i = 1, 5 do
+    for i = 1, 6 do -- five finds and the money
         local l = CreateFrame("Frame", nil, f)
         l:SetSize(WIDE - 24, 18); l:SetPoint("TOPLEFT", 12, -180 - (i - 1) * 18)
         l.icon = l:CreateTexture(nil, "ARTWORK"); l.icon:SetSize(15, 15); l.icon:SetPoint("LEFT"); l.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -215,7 +215,7 @@ local function Minutes(m)
     return m == 1 and TX("about a minute", "etwa eine Minute") or TX("about %d minutes", "etwa %d Minuten"):format(m)
 end
 local function Worth()
-    local sum
+    local sum = run.money -- looted money counts too (30 Dec 2026, Andreas)
     for id, n in pairs(run.count) do
         local p = ns.Prices and ns.Prices.Get(id)
         if p then sum = (sum or 0) + p * n end
@@ -267,10 +267,16 @@ Refresh = function()
         return a[1] < b[1]
     end)
     local shown = 0
+    local money = run.money and math.min(#list, 5) + 1 -- the money stands last
     for i, l in ipairs(f.lines) do
-        local e = list[i]
-        l:SetShown(e ~= nil)
-        if e then
+        local e = i <= 5 and i ~= money and list[i] or nil
+        l:SetShown(e ~= nil or i == money)
+        if i == money then
+            shown = i
+            l.icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+            l.name:SetText(TX("Money", "Geld"))
+            l.num:SetText("+" .. FK().Money(run.money))
+        elseif e then
             shown = i
             l.icon:SetTexture(HU.Icon(e[1]))
             local g = e[3]
@@ -318,6 +324,13 @@ function FA.Loot(id, qty)
     C_Timer.After(0.6, function() pcall(Check, id) end)
 end
 
+-- looted money, called by LootText.lua
+function FA.Money(copper)
+    if not run then return end
+    run.money = (run.money or 0) + copper
+    Refresh()
+end
+
 ------------------------------------------------------------
 -- start, stop, continue
 ------------------------------------------------------------
@@ -338,7 +351,7 @@ function FA.Start(key, row, card)
     local old = run
     run = { key = key, items = { row.items[1], row.items[2] }, map = card.map, title = card.title, zone = card.zone,
         spots = spots, at = 1, last = time(), active = 0, count = {}, goals = {}, told = {} }
-    if same then run.last, run.active, run.count, run.told = old.last, old.active, old.count, old.told end
+    if same then run.last, run.active, run.count, run.told, run.money = old.last, old.active, old.count, old.told, old.money end
     run.goal, run.who = Goal(row.items[1])
     -- only from the page of a profession: what its training still misses
     if not run.goal and (row.need or 0) > 0 then run.goal, run.who = Bags(row.items[1]) + row.need, TX("you", "dich") end

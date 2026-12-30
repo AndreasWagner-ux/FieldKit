@@ -12,12 +12,12 @@ local OV = {}
 ns.Overview = OV
 
 local W, H = 820, 590 -- 15 Dec 2026 (Andreas): both pages as big as the workbench
-local GOLD, GREY, GREEN, ORANGE, YELLOW, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff8040", "|cffffff00", "|cff80c0ff"
+local GREY, GREEN, ORANGE, YELLOW, BLUE = "|cff9d9d9d", "|cff40ff40", "|cffff8040", "|cffffff00", "|cff80c0ff"
 local SECONDARY = { "firstaid", "fishing", "cooking" }
 
 local function FK() return ns.FK end
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function S()
     FieldkitDB = FieldkitDB or {}
     FieldkitDB.settings = FieldkitDB.settings or {}

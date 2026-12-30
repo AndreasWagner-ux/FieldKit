@@ -10,6 +10,37 @@ local ADDON, ns = ...
 
 ns.Changelog = {
     {
+        version = "0.6.21",
+        de = {
+            date = "30. Dezember 2026",
+            points = {
+                { "Neu", "Der Beute-Text zeigt auch das Geld, das du lootest, und die Jagdkarte zählt es mit" },
+                { "Neu", "Auf der Weltkarte steht am Ziel des Richtungspfeils ein rundes Icon mit Goldrand" },
+                { "Neu", "Ein Rechtsklick auf ein goldenes Teil in Upgrades setzt es auf die Sammelliste, bis der Charakter es besitzt" },
+                { "Neu", "Hatte ein Händler begrenzte Ware bei deinem Besuch nicht, schickt dich Fieldkit dafür einen Tag lang nicht mehr hin" },
+                { "Geändert", "Besseres in der Tasche: Für einen leeren Platz zählt jetzt jedes Rüstungsteil, auch graue" },
+                { "Geändert", "Der Beute-Text ist schwarz umrandet und bleibt etwas länger stehen" },
+                { "Geändert", "Der ganze Code ist aufgeräumt und braucht weniger Rechenarbeit" },
+                { "Behoben", "Die Sammelliste zeigt wieder, was du an Kräutern, Erz, Leder und Fisch schon hast" },
+                { "Behoben", "Der Tooltip am Beute-Text kam auch außerhalb des Setups" },
+            },
+        },
+        en = {
+            date = "30 December 2026",
+            points = {
+                { "New", "the loot text also shows the money you loot, and the hunting map counts it" },
+                { "New", "a round icon with a gold rim stands on the world map where the arrow leads" },
+                { "New", "a right-click on a golden item in Upgrades puts it on the gathering list until the character owns it" },
+                { "New", "if a vendor did not have limited goods on your visit, Fieldkit does not send you there for them for one day" },
+                { "Changed", "better in your bags: for an empty slot every piece of armor now counts, also grey ones" },
+                { "Changed", "the loot text has a black outline and stays a little longer" },
+                { "Changed", "the whole code is tidied up and needs less computing" },
+                { "Fixed", "the gathering list shows again what you already have from herbs, ore, leather and fish" },
+                { "Fixed", "the tooltip of the loot text also appeared outside the setup" },
+            },
+        },
+    },
+    {
         version = "0.6.20",
         de = {
             date = "29. Dezember 2026",
@@ -98,33 +129,6 @@ ns.Changelog = {
             date = "26 December 2026",
             points = {
                 { "New", "in Upgrades, recipes for Merchant's Favor can be switched off, then the next best recipe takes their place" },
-            },
-        },
-    },
-    {
-        version = "0.6.16",
-        de = {
-            date = "25. Dezember 2026",
-            points = {
-                { "Neu", "\"Wo finde ich was?\" in der Übersicht: Tiere, Kräuter, Erz, Fische und Stoffe mit den fünf besten Orten für deinen Skill" },
-                { "Neu", "die Jagdkarte mit den besten Stellen als Runde, auch mit /fk jagd" },
-                { "Neu", "der Begleiter führt dich von Stelle zu Stelle und zählt mit, was du pro Stunde schaffst" },
-                { "Neu", "Die Ausbildung gibt es jetzt für alle Herstellungsberufe, Kochkunst und Erste Hilfe" },
-                { "Neu", "Ein Icon an jedem Material zeigt, wohin ein Klick führt: Jagdkarte, Händler, Rezept oder Auktionshaus" },
-                { "Geändert", "Der Kräuter- und Erz-Richtungspfeil braucht GatherMate2 nicht mehr" },
-                { "Behoben", "Der Richtungspfeil führte manchmal zu einem Händler auf einem anderen Kontinent" },
-            },
-        },
-        en = {
-            date = "25 December 2026",
-            points = {
-                { "New", "\"Where do I find it?\" in the overview: animals, herbs, ore, fish and cloth with the five best places for your skill" },
-                { "New", "the hunting map with the best spots as a round, also with /fk hunt" },
-                { "New", "a small window leads you from spot to spot and counts how much you get per hour" },
-                { "New", "the training is now there for every crafting profession, Cooking and First Aid" },
-                { "New", "an icon at every material shows where a click leads: hunting map, vendor, recipe or auction house" },
-                { "Changed", "the herb and ore arrow no longer needs GatherMate2" },
-                { "Fixed", "the arrow sometimes led to a vendor on another continent" },
             },
         },
     },

@@ -25,7 +25,7 @@ local FK_HEAD = "|cff8fbf5aFieldkit|r"
 local function FK() return ns.FK end
 -- German until the proper locale files come (Andreas, 11 Dec 2026)
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 
 ------------------------------------------------------------
 -- Settings: filters and view are kept (account), search and skill range are not
@@ -1503,17 +1503,6 @@ f.GoBack = function()
 end
 f:HookScript("OnHide", function() back = nil; ShowBack(false) end)
 
--- jump to a learned recipe from outside (the old Fieldkit window, "your recipe >"): open it,
--- unfold its group and scroll it into view
-function RL.JumpTo(spell)
-    if not (spell and f:IsVisible() and curKey) then return end
-    open[spell] = true
-    selected = spell
-    jumpTo = spell
-    local c = Collapsed()
-    for k in pairs(c) do if k:find("^" .. curKey .. ":") then c[k] = nil end end
-    Layout(); Fill()
-end
 
 local function UpdateSoon()
     for _, d in ipairs({ 0, 0.15, 0.5 }) do C_Timer.After(d, Update) end
@@ -1707,7 +1696,6 @@ local function TitleButtons()
     TitleTip(bench, TX("Workbench", "Werkbank"),
         TX("What to make now: the cheapest skill point, the most gold and the easiest recipe, with materials and prices. Also /fk werkbank.",
             "Was du jetzt herstellen solltest: billigster Skillpunkt, meistes Gold und das einfachste Rezept, mit Materialien und Preisen. Auch /fk werkbank."))
-    PF.FieldkitBenchButton = bench
     -- 23 Dec 2026 (Andreas): "Upgrades", right after the workbench
     local ups = CreateFrame("Button", nil, PF)
     ups:SetSize(20, 20)

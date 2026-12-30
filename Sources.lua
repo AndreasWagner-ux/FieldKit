@@ -438,7 +438,7 @@ end
 -- profession yet. Opened from the "Trainers" button in the recipe book and by /fk lehrer.
 ------------------------------------------------------------
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 
 local function ProfName(key)
     local p = ns.Data and ns.Data.PROFS and ns.Data.PROFS[key]

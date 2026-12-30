@@ -17,7 +17,7 @@ local ROW_H = 18
 local W, H = 470, 600
 local GOLD, GREY, GREEN, ORANGE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffff8040"
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S() return FieldkitDB.settings end
 local U = ns.Vendors.Util -- positions and distances, shared with the vendor window
@@ -413,7 +413,7 @@ empty:SetWidth(W - 80)
 local shown, rows, open = {}, {}, {}
 local offset = 0
 local needle
-M._shown = shown -- for tests
+M._shown = shown -- Upgrades.lua looks whether the search found something
 
 ------------------------------------------------------------
 -- Building the list

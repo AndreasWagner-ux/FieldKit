@@ -6,15 +6,13 @@ local D = ns.Data
 
 local db, char
 local nameToKey = {}
--- green check in front of recipes on the gathering list (defined early: the row tooltip uses it too)
-local LIST_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t"
 
 ------------------------------------------------------------
 -- Helpers
 ------------------------------------------------------------
 -- window texts (0.6.0): Locales.lua, English as fallback
 local function T(k, d) return (ns.L and ns.L[k]) or d end
-local function TX(en, de) return GetLocale() == "deDE" and de or en end
+local TX = ns.TX
 
 -- Blizzard "Track recipe" (7 Dec 2026): the client wants (recipeID, tracked, isRecraft); without the
 -- third value the call failed and nothing was ticked. True when the game took it.
@@ -31,9 +29,7 @@ local function TrackRecipe(id, on)
     return true
 end
 
-local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg))
-end
+local Print = ns.Print
 
 local lastTomTom -- uid of the TomTom waypoint Fieldkit set last
 
@@ -209,15 +205,16 @@ local function InitDB()
     -- settings (0.4.0): defaults for everything in the settings window
     local DEFAULTS = {
         autoOpen = true, showFK = true, minimap = true,
-        gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10, suggest = true,
+        gatherShow = true, gatherCombat = false, bank = true, resolve = true, stack = 10,
         trainerNote = true, matTip = true, soon = 25, tomtom = true, arrow = true, arrowSound = true,
-        profitBox = true, priceSource = "auto", autoScan = false, legend = true,
+        profitBox = true, priceSource = "auto", autoScan = false,
     }
     for key, v in pairs(DEFAULTS) do
         if db.settings[key] == nil then db.settings[key] = v end
     end
     -- left over from the old window (removed 23 Dec 2026)
     db.settings.pos, db.settings.filter, db.settings.welcomed = nil, nil, nil
+    db.settings.suggest, db.settings.legend = nil, nil -- the suggestions and the legend of the gathering list are gone
     char.foldProf = nil
     -- gathering list per character: pinned recipes, amounts, switched off and collapsed professions
     char.gather = char.gather or {}
@@ -391,7 +388,7 @@ function ns.FillFromData()
                     local r = {
                         name = SpellName(id) or e[1], kind = KindFor(e, pr.rank or 0) or "easy", avail = 0,
                         link = (e[2] and e[2] > 0) and ("item:" .. e[2]) or nil, recipeID = id,
-                        reagents = DataReagents(e), fromData = true,
+                        reagents = DataReagents(e),
                     }
                     if BelongsTo(key, r) then rec.list[#rec.list + 1] = r end
                 end
@@ -457,7 +454,7 @@ local function LinkID(link)
 end
 
 -- Reagents of a recipe in the newer interface: { {id, need, name}, ... }
-local function ModernReagents(id)
+local function ReadReagents(id)
     local T = C_TradeSkillUI
     local list = {}
     if T.GetRecipeSchematic then
@@ -492,6 +489,19 @@ local function ModernReagents(id)
         end
     end
     return list
+end
+-- They never change, but every item you craft reads all recipes again (30 Dec 2026): ask once
+local ModernReagents
+do
+    local known = {}
+    function ModernReagents(id)
+        local list = known[id]
+        if not list then
+            list = ReadReagents(id)
+            if #list > 0 then known[id] = list end
+        end
+        return list
+    end
 end
 
 -- Reagents in the old Classic interface
@@ -716,21 +726,17 @@ local function ItemName(id)
     return name
 end
 
--- How many can be made right now from the bags, plus the reagent lines for the tooltip
+-- How many can be made right now from the bags
 local function Craftable(r)
-    if not r.reagents or #r.reagents == 0 then return r.avail or 0, nil end
-    local count, lines = math.huge, {}
+    if not r.reagents or #r.reagents == 0 then return r.avail or 0 end
+    local count = math.huge
     for _, rg in ipairs(r.reagents) do
         local have = 0
         for _, id in ipairs(rg.ids) do have = have + BagCount(id) end
         count = math.min(count, math.floor(have / rg.need))
-        local name = ItemName(rg.ids[1]) or rg.name or ("item " .. rg.ids[1])
-        local ok = have >= rg.need
-        lines[#lines + 1] = { name .. ": " .. have .. " / " .. rg.need,
-            ok and 0.25 or 1, ok and 1 or 0.3, ok and 0.25 or 0.3 }
+        if count == 0 then return 0 end
     end
-    if count == math.huge then count = 0 end
-    return count, lines
+    return count
 end
 
 
@@ -774,16 +780,14 @@ function RankConsumables(list)
 end
 end
 
--- All known recipes of a profession with rating, craftable count and reagent lines,
--- consumables ranked against each other (shared with the gathering list)
+-- All known recipes of a profession with rating and craftable count, consumables ranked against
+-- each other (for the recipe list)
 local function RatedList(key)
     local rec = char.recipes[key]
     if not rec or #rec.list == 0 then return nil end
     local list = {}
     for _, r in ipairs(rec.list) do
-        local rate = ns.Rate(r.link)
-        local count, reagentLines = Craftable(r)
-        list[#list + 1] = { r = r, rate = rate, count = count, reagentLines = reagentLines }
+        list[#list + 1] = { r = r, rate = ns.Rate(r.link), count = Craftable(r) }
     end
     RankConsumables(list)
     return list
@@ -1307,7 +1311,7 @@ local function RecipeEntry(key, r, pname, rank, max, fac)
         name = name, link = link, count = (est and "~" or "") .. learnAt, sortSkill = learnAt, countColor = color,
         rate = { lines = lines }, learn = true, profName = pname,
         way = chips[1] and chips[1].way or nil,
-        bar = BarFor(data, rank), chips = chips, side = OnlySide(sides), dat = data,
+        bar = BarFor(data, rank), chips = chips, side = OnlySide(sides),
     }, mine or (fac == "H" and #r[8] or #r[7]) > 0 or #seenIds > 0
 end
 
@@ -1555,16 +1559,17 @@ local function StackSize(id)
 end
 -- Profit of one recipe at the auction house (shared by the Gold tab and the box at the
 -- profession window, 7 Dec 2026). r = { link, reagents = { { ids, need, name } }, recipeID }
-function CalcProfit(r, pid, sell)
+-- texts: also the lines for the tooltip of the box (tip); the workbench does not need them
+function CalcProfit(r, texts)
     local L = ns.L or {}
     local Source = ns.Gather and ns.Gather.Source
-    pid = pid or LinkID(r.link)
-    sell = sell or (pid and AuctionPrice(pid))
+    local pid = LinkID(r.link)
+    local sell = pid and AuctionPrice(pid)
     if not (sell and r.reagents and #r.reagents > 0) then return nil end
     local yield = Yield(r)
     local income = sell * yield * AH_CUT
     local cost, costAH, unknown = 0, 0, false
-    local tip = {}
+    local tip = texts and {}
     for _, rg in ipairs(r.reagents) do
         local id = rg.ids and rg.ids[1]
         local ah = id and AuctionPrice(id)
@@ -1583,14 +1588,16 @@ function CalcProfit(r, pid, sell)
         if market == math.huge then market = each end
         cost = cost + each * rg.need
         costAH = costAH + market * rg.need
-        local name = (id and ItemName(id)) or rg.name or "?"
-        tip[#tip + 1] = { string.format("  %dx %s: %s (%s)%s", rg.need, name,
-            each > 0 and GoldMoney(each * rg.need):sub(2) or (L.GOLD_FREE or "free"), label,
-            kind == "gather" and ah and ("  |cff999999AH " .. GoldMoney(ah * rg.need):sub(2) .. "|r") or ""), 1, 1, 1 }
+        if texts then
+            local name = (id and ItemName(id)) or rg.name or "?"
+            tip[#tip + 1] = { string.format("  %dx %s: %s (%s)%s", rg.need, name,
+                each > 0 and GoldMoney(each * rg.need):sub(2) or (L.GOLD_FREE or "free"), label,
+                kind == "gather" and ah and ("  |cff999999AH " .. GoldMoney(ah * rg.need):sub(2) .. "|r") or ""), 1, 1, 1 }
+        end
     end
     return { r = r, pid = pid, sell = sell, yield = yield, income = income,
         profit = income - cost, profitAH = income - costAH, cost = cost, unknown = unknown,
-        tip = tip, age = AuctionAge(pid) }
+        tip = tip or nil, age = AuctionAge(pid) }
 end
 
 -- Chance for a skill point from one craft at this skill (Classic rule): orange always,
@@ -1623,8 +1630,6 @@ ns.Src = {
     RatedList = function(key) return char and RatedList(key) end,
     MyProducts = function() return char and MyProducts() or {} end,
     LinkID = LinkID,
-    PinHint = function() return ns.L and ns.L.PIN_HINT end,
-    ListMark = LIST_MARK,
 }
 
 -- What the materials still missing for one craft cost, at vendor or AH price (what is in the bags is
@@ -1938,7 +1943,7 @@ local function ShowBox(id)
     if not MakeBox() then return end
     local r = id and RecipeForBox(id)
     if not r then box:Hide(); return end
-    local x = CalcProfit(r)
+    local x = CalcProfit(r, true)
     local changed = box.id ~= id or not box:IsShown()
     box.id, box.x = id, x
     box.profitLabel:SetText(T("TT_PROFIT", "Profit"))
@@ -1992,7 +1997,7 @@ local function ShowBox(id)
     end
     if pr and r.reagents and #r.reagents > 0 then
         local chance = SkillChance(d, pr.rank or 0, r.kind)
-        local make = Craftable(r) or 0
+        local make = Craftable(r)
         local parts = {}
         if chance <= 0 then
             parts[1] = "|cff808080" .. T("BOX_NOSKILL", "No more skill points") .. "|r"
@@ -2120,7 +2125,6 @@ local function HookProfitBox()
         end)
     end)
 end
-ns.ProfitBox = { Hook = HookProfitBox, Show = ShowBox }
 
 -- Trainers and vendors the data knows only as "NPC 253004" (13 Dec 2026, Andreas): names from
 -- Data.lua (D.NPC_NAMES) and the ones Fieldkit learned in the game (FieldkitDB.npcNames) go into
@@ -2180,16 +2184,6 @@ local function GetHost()
     end
 end
 
--- Is a single profession's recipe page open? The professions window in Forever also has a
--- "Berufe" tab at the top that lists every profession: then the recipe page is hidden.
-local function ProfPageOpen()
-    local h = GetHost()
-    if not h then return false end
-    local page = h.CraftingPage
-    if page and not page:IsShown() then return false end
-    return true
-end
-ns.HasProfHost = ProfPageOpen
 
 -- The professions tab of the spell book (8 Dec 2026, Andreas): Fieldkit opens beside it
 -- with the overview. Names differ between clients, so every known one is tried.
@@ -2606,7 +2600,7 @@ ns.Core = {
     LinkID = LinkID,
     RatedList = RatedList,
     RecipeFromID = RecipeFromID,
-    Craftable = function(r) return (Craftable(r)) end,
+    Craftable = Craftable,
     IsPinned = IsPinned,
     SetWaypoint = SetWaypoint,
     ClearWaypoint = ClearWaypoint,
@@ -2778,8 +2772,6 @@ ns.FK = {
     RatedList = function(key) return char and RatedList(key) end,
     MyProducts = function() return char and MyProducts() or {} end,
     LinkID = LinkID,
-    PinHint = function() return ns.L and ns.L.PIN_HINT end,
-    ListMark = LIST_MARK,
     -- 13 Dec 2026: for the workbench (Workbench.lua)
     SkillChance = function(d, rank, kind) return SkillChance(d, rank, kind) end,
     CalcProfit = function(r) return CalcProfit(r) end,
@@ -2788,8 +2780,7 @@ ns.FK = {
     PriceAge = function(id) return PriceAge(id, AuctionAge(id)) end,
     PricesAvailable = PricesAvailable,
     Money = function(c) return GoldMoney(c):sub(2) end,
-    Craftable = function(r) return (Craftable(r)) end,
-    OpenWorkbench = function() if ns.Workbench then ns.Workbench.Toggle() end end,
+    Craftable = Craftable,
     -- same place as the docked Fieldkit window: right of the profession window, past its side tabs
     DockX = function(host) return DockOffsetX(host) end,
     -- 13 Dec 2026: for the overview window (Overview.lua)

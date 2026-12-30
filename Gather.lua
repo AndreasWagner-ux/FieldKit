@@ -7,21 +7,9 @@ local ADDON, ns = ...
 local D = ns.Data
 local L = ns.L
 local C -- ns.Core, set at login
+local TX = ns.TX
 
--- Blizzard "Track recipe" (7 Dec 2026): the client wants (recipeID, tracked, isRecraft); without the
--- third value the call failed and nothing was ticked. True when the game took it.
-local function TrackRecipe(id, on)
-    local T = C_TradeSkillUI
-    if not (id and T and T.SetRecipeTracked) then return false end
-    local ok = pcall(T.SetRecipeTracked, id, on, false)
-    if not ok then ok = pcall(T.SetRecipeTracked, id, on) end
-    if not ok then return false end
-    if T.IsRecipeTracked then
-        local ok2, now = pcall(T.IsRecipeTracked, id, false)
-        if ok2 and now ~= nil then return (now and true or false) == on end
-    end
-    return true
-end
+local TrackRecipe = ns.FK.TrackRecipe -- ticks or unticks Blizzard's "Track recipe" (Core.lua)
 
 
 local G = {}
@@ -82,7 +70,7 @@ end
 
 -- How many to plan for: gear 1, everything else a stack (settings), or what the
 -- player set with the mouse wheel.
-local function Amount(key, r, kind)
+local function Amount(key, r)
     local set = Data().amount[RecipeKey(key, r)]
     if set then return set end
     local classID = r.link and select(12, GetInfo(r.link))
@@ -151,14 +139,13 @@ local function TrackedByProf()
     return out
 end
 
--- targets: { { r, amount, kind = "track" | "pin" } } plus a suggestion when the
--- player chose nothing for this profession: { r, kind = "auto" | "skill" }
+-- the recipes on the list: { { r, amount } }
 local function Targets(key, tracked)
     local out, seen = {}, {}
     for _, r in ipairs(tracked[key] or {}) do
         if HasReagents(r) and not seen[r.name] then
             seen[r.name] = true
-            out[#out + 1] = { r = r, kind = "track" }
+            out[#out + 1] = { r = r }
         end
     end
     local pins = Data().pins[key]
@@ -167,50 +154,12 @@ local function Targets(key, tracked)
         for _, r in ipairs(rec.list or {}) do
             if pins[r.name] and HasReagents(r) and not seen[r.name] then
                 seen[r.name] = true
-                out[#out + 1] = { r = r, kind = "pin" }
+                out[#out + 1] = { r = r }
             end
         end
     end
-    for _, t in ipairs(out) do
-        t.amount = Amount(key, t.r, t.kind)
-        t.canMake = C.Craftable(t.r) -- what the bags make right now
-    end
-    if #out > 0 or not Settings().suggest then return out end
-    local list = C.RatedList(key)
-    if not list then return out end
-    local suggestion
-    do
-        -- best gear upgrade first, then the best consumable, then anything else that helps
-        local bestGear, bestCons, other
-        for _, x in ipairs(list) do
-            if x.rate.state == "up" and HasReagents(x.r) and x.r.link then
-                if x.rate.gain then
-                    if not bestGear or x.rate.gain > bestGear.rate.gain then bestGear = x end
-                elseif x.cons then
-                    if not bestCons or x.cons.score > bestCons.cons.score then bestCons = x end
-                elseif not other then
-                    other = x
-                end
-            end
-        end
-        local pick = bestGear or bestCons or other
-        if pick then
-            suggestion = { r = pick.r, kind = "auto" }
-        else
-            -- nothing makes the character stronger: a recipe that still gives skill points
-            local skill
-            for _, x in ipairs(list) do
-                local o = D.DIFF_ORDER[x.r.kind] or 9
-                if o <= 2 and HasReagents(x.r) then
-                    if not skill or o < skill.o or (o == skill.o and x.r.name < skill.x.r.name) then
-                        skill = { x = x, o = o }
-                    end
-                end
-            end
-            if skill then suggestion = { r = skill.x.r, kind = "skill" } end
-        end
-    end
-    return out, suggestion
+    for _, t in ipairs(out) do t.amount = Amount(key, t.r) end
+    return out
 end
 
 ------------------------------------------------------------
@@ -301,7 +250,6 @@ end
 
 local SOURCE_ORDER = { gather = 1, vendor = 2, make = 3, ah = 4 }
 local GATHER_KEYS = { "herbalism", "skinning", "mining", "fishing" }
-G.GATHER_KEYS = GATHER_KEYS
 
 -- Where does a material come from, and a short hint for the line
 local function Source(id, producer)
@@ -326,7 +274,7 @@ local function Source(id, producer)
     end
     return "ah", ""
 end
-G.Source = Source -- used by the Gold tab (Core.lua)
+G.Source = Source -- also for the profit of a recipe (Core.lua)
 
 local lastNeeds = {} -- item ID -> { need, have } for the item tooltip
 
@@ -392,8 +340,11 @@ local function DropAllMine()
     Data().skip = nil
 end
 -- block: this character's block or the one of another character
-function G.DeleteMat(block, id)
-    if not block.other then
+function G.DeleteMat(block, id, shop)
+    if shop then
+        G.ToggleBuy(block.other or ns.MyKey(), id)
+        return
+    elseif not block.other then
         DropMat(id)
     else
         local c = FieldkitDB.chars[block.other]
@@ -421,9 +372,10 @@ end
 function G.DeleteChar(ck) -- nil: this character
     if not ck then
         DropAllMine()
+        Data().buy = nil
     else
         local g = FieldkitDB.chars[ck] and FieldkitDB.chars[ck].gather
-        if g then g.clear, g.share = { all = true }, nil end
+        if g then g.clear, g.share, g.buy = { all = true }, nil, nil end
     end
     G.Refresh()
 end
@@ -431,6 +383,7 @@ function G.DeleteAll()
     DropAllMine()
     local me = C.Char()
     for _, c in pairs(FieldkitDB.chars or {}) do
+        if c.gather and not c.hidden then c.gather.buy = nil end
         if c ~= me and not c.hidden and c.gather and c.gather.share then
             c.gather.clear, c.gather.share = { all = true }, nil
         end
@@ -468,13 +421,49 @@ end
 local function OtherCost(id)
     return ns.Vendors and ns.Vendors.OtherCost and ns.Vendors.OtherCost(id) or nil
 end
+-- Ready-made things to buy from a vendor, for this character or another one (30 Dec 2026, Andreas: a belt
+-- for one character is sold where only a stronger one can go, and by then it is forgotten).
+-- Kept with the character it is for: gather.buy[item] = { p = price, t = time }.
+local function BuyLines(c)
+    local out = {}
+    for id, b in pairs(c.gather and c.gather.buy or {}) do
+        lastNeeds[id] = { need = 1, have = Count(id) }
+        local cost = ns.Vendors.SoldOut(id) and TX("sold out", "ausverkauft") or ns.FK.Coins(b.p or 0)
+        out[#out + 1] = { id = id, need = 1, have = 0, missing = 1, mine = Count(id), depth = 0, source = "vendor", shop = true,
+            recipe = "item " .. id, hint = cost, cost = cost }
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+-- on the list of character ck or off it
+function G.IsBuy(ck, id)
+    local c = FieldkitDB.chars[ck]
+    return c and c.gather and c.gather.buy and c.gather.buy[id] and true or false
+end
+function G.ToggleBuy(ck, id, price)
+    local c = FieldkitDB.chars[ck]
+    if not c then return end
+    c.gather = c.gather or {}
+    local b = c.gather.buy or {}
+    b[id] = not b[id] and { p = price, t = time() } or nil
+    c.gather.buy = next(b) and b or nil
+    G.Refresh()
+end
+-- this character has it by now (worn, in the bags or in the bank): done
+local function SettleBuy()
+    local b = Data().buy
+    if not b then return end
+    local count = C_Item and C_Item.GetItemCount or GetItemCount
+    for id in pairs(b) do if (count(id, true) or 0) > 0 then b[id] = nil end end
+    if not next(b) then Data().buy = nil end
+end
 local function KnowsRecipe(c, spell)
     for _, rec in pairs(c.recipes or {}) do
         for _, r in ipairs(rec.list or {}) do if r.recipeID == spell then return true end end
     end
 end
 
--- blocks: { key, name, targets, lines = { {id, need, have, source, hint, for} }, done, collapsed }
+-- one block per character: { key, name, targets, lines = { {id, need, have, source, hint, for} }, done, collapsed }
 local function Build()
     local data = Data()
     local stock = {}
@@ -487,12 +476,13 @@ local function Build()
     local blocks = {}
     wipe(lastNeeds)
     wipe(sources)
+    SettleBuy()
     local live = {} -- sources that still exist
 
     for _, key in ipairs(G.ProfKeys()) do
         if not data.off[key] then
-            local targets, suggestion = Targets(key, tracked)
-            if #targets > 0 or suggestion then
+            local targets = Targets(key, tracked)
+            if #targets > 0 then
                 -- add up what the targets need
                 local need, order, forWhat, alt = {}, {}, {}, {}
                 -- via[id]: the item this material is made into (it only stands for that one, as an
@@ -568,10 +558,7 @@ local function Build()
                     if na ~= nb then return na < nb end
                     return a.id < b.id
                 end)
-                blocks[#blocks + 1] = {
-                    key = key, name = ProfName(key), targets = targets, lines = lines, suggest = suggestion,
-                    done = #targets > 0 and #lines == 0, collapsed = data.collapsed[key],
-                }
+                blocks[#blocks + 1] = { key = key, targets = targets, lines = lines }
             end
         end
     end
@@ -614,7 +601,7 @@ local function Build()
                 rest[#rest + 1] = b
             else
                 mine = mine or { key = "char:self", name = myName, self = true, class = select(2, UnitClass("player")),
-                    targets = {}, lines = {}, suggests = {}, collapsed = data.collapsed["char:self"] }
+                    targets = {}, lines = {}, collapsed = data.collapsed["char:self"] }
                 for _, t in ipairs(b.targets) do t.key = b.key; mine.targets[#mine.targets + 1] = t end
                 -- 11 Dec 2026 (Andreas): no suggestions, only what a character put on the list
                 for _, m in ipairs(b.lines) do
@@ -642,7 +629,7 @@ local function Build()
             mine.lines = G.Tree(order)
             -- first of all the recipes that have to be bought
             mine.rec = {}
-            for i, p in ipairs(Patterns(data.learn)) do
+            for _, p in ipairs(Patterns(data.learn)) do
                 local source = "recipe:" .. p.spell
                 live[source] = true
                 if Count(p.id) == 0 and not KnowsRecipe(c, p.spell) and not Skipped(source, p.id) then
@@ -654,6 +641,14 @@ local function Build()
             end
             mine.done = #mine.targets > 0 and #mine.lines == 0
         end
+    end
+    local shop = BuyLines(C.Char())
+    if #shop > 0 then
+        local info = C.Char().info or {}
+        mine = mine or { key = "char:self", name = (UnitName("player") or "?") .. (info.surname and (" " .. info.surname) or ""), self = true,
+            class = select(2, UnitClass("player")), targets = {}, lines = {}, collapsed = data.collapsed["char:self"] }
+        for i = #shop, 1, -1 do table.insert(mine.lines, 1, shop[i]) end
+        mine.done = false
     end
     mineTargets = mine and mine.targets or {}
     -- recipes that are no longer on the list: forget what was deleted for them
@@ -692,10 +687,12 @@ local function Build()
                 if not KnowsRecipe(c, p.spell) and not gone[p.id] then rec[p.id] = p.spell end
             end
         end
-        if sh and sh.mats and (next(sh.mats) or next(rec)) then
+        local buy = c ~= me and not c.hidden and BuyLines(c) or {}
+        if sh and sh.mats and (next(sh.mats) or next(rec)) or #buy > 0 then
+            sh, rec = sh or {}, rec or {}
             local mats = {}
             local par = sh.parent or {}
-            for id, miss in pairs(sh.mats) do
+            for id, miss in pairs(sh.mats or {}) do
                 mats[#mats + 1] = { id = id, missing = miss, mine = Count(id), parent = par[id] }
             end
             mats = G.Tree(mats, true)
@@ -703,6 +700,7 @@ local function Build()
                 table.insert(mats, 1, { id = id, missing = 1, mine = Count(id), depth = 0, recipe = ns.FK.SpellName(spell) or "?",
                     cost = OtherCost(id) })
             end
+            for i = #buy, 1, -1 do table.insert(mats, 1, buy[i]) end
             local info = c.info or {}
             local name = (ck:match("^(.-)%-") or ck) .. (info.surname and (" " .. info.surname) or "")
             others[#others + 1] = {
@@ -713,10 +711,12 @@ local function Build()
         end
     end
     table.sort(others, function(a, b) return a.name < b.name end)
-    -- 11 Dec 2026 (Andreas): only the materials, grouped by character: this one first, then the
-    -- others (no profession blocks, no suggestions, no "in your bags" blocks)
+    -- 11 Dec 2026 (Andreas): only the materials, grouped by character: this one first, then the others.
+    -- 30 Dec 2026 (Andreas): between them what this character has of its gathering professions
+    -- (it was worked out, but never shown)
     local out = {}
-    if mine and #mine.targets > 0 then out[#out + 1] = mine end
+    if mine and (#mine.targets > 0 or #shop > 0) then out[#out + 1] = mine end
+    for _, b in ipairs(rest) do out[#out + 1] = b end
     for _, o in ipairs(others) do out[#out + 1] = o end
     return out
 end
@@ -750,8 +750,6 @@ end
 win:Hide()
 
 -- title bar: drag to move
-local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
 local bar = CreateFrame("Frame", nil, win)
 bar:SetPoint("TOPLEFT", 1, -1)
 bar:SetPoint("TOPRIGHT", -1, -1)
@@ -841,7 +839,9 @@ local function AskChar(b)
         "Alles von %s von der Sammelliste löschen?\nAuch die Rezepte kommen von der Liste."):format(b.name), function() G.DeleteChar(ck) end)
 end
 local function AskAll()
-    if #blocksCache == 0 then return end
+    local any -- what you have in your bags is nothing to delete
+    for _, b in ipairs(blocksCache) do any = any or not b.bag end
+    if not any then return end
     Ask(TX("Delete the whole gathering list, for all your characters?\nThe recipes go off the list too.",
         "Die ganze Sammelliste löschen, für alle deine Charaktere?\nAuch die Rezepte kommen von der Liste."), G.DeleteAll)
 end
@@ -890,21 +890,6 @@ local scroll = CreateFrame("ScrollFrame", nil, win)
 scroll:SetPoint("TOPLEFT", 6, -24)
 scroll:SetPoint("BOTTOMRIGHT", -6, 14)
 
--- colour legend at the bottom (plan item 16, switch in the settings)
-local legend = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-legend:SetPoint("BOTTOMLEFT", 8, 4)
-legend:SetPoint("BOTTOMRIGHT", -18, 4)
-legend:SetJustifyH("LEFT")
-legend:SetWordWrap(false)
-local function UpdateLegend()
-    local on = false -- 8 Dec 2026: legend taken out again (Andreas)
-    legend:SetShown(on)
-    if on then
-        legend:SetText("|cff40ff40" .. L.SRC_GATHER .. "|r  |cffffd100" .. L.SRC_VENDOR .. "|r  |cff80c0ff"
-            .. L.SRC_MAKE .. "|r  |cffff8040" .. L.SRC_AH .. "|r   |cff999999" .. (L.LEG_LIST or "have / need") .. "|r")
-    end
-    scroll:SetPoint("BOTTOMRIGHT", -6, on and 20 or 14)
-end
 local content = CreateFrame("Frame", nil, scroll)
 content:SetSize(300, 10)
 scroll:SetScrollChild(content)
@@ -920,6 +905,10 @@ end)
 local rows = {}
 local Render -- forward
 
+local function ItemText(id)
+    local name = GetInfo(id)
+    return name or ("item " .. id)
+end
 local function RowEnter(self)
     local e = self.e
     if not e then return end
@@ -942,6 +931,18 @@ local function RowEnter(self)
             for _, r in ipairs(b.recipes) do GameTooltip:AddDoubleLine("  " .. r.name, "x" .. (r.amount or 1), 1, 1, 1, 1, 0.82, 0) end
         end
         if b.t then GameTooltip:AddLine((L.CHAR_ASOF or "As of %s, when the character was last logged in."):format(date("%d/%m/%y %H:%M", b.t)), 0.6, 0.6, 0.6, true) end
+    elseif e.mat and e.mat.shop then
+        local m, other = e.mat, e.block.other
+        if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. m.id) then GameTooltip:AddLine(ItemText(m.id), 1, 1, 1) end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
+        GameTooltip:AddLine(other and TX("Buy it for %s.", "Für %s kaufen."):format(e.block.name) or TX("Buy it for yourself.", "Für dich selbst kaufen."), 1, 0.82, 0)
+        if other and m.mine > 0 then
+            GameTooltip:AddLine(TX("You have it: send it by mail.", "Du hast es schon: jetzt mit der Post schicken."), 0.25, 1, 0.25, true)
+        end
+        if ns.Vendors.AddNearestLines(GameTooltip, m.id) then GameTooltip:AddLine(L.MAT_TIP_ARROW, 0.5, 0.75, 1, true) end
+        GameTooltip:AddLine(other and TX("Goes off the list when %s has it.", "Verschwindet, sobald %s es hat."):format(e.block.name)
+            or TX("Goes off the list when you have it.", "Verschwindet, sobald du es hast."), 0.6, 0.6, 0.6, true)
     elseif e.type == "cmat" then
         local m = e.mat
         if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. m.id) then
@@ -959,44 +960,19 @@ local function RowEnter(self)
         end
     elseif e.type == "header" then
         GameTooltip:AddLine(e.block.name, 1, 1, 1)
-        GameTooltip:AddLine(e.block.bag and (L.BAG_TIP or "") or L.HEADER_TIP, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.BAG_TIP, 0.8, 0.8, 0.8, true)
     elseif e.type == "bag" then
         pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. e.mat.id)
         local p = ns.Prices and ns.Prices.Get(e.mat.id)
         if p then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddDoubleLine((L.BAG_WORTH or "%d in your bags, after AH cut"):format(e.mat.have),
+            GameTooltip:AddDoubleLine((Settings().bank and L.BAG_WORTH_BANK or L.BAG_WORTH):format(e.mat.have),
                 Money(math.floor(p * 0.95 * e.mat.have)), 1, 0.82, 0, 1, 1, 1)
             local w = ns.Prices.When and ns.Prices.When(e.mat.id)
             if w then GameTooltip:AddLine(((ns.L and ns.L.PRICE_HEAD) or "Price:") .. " " .. w, 0.6, 0.6, 0.6) end
         end
     elseif e.type == "bagempty" then
-        GameTooltip:AddLine(L.BAG_EMPTY or "", 0.8, 0.8, 0.8, true)
-    elseif e.type == "target" then
-        local t = e.target
-        if t.r.link and t.r.link:find("item:", 1, true) then
-            pcall(GameTooltip.SetHyperlink, GameTooltip, t.r.link)
-        else
-            GameTooltip:AddLine(t.r.name, 1, 1, 1)
-        end
-        GameTooltip:AddLine(" ")
-        local tip = (t.kind == "pin" and L.TARGET_TIP_PIN) or L.TARGET_TIP_TRACK
-        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
-        GameTooltip:AddLine(tip, 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L.TARGET_TIP_CAN:format(t.canMake or 0), (t.canMake or 0) > 0 and 0.25 or 1, (t.canMake or 0) > 0 and 1 or 0.4, (t.canMake or 0) > 0 and 0.25 or 0.4, true)
-        GameTooltip:AddLine(L.TARGET_TIP_WHEEL, 0.5, 0.75, 1, true)
-        GameTooltip:AddLine(L.TARGET_TIP_REMOVE, 0.5, 0.75, 1, true)
-    elseif e.type == "suggest" then
-        local t = e.sug.s
-        if t.r.link and t.r.link:find("item:", 1, true) then
-            pcall(GameTooltip.SetHyperlink, GameTooltip, t.r.link)
-        else
-            GameTooltip:AddLine(t.r.name, 1, 1, 1)
-        end
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Fieldkit", 0.56, 0.75, 0.35)
-        GameTooltip:AddLine(t.kind == "skill" and L.TARGET_TIP_SKILL or L.TARGET_TIP_AUTO, 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L.SUGGEST_TIP, 0.5, 0.75, 1, true)
+        GameTooltip:AddLine(Settings().bank and L.BAG_EMPTY_BANK or L.BAG_EMPTY, 0.8, 0.8, 0.8, true)
     elseif e.type == "mat" then
         local m = e.mat
         if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. m.id) then
@@ -1046,7 +1022,7 @@ local function RowEnter(self)
             GameTooltip:AddLine(L.MAT_TIP_AH, 1, 0.5, 0.25, true)
         end
     end
-    if e.type == "mat" and e.mat.recipe and e.mat.hint ~= "" then
+    if e.type == "mat" and e.mat.recipe and not e.mat.shop and e.mat.hint ~= "" then
         GameTooltip:AddLine(TX("Costs: ", "Kostet: ") .. e.mat.hint, 1, 0.72, 0.3, true)
     end
     if (e.type == "mat" or e.type == "cmat") and not e.mat.recipe and ns.Hunt then
@@ -1093,7 +1069,7 @@ local function CanDelete(e)
 end
 local function DeleteRow(e)
     GameTooltip:Hide()
-    if e.type == "header" then AskChar(e.block) else G.DeleteMat(e.block, e.mat.id) end
+    if e.type == "header" then AskChar(e.block) else G.DeleteMat(e.block, e.mat.id, e.mat.shop) end
 end
 
 -- right-click menu (same flat look as in the characters window)
@@ -1131,7 +1107,7 @@ local function OpenRowMenu(e)
         if ((e.type == "mat" and e.mat.source == "vendor") or e.mat.recipe) and C.ClearWaypoint then
             list[#list + 1] = { TX("Remove the arrow", "Richtungspfeil entfernen"), function() C.ClearWaypoint() end }
         end
-        list[#list + 1] = { TX("Delete this material", "Dieses Material löschen"), function() G.DeleteMat(b, id) end }
+        list[#list + 1] = { TX("Delete this material", "Dieses Material löschen"), function() G.DeleteMat(b, id, e.mat.shop) end }
     else
         menu.title:SetText(b.name)
     end
@@ -1177,11 +1153,6 @@ local function RowClick(self, button)
         local d = Data()
         d.collapsed[e.block.key] = (not d.collapsed[e.block.key]) or nil
         Render()
-    elseif e.type == "suggest" and button ~= "RightButton" then
-        G.Add(e.sug.key, e.sug.s.r)
-    elseif e.type == "target" then
-        -- 7 Dec 2026: any click takes it off, everywhere (Blizzard box, star in Fieldkit)
-        G.Remove(e.target.key or e.block.key, e.target)
     elseif button ~= "RightButton" and ns.Hunt and ((e.type == "mat" and e.mat.source ~= "vendor" and not e.mat.recipe)
         or (e.type == "cmat" and not e.mat.recipe and (Source(e.mat.id)) ~= "vendor")) then
         -- 25 Dec 2026 (Andreas): every material leads somewhere, the icon at the end of the row says where
@@ -1191,7 +1162,7 @@ local function RowClick(self, button)
         or (e.type == "cmat" and (e.mat.recipe or (Source(e.mat.id)) == "vendor")) then
         -- arrow to the nearest vendor (0.4.1); the right-click menu removes it
         do
-            local v = G.NearestVendor(e.mat.id)
+            local v = G.NearestVendor(e.mat.id, e.mat.shop)
             if v and C.SetWaypoint then
                 local fn = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
                 local okI, tex = pcall(fn, e.mat.id)
@@ -1201,26 +1172,6 @@ local function RowClick(self, button)
                 C.Print(L.MAT_TIP_NO_VENDOR)
             end
         end
-    end
-end
-
--- planned amount of a target recipe (mouse wheel, or the - and + buttons: plan item 17)
-local function ChangeAmount(e, delta)
-    local t = e.target
-    local d = Data()
-    local k = RecipeKey(t.key or e.block.key, t.r)
-    local step = IsShiftKeyDown() and 5 or 1
-    d.amount[k] = math.max(1, math.min(200, (t.amount or 1) + delta * step))
-    G.Refresh()
-end
-
-local function RowWheel(self, delta)
-    local e = self.e
-    if e and e.type == "target" then
-        ChangeAmount(e, delta)
-        if GameTooltip:IsOwned(self) then RowEnter(self) end
-    else
-        scroll:GetScript("OnMouseWheel")(scroll, delta)
     end
 end
 
@@ -1274,27 +1225,6 @@ local function GetRow(i)
     row.way:SetSize(13, 13)
     row.way:SetPoint("RIGHT", -15, 0)
     row.way:Hide()
-    -- - and + for the amount of a target recipe
-    local function Step(label, delta)
-        local b = CreateFrame("Button", nil, row)
-        b:SetSize(12, ROW_H)
-        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        b.text:SetPoint("CENTER")
-        b.text:SetText(label)
-        b.text:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
-        b:SetScript("OnClick", function(self) local e = self:GetParent().e; if e and e.type == "target" then ChangeAmount(e, delta) end end)
-        b:SetScript("OnEnter", function(self)
-            self.text:SetTextColor(1, 1, 1)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(L.AMOUNT_TIP or "Amount to make. Shift + click: 5 at a time.", 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function(self) self.text:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3]); GameTooltip:Hide() end)
-        b:Hide()
-        return b
-    end
-    row.minus = Step("-", -1)
-    row.plus = Step("+", 1)
     -- x to delete, shows while the mouse is on the row (15 Dec 2026)
     local del = CreateFrame("Button", nil, row)
     row.del = del
@@ -1327,25 +1257,18 @@ local function GetRow(i)
         GameTooltip:Hide()
         if not self:IsMouseOver() then self.del:Hide() end
     end)
-    row:EnableMouseWheel(true)
-    row:SetScript("OnMouseWheel", RowWheel)
     rows[i] = row
     return row
 end
 
-local function ItemText(id)
-    local name = GetInfo(id)
-    return name or ("item " .. id)
-end
-
 -- a recipe to buy: blue, so it stands out from the materials
 local function PatternText(m)
+    if m.shop then return "|cffffd100" .. ItemText(m.id) .. "|r" end -- ready-made, gold as in Upgrades
     return "|cff7cc0ff" .. (GetInfo(m.id) or TX("Recipe: ", "Rezept: ") .. m.recipe) .. "|r"
 end
 
 Render = function()
     if not C or not C.Char() then return end
-    UpdateLegend()
     local width = math.max(180, scroll:GetWidth())
     content:SetWidth(width)
     local showHint = width >= 290
@@ -1356,14 +1279,6 @@ Render = function()
         b.collapsed = data.collapsed[b.key]
         entries[#entries + 1] = { type = "header", block = b }
         if not b.collapsed then
-            for _, sg in ipairs(b.suggests or {}) do
-                entries[#entries + 1] = { type = "suggest", block = b, sug = sg }
-            end
-            if not b.self then
-                for _, t in ipairs(b.targets) do
-                    entries[#entries + 1] = { type = "target", block = b, target = t }
-                end
-            end
             for _, m in ipairs(b.lines) do
                 entries[#entries + 1] = { type = "mat", block = b, mat = m }
             end
@@ -1398,7 +1313,6 @@ Render = function()
         row.tag:SetText("")
         row.hint:SetText("")
         row.cnt:SetText("")
-        row.minus:Hide(); row.plus:Hide()
         local way = (e.type == "mat" or e.type == "cmat") and ns.Hunt
             and (e.mat.recipe and "vendor" or ns.Hunt.Way(e.mat.id, e.type == "mat" and e.mat.source or (Source(e.mat.id)))) or nil
         if way then ns.Hunt.WayIcon(row.way, way) else row.way:Hide() end
@@ -1431,35 +1345,12 @@ Render = function()
                         .. (b.t and ("  |cff999999" .. date("%d/%m/%y", b.t) .. "|r") or "")
                 end
             elseif b.bag then
-                text = text .. "  |cff999999" .. (L.IN_BAGS or "in your bags") .. (b.collapsed and (" (" .. #b.bag .. ")") or "") .. "|r"
-            elseif b.done then
-                text = text .. "  |cff40ff40" .. L.ALL_THERE .. "|r"
-            elseif b.collapsed then
-                text = text .. "  |cff999999(" .. #b.lines .. ")|r"
+                text = text .. "  |cff999999" .. (Settings().bank and L.IN_BAGS_BANK or L.IN_BAGS) .. (b.collapsed and (" (" .. #b.bag .. ")") or "") .. "|r"
             end
             row.name:SetText(text)
             if b.done and b.collapsed == nil and #b.targets == 1 then
                 row.cnt:SetText("|cff40ff40" .. b.targets[1].amount .. "x|r")
             end
-        elseif e.type == "target" then
-            local t = e.target
-            row.name:SetPoint("LEFT", 12, 0)
-            row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
-            local color = e.block.done and "40ff40" or "ffffff"
-            local mark = t.kind == "pin" and " |cff80c0ff*|r" or ""
-            -- right side: how many the bags make now, then the planned amount
-            local can = t.canMake or 0
-            row.plus:ClearAllPoints(); row.plus:SetPoint("RIGHT", -2, 0); row.plus:Show()
-            row.cnt:ClearAllPoints(); row.cnt:SetPoint("RIGHT", row.plus, "LEFT", 0, 0); row.cnt:SetWidth(30)
-            row.minus:ClearAllPoints(); row.minus:SetPoint("RIGHT", row.cnt, "LEFT", 0, 0); row.minus:Show()
-            row.hint:SetPoint("RIGHT", row.minus, "LEFT", -4, 0)
-            row.hint:SetWidth(76)
-            row.hint:SetText("|cff" .. (can > 0 and "40ff40" or "999999") .. L.CAN_MAKE:format(can) .. "|r")
-            row.name:ClearAllPoints()
-            row.name:SetPoint("LEFT", 12, 0)
-            row.name:SetPoint("RIGHT", row.hint, "LEFT", -4, 0)
-            row.name:SetText("|cff" .. color .. "» " .. t.r.name .. "|r" .. mark)
-            row.cnt:SetText("|cff" .. color .. "x" .. t.amount .. "|r")
         elseif e.type == "bag" then
             -- gathered goods in your bags: count, and what they are worth at the AH
             local m = e.mat
@@ -1499,14 +1390,7 @@ Render = function()
         elseif e.type == "bagempty" then
             row.name:SetPoint("LEFT", 12, 0)
             row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
-            row.name:SetText("|cff999999" .. (L.BAG_EMPTY or "nothing in your bags yet") .. "|r")
-        elseif e.type == "suggest" then
-            local t = e.sug.s
-            row.name:SetPoint("LEFT", 12, 0)
-            row.name:SetPoint("RIGHT", row.cnt, "LEFT", -4, 0)
-            local mark = t.kind == "skill" and (" " .. L.SKILL_TAG) or ""
-            row.name:SetText("|cff999999" .. L.SUGGEST:format(t.r.name .. mark) .. "  (" .. (e.sug.prof or "") .. ")|r")
-            row.cnt:SetText("|cff40ff40[+]|r")
+            row.name:SetText("|cff999999" .. (Settings().bank and L.BAG_EMPTY_BANK or L.BAG_EMPTY) .. "|r")
         else
             local m = e.mat
             local ind = (m.depth or 0) * 14
@@ -1542,7 +1426,6 @@ Render = function()
         row:SetWidth(width)
         row.check:Hide()
         row.bg:Hide()
-        row.minus:Hide(); row.plus:Hide()
         row.del:Hide()
         row.tag:SetText("")
         row.hint:SetText("")
@@ -1730,10 +1613,10 @@ end
 
 -- Nearest vendor that sells an item: your own sightings first, then the bundled list
 -- (ns.VendorData, from ForeverDB, if present). Returns a waypoint table or nil.
-function G.NearestVendor(itemID)
+function G.NearestVendor(itemID, plain) -- plain: only who sells it for gold
     -- 14 Dec 2026: the vendor window knows every vendor (data plus your visits), normal stock first
     if ns.Vendors and ns.Vendors.NearestFor then
-        local n = ns.Vendors.NearestFor(itemID)
+        local n = plain and ns.Vendors.NearestFor(itemID, true) or ns.Vendors.NearestFor(itemID)
         if n then
             return { map = n.v.map, x = n.v.x, y = n.v.y, name = n.v.name, seen = n.v.seen, npc = n.v.npc, far = n.dist >= 1e6 }
         end
@@ -1741,7 +1624,10 @@ function G.NearestVendor(itemID)
 end
 
 -- Remember the vendor you opened for all characters (NexusDB): name, place, repairs and everything he sells
-local function LearnVendor()
+-- last = false: comes back a moment later, so a list the game has not loaded completely is not kept
+-- (what is missing in it would count as sold out)
+local function LearnVendor(last)
+    local unread
     local guid = UnitGUID and ns.Open(UnitGUID("npc"))
     if type(guid) ~= "string" then return end
     local ok, unitType, _, _, _, _, npcID = pcall(strsplit, "-", guid)
@@ -1758,7 +1644,8 @@ local function LearnVendor()
         if okR then v.repair = can and true or false end
     end
     for i = 1, GetMerchantNumItems and GetMerchantNumItems() or 0 do
-        local id = C.LinkID(GetMerchantItemLink(i))
+        local id = GetMerchantItemID and GetMerchantItemID(i) or C.LinkID(GetMerchantItemLink(i))
+        if not id then unread = true end
         if id then
             v.items[id] = true
             local price, quantity
@@ -1793,7 +1680,9 @@ local function LearnVendor()
             end
         end
     end
+    if unread and not last then return end
     ns.DB.SeeVendor(v)
+    if ns.Vendors then ns.Vendors.Dirty() end
 end
 
 ------------------------------------------------------------
@@ -1838,7 +1727,7 @@ ev:SetScript("OnEvent", function(_, event)
         pcall(LearnVendor)
         -- 14 Dec 2026: on a first visit the game loads the items a moment later; read again
         C_Timer.After(1, function()
-            if MerchantFrame and MerchantFrame:IsShown() then pcall(LearnVendor) end
+            if MerchantFrame and MerchantFrame:IsShown() then pcall(LearnVendor, true); G.Refresh() end
         end)
         SoonRefresh()
     elseif event == "GET_ITEM_INFO_RECEIVED" then

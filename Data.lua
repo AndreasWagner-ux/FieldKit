@@ -16,6 +16,13 @@ end
 -- /fk <word>: a module adds its own words here, ns.Cmd.word = function(rest) (23 Dec 2026)
 ns.Cmd = {}
 
+-- Small helpers every file uses (30 Dec 2026: before, nearly every file had its own copy)
+local DE = GetLocale() == "deDE"
+function ns.TX(en, de) return DE and de or en end -- a text in the language of the game
+function ns.MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end -- this character in FieldkitDB.chars
+function ns.ShortName(ck) return ck:match("^(.-)%-") or ck end -- its name without the realm
+function ns.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. tostring(msg)) end
+
 ns.Data = {}
 local D = ns.Data
 

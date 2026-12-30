@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 local D = ns.Data
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 
 local GREEN = { 0.25, 1, 0.25 }
 local RED   = { 1, 0.3, 0.3 }

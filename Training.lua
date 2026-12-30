@@ -15,9 +15,9 @@ ns.Training = TR
 
 local W, H = 820, 624
 local KEY = "tailoring" -- the profession shown right now
-local GOLD, GREY, GREEN, ORANGE, BLUE = "|cffffd100", "|cff9d9d9d", "|cff40ff40", "|cffffb84d", "|cff7cc0ff"
+local GREY, GREEN, ORANGE, BLUE = "|cff9d9d9d", "|cff40ff40", "|cffffb84d", "|cff7cc0ff"
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S()
     FieldkitDB = FieldkitDB or {}
@@ -25,8 +25,8 @@ local function S()
     return FieldkitDB.settings
 end
 local function Chars() return (FieldkitDB and FieldkitDB.chars) or {} end
-local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
-local function ShortName(k) return (k:match("^(.-)%-") or k) end
+local MyKey = ns.MyKey
+local ShortName = ns.ShortName
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
 ------------------------------------------------------------
@@ -686,7 +686,6 @@ local function Stock(id)
     table.sort(others, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
     return bags, math.max(0, all - bags), others, sum
 end
-TR.Stock = Stock
 
 ------------------------------------------------------------
 -- What is done already: skill points and the recipe that brought them
@@ -1712,9 +1711,10 @@ end
 ------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "BANKFRAME_CLOSED",
-    "NEW_RECIPE_LEARNED", "TRADE_SKILL_LIST_UPDATE", "GET_ITEM_INFO_RECEIVED", "UNIT_SPELLCAST_SUCCEEDED", "MERCHANT_SHOW", "MERCHANT_UPDATE" }) do
+    "NEW_RECIPE_LEARNED", "TRADE_SKILL_LIST_UPDATE", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
+ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player") -- not the casts of everybody around you
 local saving, looking = false, false
 ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then

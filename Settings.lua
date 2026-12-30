@@ -372,7 +372,7 @@ local function Section(text, badge, tab)
     bg.t:SetPoint("CENTER", 0, 0)
     bg.t:SetTextColor(ACCENT[1], ACCENT[2], ACCENT[3])
     bg:Hide()
-    c.frame, c.badgeFrame = f, bg
+    c.frame = f
     c.Update = function()
         local txt = c.badge and c.badge()
         if txt and txt ~= "" then
@@ -705,13 +705,18 @@ local function Build()
             function(v) S().arrowCorpse = v; if ns.Arrow then ns.Arrow.Wake() end end,
             DE and "Bist du gestorben und als Geist unterwegs, zeigt der Richtungspfeil den Weg zu deiner Leiche. Danach gilt dein voriges Ziel wieder."
                 or "When you died and walk as a ghost, the arrow shows the way to your corpse. Afterwards your last target is back."))
+    -- 30 Dec 2026 (Andreas): the target on the world map
+    Pair(Chk(DE and "Ziel auf der Karte zeigen" or "Show the target on the map", function() return S().mapPin ~= false end,
+        function(v) S().mapPin = v; if ns.Arrow then ns.Arrow.MapPin() end end,
+        DE and "Zeigt der Richtungspfeil zu einem Händler, Lehrer oder einem anderen Ziel, steht dort auf der Weltkarte ein rundes Icon mit Goldrand. Es verschwindet, wenn du ankommst oder das Ziel entfernst."
+            or "While the arrow points to a vendor, trainer or another target, a round icon with a gold rim stands there on the world map. It goes away when you arrive or remove the target.", true))
     -- 14 Dec 2026 (Andreas): loot text above the character
     side = 2
     Pair(Chk(GetLocale() == "deDE" and "Beute-Text über dem Charakter" or "Loot text above the character",
         function() return S().lootText ~= false end,
         function(v) S().lootText = v; if ns.LootText then ns.LootText.SetMovable(win:IsShown()) end end,
-        GetLocale() == "deDE" and "Was du bekommst, schwebt kurz über deinem Charakter nach oben: grün für diesen Charakter, gelb für einen anderen deiner Charaktere, grau der Rest, mit der Anzahl in den Taschen. Solange das Setup offen ist, zeigt ein Rahmen den Startpunkt: ziehen zum Verschieben. Test: /fk beute"
-            or "What you get floats up above your character: green for this character, yellow for another of your characters, grey for the rest, with the count in your bags. While the setup is open a frame shows the start point: drag to move. Test: /fk loot",
+        GetLocale() == "deDE" and "Was du bekommst, schwebt kurz über deinem Charakter nach oben: grün für diesen Charakter, gelb für einen anderen deiner Charaktere, grau der Rest, mit der Anzahl in den Taschen. Auch erbeutetes Geld. Solange das Setup offen ist, zeigt ein Rahmen den Startpunkt: ziehen zum Verschieben. Test: /fk beute"
+            or "What you get floats up above your character: green for this character, yellow for another of your characters, grey for the rest, with the count in your bags. Looted money too. While the setup is open a frame shows the start point: drag to move. Test: /fk loot",
         true))
     side = 1
     local tt = Chk(L.OPT_TOMTOM, function() return S().tomtom ~= false end, function(v) S().tomtom = v end, L.TIP_TOMTOM, true)
@@ -777,8 +782,7 @@ local function Build()
     Pair(Chk(L.OPT_BANK, function() return S().bank end, function(v) S().bank = v; ns.Gather.Refresh() end, L.TIP_BANK),
         Chk(L.OPT_RESOLVE, function() return S().resolve end, function(v) S().resolve = v; ns.Gather.Refresh() end, L.TIP_RESOLVE))
     side = 2
-    Pair(Chk(L.OPT_SUGGEST, function() return S().suggest end, function(v) S().suggest = v; ns.Gather.Refresh() end, L.TIP_SUGGEST),
-        Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP))
+    Pair(Chk(L.OPT_MATTIP, function() return S().matTip end, function(v) S().matTip = v end, L.TIP_MATTIP, true))
     Add(Slider(win, L.OPT_STACK, 0, 0, INNER, 1, 20,
         function() return S().stack or 10 end,
         function(v) S().stack = v; ns.Gather.Refresh() end,

@@ -49,6 +49,40 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.21
+
+30 December 2026 / 30. Dezember 2026
+
+No new files: a /reload is enough. NexusDB 0.1.11 is recommended.
+
+### English
+
+- **New: looted money.** The loot text also shows the money you loot, in golden yellow, with your total. The window "On the way" of the hunting map counts it too.
+- **New: the target on the world map.** Where the direction arrow leads, a round icon with a gold rim stands on the world map. Switch in the setup under "Guide".
+- **New: put a vendor upgrade on the gathering list.** Right-click a golden item in Upgrades. It stays on the list for that character, with the price, until he owns it, and every character sees it. A click sets the arrow to the vendor.
+- **Sold-out goods.** If a vendor did not have an item with limited stock on your visit, Fieldkit does not send you there for it for one day. For limited stock it warns you beforehand.
+- **Better in your bags:** for an empty slot every piece of armor now counts, also grey ones. A piece that is at least half as good again as the one you wear counts too, even if it is only a few points.
+- **Gathering list:** what you already have from herbs, ore, leather and fish is shown again, in one block for each gathering profession.
+- The loot text has a black outline and stays a little longer, so it is easier to read.
+- Fixed: the tooltip of the loot text also appeared outside the setup.
+- The whole code is tidied up. Bag changes, looting and the open profession window need clearly less computing.
+- The recipe suggestions of the gathering list, which had not been visible for a while, are gone, with their switch.
+
+### Deutsch
+
+Keine neuen Dateien: ein /reload reicht. NexusDB 0.1.11 wird empfohlen.
+
+- **Neu: erbeutetes Geld.** Der Beute-Text zeigt auch das Geld, das du lootest, in Goldgelb und mit deinem Gesamtstand. Das Fenster "Unterwegs" der Jagdkarte zählt es ebenfalls mit.
+- **Neu: das Ziel auf der Weltkarte.** Wohin der Richtungspfeil führt, steht auf der Weltkarte ein rundes Icon mit Goldrand. Schalter im Setup unter "Wegweiser".
+- **Neu: ein Upgrade vom Händler auf die Sammelliste setzen.** Rechtsklick auf ein goldenes Teil in Upgrades. Es bleibt für diesen Charakter auf der Liste, mit Preis, bis er es besitzt, und alle Charaktere sehen es. Ein Klick setzt den Richtungspfeil zum Händler.
+- **Ausverkaufte Ware.** Hatte ein Händler ein Teil mit begrenztem Vorrat bei deinem Besuch nicht, schickt dich Fieldkit dafür einen Tag lang nicht mehr hin. Bei begrenztem Vorrat warnt es dich vorher.
+- **Besseres in der Tasche:** Für einen leeren Platz zählt jetzt jedes Rüstungsteil, auch graue. Ein Teil, das mindestens um die Hälfte besser ist als das getragene, zählt ebenfalls, auch wenn es nur wenige Punkte sind.
+- **Sammelliste:** Was du an Kräutern, Erz, Leder und Fisch schon hast, wird wieder angezeigt, in einem Abschnitt je Sammelberuf.
+- Der Beute-Text ist schwarz umrandet und bleibt etwas länger stehen, damit man ihn besser lesen kann.
+- Behoben: Der Tooltip am Beute-Text kam auch außerhalb des Setups.
+- Der ganze Code ist aufgeräumt. Änderungen in den Taschen, Looten und das offene Berufefenster brauchen deutlich weniger Rechenarbeit.
+- Die Rezeptvorschläge der Sammelliste, die schon länger nicht mehr zu sehen waren, sind mit ihrem Schalter weg.
+
 ## Version 0.6.20
 
 29 December 2026 / 29. Dezember 2026

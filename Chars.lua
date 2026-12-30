@@ -18,15 +18,12 @@ local ROW_H = 18
 -- 11 Dec 2026 (Andreas): the same size as the Fieldkit window
 local W, H = 470, 600
 local GOLD, GREY = "|cffffd100", "|cff9d9d9d"
-local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 
 local function Chars() return (FieldkitDB and FieldkitDB.chars) or {} end
-local function MyKey()
-    return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
-end
-local function ShortName(k) return (k:match("^(.-)%-") or k) end
+local MyKey = ns.MyKey
+local ShortName = ns.ShortName
 
 ------------------------------------------------------------
 -- Who knows what (rebuilt when asked, at most every few seconds)

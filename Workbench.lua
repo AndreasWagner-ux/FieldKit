@@ -21,7 +21,7 @@ local LIVE_TTL = 600        -- live AH data counts for 10 minutes
 
 local function FK() return ns.FK end
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 
 local function DB()
     FieldkitDB = FieldkitDB or {}
@@ -154,7 +154,6 @@ local function Pump()
         pending = nil
     end
 end
-WB.LiveCost = LiveCost
 
 ------------------------------------------------------------
 -- What one recipe needs and brings, at the current skill
@@ -205,7 +204,6 @@ local function Analyze(key, r, rank, products)
                             -- what is on offer at its real price, the rest at the scan price
                             local rest = math.max(0, missing - qty)
                             m.buy = lc + rest * (m.each or 0)
-                            m.liveEach = math.floor(lc / math.min(missing, qty) + 0.5)
                         end
                     end
                 end
@@ -476,28 +474,6 @@ local function Keep(mode, x)
     return x.chance > 0 or (x.profit or 0) > 0
 end
 
--- for the overview (Overview.lua): how many recipes of a profession still give skill points,
--- and the cheapest point
-function WB.Summary(key)
-    local c = FK().Char()
-    local rec = c and c.recipes and c.recipes[key]
-    if not rec then return 0, nil end
-    local pr = c.profs[key]
-    local rank = pr and pr.rank or 0
-    local products = FK().MyProducts()
-    local less = Less("skill")
-    local n, best = 0, nil
-    for _, r in ipairs(rec.list or {}) do
-        if r.reagents and #r.reagents > 0 then
-            local x = Analyze(key, r, rank, products)
-            if x.chance > 0 then
-                n = n + 1
-                if not best or less(x, best) then best = x end
-            end
-        end
-    end
-    return n, best
-end
 
 ------------------------------------------------------------
 -- window
@@ -1292,7 +1268,6 @@ local function UpdateSecure()
         secure:ClearAllPoints() -- still tied to it, the window could not be closed or moved in combat
     end
 end
-WB.UpdateSecure = UpdateSecure
 secure:SetScript("PostClick", function(self)
     local x = self.x
     if not x then return end

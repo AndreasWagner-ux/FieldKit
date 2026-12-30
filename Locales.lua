@@ -12,25 +12,11 @@ local L = {
     SRC_AH = "AH",
     SRC_MAKE = "Make",
     ALL_THERE = "all there",
-    SKILL_TAG = "(skill)",
     NO_TARGETS = "Nothing to gather yet. Star a recipe in the recipe list, or tick \"Track recipe\" in the profession window.",
     ALL_OFF = "All professions are switched off. Switch them on in the settings (/fk config).",
     SKILL_OK = "%s ok",
     SKILL_LOW = "%s %d/%d",
     NO_SKILL = "no %s",
-    TARGET_TIP_AUTO = "Best recipe for this character right now (chosen by Fieldkit).",
-    TARGET_TIP_PIN = "Pinned by you in \"Useful now\" (shift + right-click).",
-    TARGET_TIP_TRACK = "Ticked with \"Track recipe\" in the profession window. Fieldkit lists what you still need for it.",
-    TARGET_TIP_REMOVE = "Click: take it off the list (also unticks \"Track recipe\" and the star in Fieldkit).",
-    SUGGEST = "Suggestion: %s",
-    CAN_MAKE = "now %d",
-    TARGET_TIP_CAN = "From your bags you can make %d right now. The number on the right is the amount you plan for.",
-    SUGGEST_TIP = "Click: put it on the list (ticks \"Track recipe\"). You can also tick any recipe yourself in the profession window.",
-    OPT_SUGGEST = "Suggest a recipe when none is chosen",
-    TIP_SUGGEST = "For a profession without a chosen recipe the list shows one grey line with the best recipe for your character. A click puts it on the list.",
-    TARGET_TIP_SKILL = "Nothing here makes your character stronger right now, so this is a recipe that still gives skill points.",
-    TARGET_TIP_WHEEL = "Mouse wheel: change the amount.",
-    HEADER_TIP = "Click: fold in or out. The box on the left takes this profession off the list (switch it on again in the settings).",
     MAT_TIP_FOR = "Needed for:",
     MAT_TIP_TOTAL = "Total needed:",
     MAT_TIP_HAVE = "In your bags: %d",
@@ -108,8 +94,8 @@ local L = {
     ARROW_TIP_HERB = "Right-click: skip this one.",
     ARROW_ZONE = "Zone: %s",
     GOLD_OWN = "own",
-    GOLD_VENDOR = "vendor",
     GOLD_FREE = "free",
+    GOLD_VENDOR = "vendor",
     GOLD_UNKNOWN = "Some materials have no price, so the profit is too high.",
     GOLD_AGE = "Price: %d days old", PRICE_HEAD = "Price:",
     GOLD_NO_AH = "no AH price",
@@ -151,25 +137,11 @@ if GetLocale() == "deDE" then
     L.SRC_AH = "AH"
     L.SRC_MAKE = "Herstellen"
     L.ALL_THERE = "alles da"
-    L.SKILL_TAG = "(Skill)"
     L.NO_TARGETS = "Noch nichts zu sammeln. Setz in der Rezeptliste einen Stern vor ein Rezept oder hak im Berufefenster \"Rezept listen\" an."
     L.ALL_OFF = "Alle Berufe sind abgeschaltet. In den Einstellungen (/fk config) kannst du sie wieder einschalten."
     L.SKILL_OK = "%s ok"
     L.SKILL_LOW = "%s %d/%d"
     L.NO_SKILL = "kein %s"
-    L.TARGET_TIP_AUTO = "Bestes Rezept für diesen Charakter im Moment (von Fieldkit gewählt)."
-    L.TARGET_TIP_PIN = "Von dir in \"Useful now\" angepinnt (Umschalt + Rechtsklick)."
-    L.TARGET_TIP_TRACK = "Im Berufsfenster mit \"Rezept listen\" markiert. Fieldkit zeigt, was dir dafür noch fehlt."
-    L.TARGET_TIP_REMOVE = "Klick: von der Liste nehmen (nimmt auch den Haken bei \"Rezept verfolgen\" und den Stern in Fieldkit weg)."
-    L.SUGGEST = "Vorschlag: %s"
-    L.CAN_MAKE = "jetzt %d"
-    L.TARGET_TIP_CAN = "Mit dem, was in deinen Taschen ist, kannst du jetzt %d herstellen. Die Zahl rechts ist die Menge, für die du sammelst."
-    L.SUGGEST_TIP = "Klick: auf die Liste nehmen (setzt den Haken \"Rezept listen\"). Du kannst auch selbst im Berufsfenster jedes Rezept markieren."
-    L.OPT_SUGGEST = "Rezept vorschlagen, wenn keins gewählt ist"
-    L.TIP_SUGGEST = "Für einen Beruf ohne gewähltes Rezept zeigt die Liste eine graue Zeile mit dem besten Rezept für deinen Charakter. Ein Klick nimmt es auf."
-    L.TARGET_TIP_SKILL = "Gerade macht dich hier nichts stärker, deshalb ein Rezept, das noch Skillpunkte bringt."
-    L.TARGET_TIP_WHEEL = "Mausrad: Menge ändern."
-    L.HEADER_TIP = "Klick: auf- oder zuklappen. Das Kästchen links nimmt den Beruf aus der Liste (in den Einstellungen wieder einschalten)."
     L.MAT_TIP_FOR = "Gebraucht für:"
     L.MAT_TIP_TOTAL = "Zusammen gebraucht:"
     L.MAT_TIP_HAVE = "In den Taschen: %d"
@@ -242,8 +214,8 @@ if GetLocale() == "deDE" then
     L.ARROW_TIP_HERB = "Rechtsklick: diese überspringen."
     L.ARROW_ZONE = "Zone: %s"
     L.GOLD_OWN = "selbst"
-    L.GOLD_VENDOR = "Händler"
     L.GOLD_FREE = "kostenlos"
+    L.GOLD_VENDOR = "Händler"
     L.GOLD_UNKNOWN = "Für manche Materialien gibt es keinen Preis, der Gewinn ist also zu hoch."
     L.GOLD_AGE = "Preis: %d Tage alt"
     L.PRICE_HEAD = "Preis:"
@@ -307,8 +279,9 @@ local W = {
     OPT_LIST_RECIPES = "Gathering list shows what is missing", OPT_LIST_GATHERED = "Gathering list shows what you have",
     TIP_SHOWINLIST_GATHER = "The gathering list shows what you already have of this profession (herbs, leather, ore ...), with what it is worth at the auction house. You need no recipe for it.\n\nWith \"Count the bank\" on, your bank counts too.",
     IN_BAGS = "in your bags", BAG_EMPTY = "nothing in your bags yet",
+    IN_BAGS_BANK = "in bags and bank", BAG_EMPTY_BANK = "nothing in bags or bank yet",
     BAG_TIP = "What you carry of this gathering profession. Switch the block off in the settings, or with the box here.",
-    BAG_WORTH = "%d in your bags, after AH cut",
+    BAG_WORTH = "%d in your bags, after AH cut", BAG_WORTH_BANK = "%d in bags and bank, after AH cut",
     NO_PROFS_FOUND = "No professions found. Learn one at a trainer.",
     LEARN_AT = "Learn at skill", LEARN_ABOUT = "about %d", LEARN_SEEN = "%d (seen at a trainer)",
     LEARN_COST = "Cost", FREE = "free",
@@ -371,8 +344,9 @@ local WDE = {
     OPT_LIST_RECIPES = "Sammelliste zeigt, was noch fehlt", OPT_LIST_GATHERED = "Sammelliste zeigt, was du schon hast",
     TIP_SHOWINLIST_GATHER = "Die Sammelliste zeigt, was du von diesem Beruf schon hast (Kräuter, Leder, Erz ...), mit dem Wert im Auktionshaus. Dafür brauchst du kein Rezept.\n\nIst \"Bank mitzählen\" an, zählt auch deine Bank.",
     IN_BAGS = "in deinen Taschen", BAG_EMPTY = "noch nichts in den Taschen",
+    IN_BAGS_BANK = "in Taschen und Bank", BAG_EMPTY_BANK = "noch nichts in Taschen oder Bank",
     BAG_TIP = "Was du von diesem Sammelberuf dabeihast. Abschalten in den Einstellungen oder mit dem Kästchen hier.",
-    BAG_WORTH = "%d in deinen Taschen, nach AH-Gebühr",
+    BAG_WORTH = "%d in deinen Taschen, nach AH-Gebühr", BAG_WORTH_BANK = "%d in Taschen und Bank, nach AH-Gebühr",
     NO_PROFS_FOUND = "Keine Berufe gefunden. Lern einen bei einem Lehrer.",
     LEARN_AT = "Lernbar ab Skill", LEARN_ABOUT = "etwa %d", LEARN_SEEN = "%d (beim Lehrer gesehen)",
     LEARN_COST = "Kosten", FREE = "kostenlos",
@@ -413,8 +387,6 @@ end
 
 -- search and filters (8 Dec 2026)
 local FW = {
-    LEG_LIST = "number = still missing",
-    AMOUNT_TIP = "Amount to make. Shift + click: 5 at a time.",
     OPT_CLASSTRAINER = "Class trainer on the minimap",
     OPT_JUNK = "Sell junk at vendors", OPT_REPAIR = "Repair at vendors",
     OPT_MAILBAGS = "Open bags at the mailbox",
@@ -448,8 +420,6 @@ local FW = {
     MSG_IN_SA = "This is on in Squared Away. Switch it off there to use it in Fieldkit.",
 }
 local FWDE = {
-    LEG_LIST = "Zahl = fehlt noch",
-    AMOUNT_TIP = "Menge zum Herstellen. Umschalt + Klick: 5 auf einmal.",
     OPT_CLASSTRAINER = "Klassenlehrer auf der Minimap",
     OPT_JUNK = "Plunder beim Händler verkaufen", OPT_REPAIR = "Beim Händler reparieren",
     OPT_MAILBAGS = "Taschen am Briefkasten öffnen",

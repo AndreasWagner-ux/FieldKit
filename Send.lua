@@ -13,13 +13,13 @@ local M = {}
 ns.Send = M
 
 local W, ROW_H, MAX_ROWS = 330, 18, 24
-local GOLD, GREY = "|cffffd100", "|cff9d9d9d"
+local GREY = "|cff9d9d9d"
 local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S() return FieldkitDB.settings end
 local function Chars() return (FieldkitDB and FieldkitDB.chars) or {} end
-local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
+local MyKey = ns.MyKey
 local MAIL_ICON = "Interface\\Minimap\\Tracking\\Mailbox"
 M.ICON = MAIL_ICON
 
@@ -120,7 +120,6 @@ local function Uses(id)
     end
     return uses[id]
 end
-M.Uses = Uses
 
 -- Potions, elixirs, food and drink are needed for some recipes, but most people use them up
 -- themselves: they never go into a letter on their own (20 Dec 2026). Raw fish can be eaten too,
@@ -187,7 +186,7 @@ local function FullName(ck)
     local info = Chars()[ck] and Chars()[ck].info or {}
     return (ck:match("^(.-)%-") or ck) .. (info.surname and (" " .. info.surname) or "")
 end
-local function ShortName(ck) return (ck:match("^(.-)%-") or ck) end
+local ShortName = ns.ShortName
 
 -- characters a letter can reach: not me, my side, my realm, with something chosen
 local function Targets()

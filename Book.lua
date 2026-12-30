@@ -208,7 +208,7 @@ clear:SetPoint("BOTTOMRIGHT", -22, 18)
 local shown = {}   -- display entries
 local open = {}    -- recipe key -> expanded
 local offset = 0
-local Refresh, Fill
+local Fill
 local Jump, Toast -- 13 Dec 2026: material -> its recipe; short note after + (set further down)
 
 local function RKey(r) return r.key .. ":" .. r.spell end

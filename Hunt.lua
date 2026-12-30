@@ -12,8 +12,7 @@ local PL = ns.Places
 local HU = {}
 ns.Hunt = HU
 
-local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 local function S() return FieldkitDB and FieldkitDB.settings or {} end
 local function U() return ns.Vendors and ns.Vendors.Util end
@@ -50,18 +49,23 @@ end
 -- middle, so the arrow never leads into a lake.
 local RADIUS = 0.075
 local function Clusters(pts, count)
-    local left, out = {}, {}
+    local left, out, near2 = {}, {}, RADIUS * RADIUS
     for i, p in ipairs(pts) do left[i] = p end
     while #left > 0 and #out < count do
         local top, sum = nil, 0
         local step = math.max(1, math.floor(#left / 90)) -- enough candidates, never a stutter
+        local X, Y, many = {}, {}, #left
+        for i, p in ipairs(left) do X[i], Y[i] = p[1], p[2] end
         for i = 1, #left, step do
-            local a, n = left[i], 0
-            for _, b in ipairs(left) do
-                local dx, dy = a[1] - b[1], (a[2] - b[2]) * 0.667
-                if dx * dx + dy * dy < RADIUS * RADIUS then n = n + b[3] end
+            local ax, ay, n = X[i], Y[i], 0
+            for j = 1, many do
+                local dx = ax - X[j]
+                if dx < RADIUS and dx > -RADIUS then
+                    local dy = (ay - Y[j]) * 0.667
+                    if dx * dx + dy * dy < near2 then n = n + left[j][3] end
+                end
             end
-            if n > sum then top, sum = a, n end
+            if n > sum then top, sum = left[i], n end
         end
         if not top then break end
         local rest, near, sx, sy = {}, {}, 0, 0
@@ -82,7 +86,6 @@ local function Clusters(pts, count)
     end
     return out
 end
-HU.Clusters = Clusters
 
 -- the round: from where you stand always to the next one
 local function Round(spots, x, y)
@@ -327,7 +330,6 @@ local function Cards(key, row, skill, level)
     cache[k] = c
     return c
 end
-HU.Cards = Cards
 
 -- what else this character can pick up in a zone: { { item, places }, ... }
 local function Beside(map, not_)
@@ -603,7 +605,7 @@ local function NeedText(items)
     for _, n in ipairs(PL.Needs(items, true)) do t[#t + 1] = GOLD .. (n[3] and TX("You", "Du") or n[1]) .. "|r " .. n[2] end
     return table.concat(t, ", ")
 end
-HU.NeedText, HU.Icon, HU.Text, HU.Panel, HU.Box = NeedText, Icon, Text, Panel, Box
+HU.Icon, HU.Text, HU.Panel, HU.Box = Icon, Text, Panel, Box
 
 -- the row (material) with its own key, everything the page and the map need to know about it
 local function KeyOf(row) return row.key or HU.state.key end
@@ -617,7 +619,7 @@ end
 ------------------------------------------------------------
 -- the page in the overview
 ------------------------------------------------------------
-local LEFTW, MIDW, RIGHTW, TOPH, ROWH = 176, 330, 242, 286, 36
+local LEFTW, MIDW, TOPH, ROWH = 176, 330, 286, 36
 local page, state = nil, { key = nil, row = 1, card = 1, off = 0, pic = nil }
 local list = {}
 local Refresh

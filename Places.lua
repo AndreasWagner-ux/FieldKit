@@ -13,8 +13,7 @@ local ADDON, ns = ...
 local PL = {}
 ns.Places = PL
 
-local DE = GetLocale() == "deDE"
-local function TX(en, de) return DE and de or en end
+local TX = ns.TX
 local function FK() return ns.FK end
 
 ------------------------------------------------------------
@@ -405,7 +404,7 @@ local function Go(map, x, y, name, key)
     end
 end
 PL.ItemName, PL.Go, PL.Zone, PL.Mine, PL.Hide, PL.Needs, PL.Found = ItemName, Go, Zone, Mine, Hide, Needs, Found
-PL.SKIN, PL.LV, PL.BAR, PL.WATCH = SKIN, LV, BAR, WATCH
+PL.LV, PL.BAR, PL.WATCH = LV, BAR, WATCH
 -- which profession gathers it, and what comes from the same vein
 PL.KEYOF, PL.VEIN = {}, { [2835] = 2770, [2836] = 2771, [2838] = 2772, [7912] = 3858, [12365] = 10620 }
 for key, t in pairs(PAGES) do for _, r in ipairs(t) do for _, id in ipairs(r.items or { r[1] }) do PL.KEYOF[id] = key end end end

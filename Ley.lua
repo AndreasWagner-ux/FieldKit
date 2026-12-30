@@ -94,7 +94,7 @@ end
 local function PKey(p) return p.m .. ":" .. p.x .. ":" .. p.y end
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function Char() return ns.Core and ns.Core.Char and ns.Core.Char() or {} end
-local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg) end
+local Print = ns.Print
 -- on in Squared Away? Then it stays off here, so only one arrow shows
 local function InSA() return ns.SAOn and ns.SAOn("ley") or false end
 
@@ -439,19 +439,22 @@ local function Wanted()
     return true
 end
 
+-- the slow questions (addons, buff) twice a second, the arrow itself stays smooth (30 Dec 2026)
+local askAgain, left = 0, nil
 Update = function()
-    if not Wanted() then frame:Hide(); return end
+    local now = GetTime()
+    if now >= askAgain then
+        askAgain = now + 0.5
+        if not Wanted() then frame:Hide(); return end
+        -- 13 Dec 2026 (Andreas): the arrow stays on while the long buff runs too, because it can be
+        -- charged again at any time (also at three quarters); the label shows how long it still lasts
+        left = LongBuff()
+    end
     local map, mx, my = PlayerMapPos()
     local pc, px, py
     if map then pc, px, py = World(map, mx, my) end
     if not pc then arrow:Hide(); dist:SetText(""); label:SetText(""); return end
-    local now = GetTime()
     if now - nodesAt > 60 then BuildNodes() end
-    -- 13 Dec 2026 (Andreas): the arrow stays on while the long buff runs too, because it can be
-    -- charged again at any time (also at three quarters); the label shows how long it still lasts
-    local left = LongBuff()
-    frame:SetAlpha(1)
-    frame:EnableMouse(true)
     if now >= nextPick or not target then
         nextPick = now + 2
         target = Pick(pc, px, py, map)
@@ -498,6 +501,7 @@ local function Refresh()
     if not Wanted() then if frame then frame:Hide() end; return end
     if not frame then Make() end
     frame:Show()
+    askAgain = 0
     Update()
 end
 
@@ -510,7 +514,7 @@ ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 ev:RegisterEvent("PLAYER_ALIVE")
 ev:RegisterEvent("PLAYER_UNGHOST")
 ev:RegisterEvent("PLAYER_DEAD")
-ev:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player") -- not the casts of everybody around you
 pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
 ev:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then

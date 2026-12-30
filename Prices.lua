@@ -25,9 +25,13 @@ local function RealmKey()
 end
 
 -- { t = time of the last full scan, n = number of prices, p = { [itemID] = copper per piece }, d = { [itemID] = time seen } }
+local store, storeOf, storeTill = nil, nil, 0
 local function Store()
     local db = DB()
     if not db then return nil end
+    -- asked for every single price: work out the realm at most once a second (30 Dec 2026)
+    local now = GetTime()
+    if store and storeOf == db.prices and now < storeTill then return store end
     db.prices = db.prices or {}
     local k = RealmKey()
     -- take over a scan saved under the empty realm name
@@ -37,9 +41,9 @@ local function Store()
         db.prices["-" .. fac] = nil
     end
     db.prices[k] = db.prices[k] or { t = 0, n = 0, p = {}, d = {} }
-    return db.prices[k]
+    store, storeOf, storeTill = db.prices[k], db.prices, now + 1
+    return store
 end
-P.Store = Store
 
 local function Days(t) return t and t > 0 and math.floor((time() - t) / 86400) or nil end
 
@@ -156,9 +160,7 @@ local button
 -- does not exist there), so the modern full scan (ReplicateItems) comes first
 local MODERN = (C_AuctionHouse and C_AuctionHouse.ReplicateItems) and true or false
 
-local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff8fbf5aFieldkit:|r " .. msg)
-end
+local Print = ns.Print
 
 -- 16 Dec 2026 (Andreas): the button shows what is going on by itself (see UpdateButton):
 -- it fills up while the prices are read and cannot be clicked while a scan runs, while the
@@ -228,7 +230,6 @@ local function WaitMinutes()
     local left = REPLICATE_GAP - (time() - LastReplicate())
     return left > 0 and math.ceil(left / 60) or nil
 end
-P.WaitMinutes = WaitMinutes
 function P.Scan(quiet)
     if scanning or waitList then return end
     if MODERN then
