@@ -10,6 +10,21 @@ local ADDON, ns = ...
 
 ns.Changelog = {
     {
+        version = "0.6.22",
+        de = {
+            date = "31. Dezember 2026",
+            points = {
+                { "Geändert", "Besseres in der Tasche: \"Alle anziehen\" lässt aus, was beim Anziehen seelengebunden wird. Werden alle Teile seelengebunden, ist der Button grau" },
+            },
+        },
+        en = {
+            date = "31 December 2026",
+            points = {
+                { "Changed", "better in your bags: \"Equip all\" leaves out what becomes soulbound when you equip it. If all items become soulbound, the button is grey" },
+            },
+        },
+    },
+    {
         version = "0.6.21",
         de = {
             date = "30. Dezember 2026",
@@ -114,21 +129,6 @@ ns.Changelog = {
                 { "New", "the way to the nearest mailbox and auction house, in the menu of the arrow or with /fk mail and /fk ah" },
                 { "New", "a double-click on a recipe in the workbench opens it in the profession window" },
                 { "Changed", "Upgrades now shows the item you could make on the character's slots" },
-            },
-        },
-    },
-    {
-        version = "0.6.17",
-        de = {
-            date = "26. Dezember 2026",
-            points = {
-                { "Neu", "In Upgrades lassen sich Rezepte für Händlergunst ausschalten, dann rückt das nächstbeste Rezept nach" },
-            },
-        },
-        en = {
-            date = "26 December 2026",
-            points = {
-                { "New", "in Upgrades, recipes for Merchant's Favor can be switched off, then the next best recipe takes their place" },
             },
         },
     },

@@ -49,6 +49,22 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.22
+
+31 December 2026 / 31. Dezember 2026
+
+No new files: a /reload is enough. NexusDB 0.1.12 is recommended.
+
+### English
+
+- **Better in your bags:** what becomes soulbound when you equip it has to be confirmed one by one. "Equip all" now leaves these items out and says so. If all of them become soulbound, the button is grey.
+
+### Deutsch
+
+Keine neuen Dateien: ein /reload reicht. NexusDB 0.1.12 wird empfohlen.
+
+- **Besseres in der Tasche:** Was beim Anziehen seelengebunden wird, musst du einzeln bestätigen. "Alle anziehen" lässt diese Teile jetzt aus und sagt es auch. Werden alle seelengebunden, ist der Button grau.
+
 ## Version 0.6.21
 
 30 December 2026 / 30. Dezember 2026

@@ -266,6 +266,18 @@ local function Note(x)
 end
 local function Diff(d) return (d.d > 0 and "|cff40ff40" or "|cffff5a4a") .. UP.Signed(d.d) .. "|r" end
 
+-- 31 Dec 2026 (Andreas): what becomes soulbound has to be confirmed one by one, "Equip all" cannot do that. Only such items: the
+-- button is grey. Some of them: it says what it does
+local function AllOn()
+    local loose = 0
+    for _, x in ipairs(current) do if not x.binds then loose = loose + 1 end end
+    allOn.off = loose == 0
+    allOn.held = #current - loose
+    allOn.text:SetText((loose == 0 or loose == #current) and TX("Equip all", "Alle anziehen") or TX("Equip all that do not bind (%d)", "Alle ohne Bindung anziehen (%d)"):format(loose))
+    if allOn.off then allOn.text:SetTextColor(0.5, 0.5, 0.5) else allOn.text:SetTextColor(1, 0.82, 0) end
+    allOn:GetScript("OnLeave")(allOn)
+end
+
 local function Fill()
     local n = math.min(#current, SHOW)
     local one = #current == 1
@@ -363,6 +375,7 @@ local function Fill()
     if not one then
         allOn:ClearAllPoints(); allOff:ClearAllPoints()
         allOn:SetPoint("TOPLEFT", 16, y - 4)
+        AllOn()
         allOff:SetPoint("TOPRIGHT", -16, y - 4)
         y = y - 32
     end
@@ -406,7 +419,23 @@ local function Make()
     more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     allOn = Button(f, TX("Equip all", "Alle anziehen"), 270, true)
     allOff = Button(f, TX("Leave all in the bags", "Alle in der Tasche lassen"), 270)
-    allOn:SetScript("OnClick", function()
+    local function Paint(self, r, g, b, edge)
+        if self.SetBackdropColor then self:SetBackdropColor(r, g, b, 1); self:SetBackdropBorderColor(edge and 0.78 or 0.35, edge and 0.60 or 0.35, 0.35, 1) end
+    end
+    allOn:SetScript("OnEnter", function(self)
+        if self.off then Paint(self, 0.14, 0.14, 0.14) else Paint(self, 0.60, 0.16, 0.12, true) end
+        if (self.held or 0) == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(self.off and TX("Please equip these one by one", "Bitte einzeln anziehen") or self.text:GetText(), 1, 1, 1)
+        GameTooltip:AddLine(TX("What becomes soulbound has to be confirmed for every single item.", "Was beim Anziehen seelengebunden wird, musst du für jedes Teil einzeln bestätigen."), 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    allOn:SetScript("OnLeave", function(self)
+        if self.off then Paint(self, 0.14, 0.14, 0.14) else Paint(self, 0.48, 0.08, 0.06, true) end
+        GameTooltip:Hide()
+    end)
+    allOn:SetScript("OnClick", function(self)
+        if self.off then return end
         local held = 0
         for _, i in ipairs(current) do
             -- what binds is decided one by one
