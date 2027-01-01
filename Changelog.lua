@@ -10,6 +10,25 @@ local ADDON, ns = ...
 
 ns.Changelog = {
     {
+        version = "0.6.23",
+        de = {
+            date = "1. Januar 2027",
+            points = {
+                { "Geändert", "Besseres in der Tasche: \"Anziehen\" wirkt sofort statt erst nach etwa einer Sekunde" },
+                { "Geändert", "Neue Buttons in diesem Fenster, mit Icons" },
+                { "Geändert", "Jeder Charakter hat seine eigenen Einstellungen. Deine bisherigen werden übernommen" },
+            },
+        },
+        en = {
+            date = "1 January 2027",
+            points = {
+                { "Changed", "better in your bags: \"Equip\" works right away instead of after about a second" },
+                { "Changed", "new buttons in this window, with icons" },
+                { "Changed", "every character has its own settings. Your settings so far are taken over" },
+            },
+        },
+    },
+    {
         version = "0.6.22",
         de = {
             date = "31. Dezember 2026",
@@ -108,27 +127,6 @@ ns.Changelog = {
                 { "Changed", "the button for the gathering list is now called \"To gathering list\". Shift + click on a material searches for it at the auction house" },
                 { "Fixed", "the loot text sometimes counted one too few" },
                 { "Fixed", "the arrow now leads to a trainer who really teaches you the recipe" },
-            },
-        },
-    },
-    {
-        version = "0.6.18",
-        de = {
-            date = "27. Dezember 2026",
-            points = {
-                { "Neu", "eine Icon-Leiste für deine Standardrezepte über der Rezeptliste. Ein Klick stellt alle her, Umschalt + Klick eins, Rechtsklick auf ein Rezept heftet es an" },
-                { "Neu", "der Weg zum nächsten Briefkasten und Auktionshaus, im Menü am Richtungspfeil oder mit /fk post und /fk ah" },
-                { "Neu", "Ein Doppelklick auf ein Rezept in der Werkbank öffnet es im Berufefenster" },
-                { "Geändert", "Upgrades zeigt am Charakter jetzt den Gegenstand, den du herstellen könntest" },
-            },
-        },
-        en = {
-            date = "27 December 2026",
-            points = {
-                { "New", "an icon bar for your standard recipes above the recipe list. A click makes all, Shift + click makes one, a right-click on a recipe pins it" },
-                { "New", "the way to the nearest mailbox and auction house, in the menu of the arrow or with /fk mail and /fk ah" },
-                { "New", "a double-click on a recipe in the workbench opens it in the profession window" },
-                { "Changed", "Upgrades now shows the item you could make on the character's slots" },
             },
         },
     },

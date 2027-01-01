@@ -167,21 +167,53 @@ local f, title, count, allOn, allOff, more
 local rows = {}
 local current, showAll, quiet = {}, false, false
 
-local function Button(parent, text, w, red)
+-- 1 Jan 2027 (Andreas: nicer buttons): round corners, a soft gradient and an icon. Green = put it on,
+-- dark = leave it, grey = not possible. Only textures of the game, no new files.
+-- each look: color below, color above, border, text
+local LOOKS = {
+    yes  = { { 0.07, 0.24, 0.07 }, { 0.20, 0.50, 0.16 }, { 0.72, 0.60, 0.30 }, { 1, 0.96, 0.82 } },
+    yes2 = { { 0.11, 0.35, 0.10 }, { 0.30, 0.68, 0.24 }, { 1, 0.84, 0.42 }, { 1, 1, 1 } },
+    no   = { { 0.09, 0.08, 0.07 }, { 0.22, 0.20, 0.17 }, { 0.44, 0.38, 0.27 }, { 0.80, 0.76, 0.68 } },
+    no2  = { { 0.15, 0.13, 0.11 }, { 0.33, 0.29, 0.24 }, { 0.78, 0.66, 0.40 }, { 1, 0.96, 0.88 } },
+    off  = { { 0.10, 0.10, 0.10 }, { 0.16, 0.16, 0.16 }, { 0.30, 0.30, 0.30 }, { 0.50, 0.50, 0.50 } },
+}
+local function Look(b, over)
+    local l = LOOKS[b.off and "off" or (b.kind .. (over and "2" or ""))]
+    local lo, hi, edge, txt = l[1], l[2], l[3], l[4]
+    local ok = CreateColor and b.fill.SetGradient and pcall(b.fill.SetGradient, b.fill, "VERTICAL",
+        CreateColor(lo[1], lo[2], lo[3], 1), CreateColor(hi[1], hi[2], hi[3], 1))
+    if not ok then b.fill:SetVertexColor((lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (lo[3] + hi[3]) / 2, 1) end
+    if b.SetBackdropBorderColor then b:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1) end
+    b.text:SetTextColor(txt[1], txt[2], txt[3])
+    b.icon:SetDesaturated(b.off and true or false)
+    b.icon:SetAlpha(b.off and 0.4 or over and 1 or 0.85)
+end
+-- icon and text together in the middle, a little lower while the button is held down
+local function Middle(b, down)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("CENTER", down and 10 or 9, down and -1 or 0)
+end
+local function Button(parent, text, w, yes)
     local b = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     b:SetSize(w, 28)
-    local r, g, l = 0.17, 0.15, 0.13
-    if red then r, g, l = 0.48, 0.08, 0.06 end
-    if b.SetBackdrop then
-        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        b:SetBackdropColor(r, g, l, 1)
-        b:SetBackdropBorderColor(0.78, 0.60, 0.35, 1)
-        b:SetScript("OnEnter", function(self) self:SetBackdropColor(r + 0.12, g + 0.08, l + 0.06, 1) end)
-        b:SetScript("OnLeave", function(self) self:SetBackdropColor(r, g, l, 1) end)
-    end
-    b.text = b:CreateFontString(nil, "OVERLAY", red and "GameFontNormal" or "GameFontHighlight")
-    b.text:SetPoint("CENTER")
+    b.kind = yes and "yes" or "no"
+    if b.SetBackdrop then b:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 }) end
+    b.fill = b:CreateTexture(nil, "BACKGROUND")
+    b.fill:SetTexture("Interface\\Buttons\\WHITE8x8")
+    b.fill:SetPoint("TOPLEFT", 3, -3)
+    b.fill:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.text:SetText(text)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(14, 14)
+    b.icon:SetTexture(yes and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\Buttons\\Button-Backpack-Up")
+    b.icon:SetPoint("RIGHT", b.text, "LEFT", -4, 0)
+    Middle(b)
+    Look(b)
+    b:SetScript("OnEnter", function(self) Look(self, true) end)
+    b:SetScript("OnLeave", function(self) Middle(self); Look(self) end)
+    b:SetScript("OnMouseDown", function(self) if not self.off then Middle(self, true) end end)
+    b:SetScript("OnMouseUp", function(self) Middle(self) end)
     return b
 end
 
@@ -198,6 +230,17 @@ local function Leave(x, all)
     end
 end
 
+-- 1 Jan 2027 (Andreas: it takes long after "Equip"): the window waited a second before it looked again.
+-- Now the row goes at once. moving = slot -> link: on its way, the server has not answered yet
+local moving, movingTill = {}, 0
+local function OnTheWay()
+    for at, link in pairs(moving) do
+        if UP.Bare(GetInventoryItemLink("player", at)) == link then moving[at] = nil end
+    end
+    if GetTime() >= movingTill then moving = {} end -- it did not work: show it again
+    return next(moving) ~= nil
+end
+
 local function Equip(x)
     if InCombatLockdown() then Print(TX("Not in combat.", "Nicht im Kampf.")) return false end
     local info = C_Container.GetContainerItemInfo(x.bag, x.slot)
@@ -207,6 +250,8 @@ local function Equip(x)
         Print(TX("The game did not let Fieldkit equip this. Please click it in your bag.", "Das Spiel hat das Anziehen nicht erlaubt. Bitte klicke das Teil in der Tasche an."))
         return false
     end
+    -- what binds stays in the window until the player has confirmed it
+    if not x.binds then moving[x.at], movingTill, x.sent = x.link, GetTime() + 1.5, true end
     return true
 end
 
@@ -242,7 +287,7 @@ local function MakeRow(i)
     r.pct:SetTextColor(0.25, 1, 0.25)
     r.note:SetTextColor(1, 0.72, 0.30)
     r.yes, r.no = Button(r, TX("Equip", "Anziehen"), 100, true), Button(r, "", 100)
-    r.yes:SetScript("OnClick", function() if r.x then Equip(r.x) end end)
+    r.yes:SetScript("OnClick", function() if r.x and Equip(r.x) then B.Sent() end end)
     r.no:SetScript("OnClick", function() if r.x then Leave(r.x); B.Refresh() end end)
     rows[i] = r
     return r
@@ -274,8 +319,7 @@ local function AllOn()
     allOn.off = loose == 0
     allOn.held = #current - loose
     allOn.text:SetText((loose == 0 or loose == #current) and TX("Equip all", "Alle anziehen") or TX("Equip all that do not bind (%d)", "Alle ohne Bindung anziehen (%d)"):format(loose))
-    if allOn.off then allOn.text:SetTextColor(0.5, 0.5, 0.5) else allOn.text:SetTextColor(1, 0.82, 0) end
-    allOn:GetScript("OnLeave")(allOn)
+    Look(allOn)
 end
 
 local function Fill()
@@ -419,11 +463,8 @@ local function Make()
     more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     allOn = Button(f, TX("Equip all", "Alle anziehen"), 270, true)
     allOff = Button(f, TX("Leave all in the bags", "Alle in der Tasche lassen"), 270)
-    local function Paint(self, r, g, b, edge)
-        if self.SetBackdropColor then self:SetBackdropColor(r, g, b, 1); self:SetBackdropBorderColor(edge and 0.78 or 0.35, edge and 0.60 or 0.35, 0.35, 1) end
-    end
     allOn:SetScript("OnEnter", function(self)
-        if self.off then Paint(self, 0.14, 0.14, 0.14) else Paint(self, 0.60, 0.16, 0.12, true) end
+        Look(self, true)
         if (self.held or 0) == 0 then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(self.off and TX("Please equip these one by one", "Bitte einzeln anziehen") or self.text:GetText(), 1, 1, 1)
@@ -431,7 +472,8 @@ local function Make()
         GameTooltip:Show()
     end)
     allOn:SetScript("OnLeave", function(self)
-        if self.off then Paint(self, 0.14, 0.14, 0.14) else Paint(self, 0.48, 0.08, 0.06, true) end
+        Middle(self)
+        Look(self)
         GameTooltip:Hide()
     end)
     allOn:SetScript("OnClick", function(self)
@@ -439,8 +481,9 @@ local function Make()
         local held = 0
         for _, i in ipairs(current) do
             -- what binds is decided one by one
-            if i.binds then held = held + 1 elseif not Equip(i) then return end
+            if i.binds then held = held + 1 elseif not Equip(i) then break end
         end
+        B.Sent()
         if held > 0 then
             Print(held == 1 and TX("One item becomes soulbound when you equip it. Please decide for it by itself.", "Ein Teil wird beim Anziehen seelengebunden. Entscheide bitte einzeln.")
                 or TX("%d items become soulbound when you equip them. Please decide one by one.", "%d Teile werden beim Anziehen seelengebunden. Entscheide bitte einzeln."):format(held))
@@ -461,12 +504,14 @@ local function Close() if f and f:IsShown() then quiet = true; f:Hide() end end
 ------------------------------------------------------------
 -- When to look
 ------------------------------------------------------------
-local ready, timer = false, false
+local ready, due = false, nil -- due = when the next look is planned
+local Soon
 
 function B.Refresh()
     if not ready or InCombatLockdown() then return end
     if not (On() or showAll) then Close() return end
     if UnitIsDeadOrGhost("player") or (_G.LootFrame and LootFrame:IsShown() and not (f and f:IsShown())) then return end
+    if OnTheWay() then Soon(math.max(0.05, movingTill - GetTime())) return end
     local list, out = Find(showAll), {} -- "Leave" also takes it out of the list of /fk bags
     for _, x in ipairs(list) do if not (showAll and gone[x.key]) then out[#out + 1] = x end end
     if #out == 0 then Close() return end
@@ -477,10 +522,29 @@ function B.Refresh()
     f:Show()
 end
 
-local function Soon(sec)
-    if timer or not ready then return end
-    timer = true
-    C_Timer.After(sec or 1, function() timer = false; B.Refresh() end)
+-- an earlier look replaces a later one
+function Soon(sec)
+    if not ready then return end
+    local at = GetTime() + (sec or 1)
+    if due and due <= at then return end
+    due = at
+    C_Timer.After(sec or 1, function() if due == at then due = nil; B.Refresh() end end)
+end
+
+-- "Equip" was clicked: take the rows out now, look again when the game has put the items on
+function B.Sent()
+    local left = {}
+    for _, x in ipairs(current) do if not x.sent then left[#left + 1] = x end end
+    if #left == #current then return end
+    current = left
+    if #left == 0 then
+        local all = showAll
+        Close()
+        showAll = all
+    else
+        Fill()
+    end
+    Soon(1.5)
 end
 
 -- /fk bags: everything better, also what was left in the bag before
@@ -513,6 +577,8 @@ ev:SetScript("OnEvent", function(_, e)
         end)
     elseif e == "PLAYER_REGEN_DISABLED" then
         Close() -- comes back after the fight
+    elseif e == "PLAYER_EQUIPMENT_CHANGED" then
+        if not OnTheWay() then Soon(0.1) end
     elseif e ~= "GET_ITEM_INFO_RECEIVED" or waiting then
         Soon(e == "PLAYER_LEVEL_UP" and 2 or 1)
     end

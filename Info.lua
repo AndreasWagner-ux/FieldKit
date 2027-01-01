@@ -279,7 +279,7 @@ function ns.Info.Show(changelog)
     showChanges = changelog and true or false
     sf:SetVerticalScroll(0)
     if win:IsShown() then Fill() else win:Show() end
-    local s = FieldkitDB and FieldkitDB.settings
+    local s = FieldkitDB and FieldkitDB.shared
     if s then s.infoSeen, s.infoVersion = true, ns.Changelog[1].version end
 end
 function ns.Info.Toggle()
@@ -296,7 +296,7 @@ end
 ------------------------------------------------------------
 local ev = CreateFrame("Frame")
 local function First()
-    local s = FieldkitDB and FieldkitDB.settings
+    local s = FieldkitDB and FieldkitDB.shared
     if not s or s.infoVersion == ns.Changelog[1].version then return end
     if InCombatLockdown() then ev:RegisterEvent("PLAYER_REGEN_ENABLED") return end
     if not UIParent:IsShown() then C_Timer.After(3, First) return end

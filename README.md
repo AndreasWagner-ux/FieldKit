@@ -49,6 +49,26 @@ Beyond NexusDB, Fieldkit needs no other addon. These add to it if you have them:
 - `/fk x 10` move the docked window 10 pixels further right (negative = left)
 - `/fk api` show which profession functions this client offers
 
+## Version 0.6.23
+
+1 January 2027 / 1. Januar 2027
+
+**Please restart the game once,** a /reload is not enough: every character now has its own file for the settings. NexusDB 0.1.13 is recommended.
+
+### English
+
+- **Better in your bags is faster:** "Equip" puts the item on right away, and the row disappears at once. Before it took about a second. If equipping fails, the item comes back to the list.
+- **New buttons** in this window, with icons: green for equipping, dark for leaving the item in the bag, grey when it is not possible.
+- **Every character has its own settings.** Your settings so far are taken over for every character.
+
+### Deutsch
+
+**Bitte das Spiel einmal neu starten,** ein /reload reicht nicht: Jeder Charakter hat jetzt eine eigene Datei für die Einstellungen. NexusDB 0.1.13 wird empfohlen.
+
+- **Besseres in der Tasche ist schneller:** "Anziehen" wirkt sofort, und die Zeile verschwindet gleich. Vorher dauerte es etwa eine Sekunde. Klappt das Anziehen nicht, kommt das Teil in die Liste zurück.
+- **Neue Buttons** in diesem Fenster, mit Icons: grün zum Anziehen, dunkel zum Liegenlassen, grau, wenn es nicht geht.
+- **Jeder Charakter hat seine eigenen Einstellungen.** Deine bisherigen Einstellungen werden für jeden Charakter übernommen.
+
 ## Version 0.6.22
 
 31 December 2026 / 31. Dezember 2026

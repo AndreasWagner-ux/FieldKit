@@ -188,9 +188,26 @@ end
 
 ns.KeyFor = KeyFor
 
+-- 1 Jan 2027 (Andreas: he switched something off for one character, and it was back later): every character has its own
+-- settings. FieldkitDB.base = what was set for all before, a new character starts with it.
+local function Copy(t)
+    if type(t) ~= "table" then return t end
+    local n = {}
+    for k, v in pairs(t) do n[k] = Copy(v) end
+    return n
+end
+-- FieldkitDB.shared = what is no setting and counts for all: the changelog was shown, the last scan of the auction house.
 local function InitDB()
     FieldkitDB = FieldkitDB or {}
-    FieldkitDB.settings = FieldkitDB.settings or {}
+    FieldkitCharDB = FieldkitCharDB or {}
+    FieldkitDB.base = FieldkitDB.base or FieldkitDB.settings or {}
+    if not FieldkitDB.shared then
+        local b = FieldkitDB.base
+        FieldkitDB.shared = { infoSeen = b.infoSeen, infoVersion = b.infoVersion, lastReplicate = b.lastReplicate }
+        b.infoSeen, b.infoVersion, b.lastReplicate = nil, nil, nil
+    end
+    FieldkitCharDB.settings = FieldkitCharDB.settings or Copy(FieldkitDB.base)
+    FieldkitDB.settings = FieldkitCharDB.settings -- everybody reads it here, Squared Away too
     if FieldkitDB.settings.autoOpen == nil then FieldkitDB.settings.autoOpen = true end
     FieldkitDB.chars = FieldkitDB.chars or {}
     -- Data version 2: recipes are sorted per profession. Older saved lists were mixed, so drop them.

@@ -225,7 +225,7 @@ local waitList = false
 -- answer gives up after 60 seconds instead of waiting forever (GiveUp, 16 Dec 2026).
 local REPLICATE_GAP = 900
 local AUTO_GAP = 7200 -- the automatic scan: at most every 2 hours
-local function LastReplicate() return S().lastReplicate or 0 end
+local function LastReplicate() return FieldkitDB and FieldkitDB.shared and FieldkitDB.shared.lastReplicate or 0 end
 local function WaitMinutes()
     local left = REPLICATE_GAP - (time() - LastReplicate())
     return left > 0 and math.ceil(left / 60) or nil
@@ -404,7 +404,7 @@ local requested = false
 if MODERN and hooksecurefunc then
     hooksecurefunc(C_AuctionHouse, "ReplicateItems", function()
         requested = true
-        S().lastReplicate = time()
+        if FieldkitDB and FieldkitDB.shared then FieldkitDB.shared.lastReplicate = time() end
     end)
 end
 
